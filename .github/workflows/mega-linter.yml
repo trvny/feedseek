@@ -179,8 +179,13 @@ jobs:
             }}
           APPLY_FIXES_EVENT: none
           # Advisor only on trusted main builds with a configured key.
-          LLM_ADVISOR_ENABLED: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && secrets.ORCAROUTER_API_KEY != '' }}
-          ORCAROUTER_API_KEY: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && secrets.ORCAROUTER_API_KEY || '' }}
+          LLM_PROVIDER: orcarouter
+          LLM_ADVISOR_ENABLED: >-
+            ${{ github.event_name == 'push'
+            && github.ref == 'refs/heads/main' && secrets.ORCAROUTER_API_KEY != '' }}
+          ORCAROUTER_API_KEY: >-
+            ${{ (github.event_name == 'push'
+            && github.ref == 'refs/heads/main' && secrets.ORCAROUTER_API_KEY) || '' }}
 
       - name: Archive MegaLinter reports
         if: always()
