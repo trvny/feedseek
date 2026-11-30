@@ -1,5 +1,7 @@
 <div align="center">
 
+<!-- registry-count: feeds.yaml (118 źródeł) -->
+
 <img src="assets/banner-feedseek.svg" alt="Feedseek" width="960">
 
 <img src="assets/icons/favicon-96x96.png" alt="Feedseek" width="96">
