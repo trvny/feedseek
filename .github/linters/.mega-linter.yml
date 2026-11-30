@@ -5,6 +5,9 @@ APPLY_FIXES: all
 GITHUB_COMMENT_REPORTER: true
 GITHUB_STATUS_REPORTER: false
 LINTER_RULES_PATH: ".github/linters"
+LLM_ADVISOR_ENABLED: true
+LLM_PROVIDER: google
+LLM_MODEL_NAME: gemini-3.5-flash-lite
 
 # feeds/ and cache/ are generated: ~110 MB of text scraped off the public web.
 # Every other linter already skips them via FILTER_REGEX_EXCLUDE, but TruffleHog
