@@ -176,19 +176,19 @@ The Android reader/player for these feeds lives in **[travnie/kanarek](https://g
 ## 📰 Mini news
 
 <!--README_FEED:START-->
-- [AKTUALNOŚCI - KPP w Olkuszu](https://news.google.com/atom/articles/CBMibEFVX3lxTE9TVHp0aDVFNnUtZHZLQVAzTXc1VEp3LThra2pOaGNscldoaGM4VjZFTWdDdFE0d3hBRGhTSkhLNUF5OVMtZy16dEZBZHVYYl9RUTF5bUhwaTdfenNqeHpjS1VlT1dCdUlHNzBpQw?oc=5)
-- [Restless Ghosts: One Case, A Century of Doubt | Case by Case | "48 Hours" Podcast](https://www.cbsnews.com/video/112726-48-hours-case-by-case-episode-32/)
-- [Jackson Koivun Doubles Career Earnings After Dramatic Win Over Brooks Koepka](https://sports.yahoo.com/golf/articles/jackson-koivun-doubles-career-earnings-233158037.html)
-- [Live score updates, highlights for Alabama basketball vs Miami in Players Era](https://sports.yahoo.com/mens-college-basketball/articles/live-score-updates-highlights-alabama-233052368.html)
-- [Will the Buccaneers sweep Carolina? Five storylines to watch](https://sports.yahoo.com/nfl/articles/buccaneers-sweep-carolina-five-storylines-233033089.html)
-- [UNC vs. West Virginia Live Discussion](https://sports.yahoo.com/mens-college-basketball/articles/unc-vs-west-virginia-live-233000680.html)
+- [Product of the Day — A Bottle Of Watches](https://anycrap.shop/product/a-bottle-of-watches)
+- [Dog Fact of the Day](https://dogapi.dog/)
+- [Joke of the Day](https://djtech.net/humor/things_to_think_about.htm)
+- [Fortune Cookie of the Day](https://kitchenauthority.net/fortune-cookie-sayings/)
+- [Life Hack of the Day](https://www.tumblr.com/1000-life-hacks)
+- [Useless Fact of the Day](https://www.djtech.net/humor/shorty_useless_facts.htm)
 <!--README_FEED:END-->
 
 ## 💬 Quote from the drawer
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“BASIC is to computer programming as QWERTY is to typing.”— Seymour Papert❞</i>
+<i>❝Tandy TRS-80 Model I computer radiated so much interference that many games were designed so that an AM radio next to the computer could be used to provide sounds.❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
