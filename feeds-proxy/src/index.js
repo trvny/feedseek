@@ -14,7 +14,7 @@ const MAX_FAVICON_BYTES = 512 * 1024;
 const FAVICON_ACCEPT = "image/avif, image/webp, image/png, image/svg+xml, image/*, */*;q=0.1";
 const BODYLESS_STATUSES = new Set([101, 204, 205, 304]);
 export const PROXY_ORIGIN = "https://feeds-proxy.travny.workers.dev";
-const RASTER_TYPES = new Set(["image/avif", "image/webp", "image/png", "image/jpeg", "image/gif"]);
+const RASTER_TYPES = new Set(["image/avif", "image/webp", "image/png", "image/apng", "image/jpeg", "image/jpg", "image/gif"]);
 const ROBOTS = `User-agent: GPTBot
 User-agent: OAI-SearchBot
 User-agent: OAI-AdsBot
@@ -439,7 +439,7 @@ async function proxyResponse(requestUrl) {
 
   let upstream = null;
   try {
-    upstream = await fetchWithRedirects(target, thumbnail ? { accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" } : {});
+    upstream = await fetchWithRedirects(target, thumbnail ? { accept: Array.from(RASTER_TYPES).join(",") } : {});
   } catch (error) {
     const message = error instanceof Error && error.name === "TimeoutError"
       ? "upstream timeout"
@@ -450,7 +450,8 @@ async function proxyResponse(requestUrl) {
   }
 
   const contentType = upstream.headers.get("content-type");
-  if (thumbnail && (!upstream.ok || !RASTER_TYPES.has(contentType?.split(";")[0].trim().toLowerCase() || ""))) {
+  const mediaType = contentType?.split(";")[0].trim().toLowerCase() || "";
+  if (thumbnail && (!upstream.ok || !RASTER_TYPES.has(mediaType))) {
     await upstream.body?.cancel();
     return text("thumbnail unavailable", 404);
   }
@@ -463,7 +464,7 @@ async function proxyResponse(requestUrl) {
   }
 
   const headers = new Headers({ ...CORS_HEADERS, ...SECURITY_HEADERS });
-  headers.set("content-type", contentType || "application/xml; charset=utf-8");
+  headers.set("content-type", thumbnail && mediaType === "image/jpg" ? "image/jpeg" : contentType || "application/xml; charset=utf-8");
   headers.set("cache-control", thumbnail ? "public, max-age=86400" : upstream.ok ? "public, max-age=900" : "no-store");
   headers.set("x-robots-tag", "noindex, nofollow");
   return new Response(body, { status: upstream.status, headers });

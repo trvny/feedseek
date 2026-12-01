@@ -80,6 +80,7 @@ test("thumbnail requests serve bounded raster images from public HTTPS", async (
     const response = await worker.fetch(request);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), "image/webp");
+    assert.equal(response.headers.get("cache-control"), "public, max-age=86400");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   });
   await withFetch(() => new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } }), async () => {
@@ -89,6 +90,19 @@ test("thumbnail requests serve bounded raster images from public HTTPS", async (
     headers: { "content-type": "image/webp", "content-length": String(2 * 1024 * 1024 + 1) },
   }), async () => {
     assert.equal((await worker.fetch(request)).status, 502);
+  });
+});
+
+test("thumbnail requests reject non-HTTPS, private hosts and excessive URL lengths", async () => {
+  await withFetch(() => assert.fail("Invalid thumbnail should never be fetched"), async () => {
+    for (const [url, expected] of [
+      ["http://example.com/a.png", 400],
+      ["https://127.0.0.1/a.png", 403],
+      ["https://example.com/" + "a".repeat(2048), 400],
+    ]) {
+      const request = new Request(`https://proxy.test/thumbnail?url=${encodeURIComponent(url)}`);
+      assert.equal((await worker.fetch(request)).status, expected);
+    }
   });
 });
 

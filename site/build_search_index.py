@@ -27,6 +27,7 @@ MAX_ITEMS = 5000
 MIN_ITEMS_PER_FEED = 5
 MAX_UNDATED_PER_FEED = 5
 SUMMARY_CHARS = 800
+MAX_INDEX_BYTES = 16 * 1024 * 1024
 
 
 class _HTMLTextExtractor(HTMLParser):
@@ -182,6 +183,7 @@ def canonical_url(item: dict) -> str:
 
 
 def thumbnail_url(value: object) -> str | None:
+    """Keep HTTPS URLs the Reader proxy accepts."""
     if not isinstance(value, str) or not value.strip() or len(value) > 2048:
         return None
     try:
@@ -435,6 +437,15 @@ def build_index(
     }
 
 
+def serialize_index(payload: dict) -> str:
+    """Drop optional media if it would block the Worker's index read."""
+    index = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
+    if len(index.encode("utf-8")) <= MAX_INDEX_BYTES:
+        return index
+    items = [{key: value for key, value in item.items() if key != "image"} for item in payload["items"]]
+    return json.dumps({**payload, "items": items}, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
 def main() -> None:
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     revision = resolve_revision()
@@ -445,10 +456,7 @@ def main() -> None:
         revision=revision,
         missing_feed_keys=missing,
     )
-    OUT_PATH.write_text(
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
+    OUT_PATH.write_text(serialize_index(payload), encoding="utf-8")
     for skipped in payload["skipped_feeds"]:
         print(f"  ! skipped {skipped['source_key']}: {skipped['reason']}")
     print(
