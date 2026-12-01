@@ -3,15 +3,25 @@ import test from "node:test";
 
 import { htmlToText, legacyTextToText, mcpResponse, parseWhen } from "../src/mcp.js";
 
-const call = (method, params = {}, id = 1, protocol = "2026-07-28") =>
+const call = (method, params = {}, id = 1, protocol = "2026-07-28", headers = {}) =>
   mcpResponse(
     new Request("https://feeds.trfny.com/mcp", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "mcp-protocol-version": protocol,
+        ...(protocol ? { "mcp-protocol-version": protocol } : {}),
+        ...(protocol === "2026-07-28" && method !== "initialize" ? {
+          "mcp-method": method,
+          ...(params?.name || params?.uri ? { "mcp-name": params.name || params.uri } : {}),
+        } : {}),
+        ...headers,
       },
-      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+      body: JSON.stringify({
+        jsonrpc: "2.0", id, method,
+        params: protocol === "2026-07-28" && method !== "initialize"
+          ? { _meta: { "io.modelcontextprotocol/protocolVersion": protocol }, ...params }
+          : params,
+      }),
     }),
   );
 
@@ -158,12 +168,20 @@ test("negotiates initialize and advertises tool capability", async () => {
   assert.deepEqual(body.result.capabilities, { tools: {}, resources: {} });
 });
 
-test("unsupported protocol returns modern error with HTTP 400", async () => {
-  const response = await call("initialize", { protocolVersion: "1900-01-01" });
+test("legacy initialize offers a supported handshake version when the requested version is unknown", async () => {
+  const response = await call("initialize", { protocolVersion: "1900-01-01" }, 1, "");
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.protocolVersion, "2025-11-25");
+  assert.equal(body.result.resultType, undefined);
+});
+
+test("unsupported modern protocol returns version hints with HTTP 400", async () => {
+  const response = await call("server/discover", {}, 1, "2099-01-01");
   const body = await response.json();
   assert.equal(response.status, 400);
   assert.equal(body.error.code, -32022);
-  assert.equal(body.error.data.requested, "1900-01-01");
+  assert.equal(body.error.data.requested, "2099-01-01");
   assert.ok(body.error.data.supported.includes("2026-07-28"));
 });
 
@@ -173,6 +191,34 @@ test("supports modern server discovery", async () => {
   assert.ok(body.result.supportedVersions.includes("2026-07-28"));
   assert.equal(body.result.cacheScope, "public");
   assert.equal(body.result._meta["io.modelcontextprotocol/serverInfo"].icons[0].src, "https://rss.bartek.lol/icons/android-chrome-192x192.png");
+});
+
+test("checks modern request metadata and allows the standard browser preflight headers", async () => {
+  const origin = "https://example.com";
+  const options = await mcpResponse(new Request("https://feeds.trfny.com/mcp", {
+    method: "OPTIONS", headers: { origin },
+  }));
+  assert.equal(options.status, 204);
+  assert.match(options.headers.get("access-control-allow-headers"), /mcp-method, mcp-name/);
+  assert.equal((await call("tools/list", {}, 1, "2026-07-28", { origin: "null" })).status, 403);
+  for (const response of [
+    await call("server/discover", {}, 1, ""),
+    await call("tools/list", { _meta: {} }),
+    await call("tools/list", {}, 1, "2026-07-28", { "mcp-method": "ping" }),
+    await call("tools/call", { name: "fetch" }, 1, "2026-07-28", { "mcp-name": "" }),
+    await call("resources/read", { uri: "ui://feedseek/reader/v1" }, 1, "2026-07-28", { "mcp-name": "=?base64?///?=" }),
+  ]) {
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error.code, -32020);
+  }
+  const uri = "ui://feedseek/reader/v1";
+  const valid = await call("resources/read", { uri }, 1, "2026-07-28", {
+    "mcp-name": `=?base64?${btoa(uri)}?=`,
+  });
+  assert.equal((await valid.json()).result.contents[0].uri, uri);
+  assert.equal((await call("unsupported/method")).status, 404);
+  const templates = await (await call("resources/templates/list")).json();
+  assert.deepEqual(templates.result.resourceTemplates, []);
 });
 
 test("modern tools/list includes cache metadata", async () => {
@@ -193,6 +239,9 @@ test("legacy tools/list remains compatible", async () => {
   assert.equal(body.result.resultType, undefined);
   assert.equal(body.result.ttlMs, undefined);
   assert.equal(body.result.tools.length, 5);
+  const headerless = await call("tools/list", {}, 1, "");
+  assert.equal(headerless.headers.get("mcp-protocol-version"), "2025-03-26");
+  assert.equal((await headerless.json()).result.resultType, undefined);
 });
 
 test("strict RFC 3339 parser rejects loose and impossible dates", () => {

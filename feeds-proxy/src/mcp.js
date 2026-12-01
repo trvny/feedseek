@@ -15,6 +15,9 @@ const LIVE_FEEDS_BASE = "https://trvny.github.io/feedseek/";
 const RAW_FEEDS_BASE = "https://raw.githubusercontent.com/trvny/feedseek";
 const SUPPORTED_PROTOCOLS = new Set(["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"]);
 const LATEST_PROTOCOL = "2026-07-28";
+const LATEST_HANDSHAKE_PROTOCOL = "2025-11-25";
+const HEADERLESS_PROTOCOL = "2025-03-26";
+const PROTOCOL_META_KEY = "io.modelcontextprotocol/protocolVersion";
 const MAX_SEARCH_RESULTS = 50;
 const MAX_RECENT_RESULTS = 100;
 const CACHE_TTL_MS = 300000;
@@ -41,7 +44,7 @@ const MAX_UPSTREAM_JSON_BYTES = 16 * 1024 * 1024;
 const MCP_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "POST, OPTIONS",
-  "access-control-allow-headers": "accept, content-type, mcp-protocol-version, mcp-session-id",
+  "access-control-allow-headers": "accept, content-type, mcp-protocol-version, mcp-method, mcp-name, mcp-session-id",
   "access-control-expose-headers": "mcp-protocol-version",
   "cache-control": "no-store",
   "content-type": "application/json; charset=utf-8",
@@ -920,7 +923,28 @@ async function callTool(name, rawArgs, protocol) {
 /** @param {JsonObject|undefined} params */
 function requestedProtocol(params) {
   const requested = params?.protocolVersion;
-  return typeof requested === "string" ? requested : LATEST_PROTOCOL;
+  return typeof requested === "string" && SUPPORTED_PROTOCOLS.has(requested)
+    ? requested
+    : LATEST_HANDSHAKE_PROTOCOL;
+}
+
+/** @param {string|null} origin */
+function validOrigin(origin) {
+  if (origin === null) return true;
+  const parsed = URL.parse(origin);
+  return parsed?.origin === origin && (parsed.protocol === "https:" || parsed.protocol === "http:");
+}
+
+/** @param {string|null} header */
+function decodeNameHeader(header) {
+  if (!header || !/^[\t\x20-\x7e]+$/.test(header)) return null;
+  if (!header.startsWith("=?base64?") || !header.endsWith("?=")) return header;
+  try {
+    const bytes = Uint8Array.from(atob(header.slice(9, -2)), (character) => character.charCodeAt(0));
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return null;
+  }
 }
 
 /** @param {unknown} id @param {string} requested */
@@ -946,8 +970,13 @@ function toolListResult(protocol) {
 
 /** @param {Request} request */
 export async function mcpResponse(request) {
+  if (!validOrigin(request.headers.get("origin"))) return json({ error: "invalid origin" }, 403);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: MCP_HEADERS });
-  if (request.method !== "POST") return json({ error: "method not allowed" }, 405);
+  if (request.method !== "POST") {
+    const response = json({ error: "method not allowed" }, 405);
+    response.headers.set("allow", "POST, OPTIONS");
+    return response;
+  }
   /** @type {JsonObject} */
   let message;
   try {
@@ -966,12 +995,25 @@ export async function mcpResponse(request) {
   if (headerProtocol && !SUPPORTED_PROTOCOLS.has(headerProtocol) && message.method !== "initialize") {
     return unsupportedProtocol(message.id, headerProtocol);
   }
-  let protocol = headerProtocol && SUPPORTED_PROTOCOLS.has(headerProtocol) ? headerProtocol : LATEST_PROTOCOL;
-  if (message.method === "initialize") {
-    const params = isPlainObject(message.params) ? /** @type {JsonObject} */ (message.params) : undefined;
-    const requested = requestedProtocol(params);
-    if (!SUPPORTED_PROTOCOLS.has(requested)) return unsupportedProtocol(message.id, requested);
-    protocol = requested;
+  const metaProtocol = message.params?._meta?.[PROTOCOL_META_KEY];
+  const protocol = message.method === "initialize"
+    ? requestedProtocol(message.params)
+    : headerProtocol || HEADERLESS_PROTOCOL;
+  // Legacy initialize negotiates in the body. Modern requests mirror metadata in HTTP.
+  if (message.method !== "initialize" && (protocol === LATEST_PROTOCOL || metaProtocol !== undefined ||
+      request.headers.has("mcp-method") || message.method === "server/discover")) {
+    if (headerProtocol !== LATEST_PROTOCOL || metaProtocol !== headerProtocol ||
+        request.headers.get("mcp-method") !== message.method) {
+      return rpcError(message.id, -32020, "MCP protocol or method header does not match request metadata", LATEST_PROTOCOL, 400);
+    }
+    const nameField = message.method === "resources/read" ? "uri"
+      : ["tools/call", "prompts/get"].includes(message.method) ? "name" : null;
+    if (nameField && decodeNameHeader(request.headers.get("mcp-name")) !== (message.params?.[nameField] ?? undefined)) {
+      return rpcError(message.id, -32020, "Mcp-Name does not match the request", protocol, 400);
+    }
+  }
+  if (message.id !== undefined && typeof message.id !== "string" && !Number.isInteger(message.id)) {
+    return rpcError(null, -32600, "Invalid Request ID", protocol, 400);
   }
   if (message.id === undefined) {
     return new Response(null, { status: 202, headers: { ...MCP_HEADERS, "mcp-protocol-version": protocol } });
@@ -1000,6 +1042,10 @@ export async function mcpResponse(request) {
     return rpcResult(message.id, protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}, protocol);
   }
   if (message.method === "tools/list") return rpcResult(message.id, toolListResult(protocol), protocol);
+  if (message.method === "resources/templates/list") return rpcResult(message.id, {
+    ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}),
+    resourceTemplates: [],
+  }, protocol);
   if (message.method === "resources/list") return rpcResult(message.id, {
     ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}),
     resources: [{ uri: READER_URI, name: "feedseek-reader", title: "Feedseek Reader", mimeType: "text/html;profile=mcp-app" }],
@@ -1020,7 +1066,7 @@ export async function mcpResponse(request) {
     }
     return rpcResult(message.id, await callTool(name, params.arguments ?? {}, protocol), protocol);
   }
-  return rpcError(message.id, -32601, "Method not found", protocol);
+  return rpcError(message.id, -32601, "Method not found", protocol, protocol === LATEST_PROTOCOL ? 404 : 200);
 }
 
 export {
