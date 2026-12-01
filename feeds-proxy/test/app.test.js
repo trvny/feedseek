@@ -69,7 +69,7 @@ test("loads the current WebMCP script without cached validators", async () => {
     globalThis.fetch = async (target, init) => {
       assert.equal(String(target), "https://trvny.github.io/feedseek/webmcp.js");
       assert.equal(init.cache, "no-store");
-      assert.equal(init.cf?.cacheTtl, 0);
+      assert.equal(init.cf, undefined);
       assert.equal(init.headers.has("if-none-match"), false);
       return new Response("registerTool()", {
         headers: { "content-type": "text/javascript", "cache-control": "max-age=600" },
