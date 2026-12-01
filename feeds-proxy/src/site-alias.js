@@ -1,6 +1,7 @@
 export const SITE_ALIAS_HOST = "rss.bartek.lol";
 export const WEBSUB_PILOT_PATHS = new Set(["/jbzd.xml", "/memy.xml", "/rssboard.xml"]);
-export const UNCACHED_SITE_PATHS = new Set([...WEBSUB_PILOT_PATHS, "/webmcp.js"]);
+const WEBMCP_SCRIPT_PATH = "/webmcp.js";
+export const UNCACHED_SITE_PATHS = new Set([...WEBSUB_PILOT_PATHS, WEBMCP_SCRIPT_PATH]);
 const PAGES = new URL("https://trvny.github.io/feedseek/");
 const READER_DISCOVERY = new Set(["/subscriptions.opml", "/model-feeds.json", "/index.md", "/llms.txt", "/llms-full.txt", "/reader/index.md"]);
 const XML_SITEMAPS = new Set(["/sitemap.xml", "/sitemap-atom.xml", "/sitemap-rss.xml"]);
@@ -29,6 +30,8 @@ export async function siteAliasResponse(request, fetchImpl = fetch) {
   const xmlSitemap = XML_SITEMAPS.has(alias.pathname);
   const agentMediaType = AGENT_DISCOVERY.get(alias.pathname);
   const uncached = UNCACHED_SITE_PATHS.has(alias.pathname);
+  const cacheOptions = alias.pathname === WEBMCP_SCRIPT_PATH ? { cache: /** @type {const} */ ("no-store") }
+    : uncached ? { cf: { cacheTtl: 0 } } : {};
   const headers = new Headers();
   // Full sitemap response to replace cached crawl headers.
   for (const name of readerDiscovery || xmlSitemap || uncached || agentMediaType ? ["accept"] : REQUEST_HEADERS) {
@@ -39,7 +42,7 @@ export async function siteAliasResponse(request, fetchImpl = fetch) {
   try {
     const upstream = await fetchImpl(source, {
       method, headers, redirect: "manual", signal: AbortSignal.timeout(12000),
-      ...(uncached ? { cache: "no-store", cf: { cacheTtl: 0 } } : {}),
+      ...cacheOptions,
     });
     const responseHeaders = new Headers(upstream.headers);
     responseHeaders.delete("set-cookie");
