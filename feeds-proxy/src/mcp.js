@@ -556,10 +556,11 @@ function decodeOpaqueId(id) {
   if (!match) throw new InvalidEntryId();
   const [, revision, sourceKey, token] = match;
   const padded = token + "=".repeat((4 - (token.length % 4)) % 4);
-  let itemId;
+  let itemId = "";
   try {
     const binary = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
-    itemId = new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+    itemId = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+      .decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
   } catch {
     throw new InvalidEntryId();
   }
@@ -567,12 +568,14 @@ function decodeOpaqueId(id) {
   return { revision, sourceKey, itemId };
 }
 
+/** Malformed id before upstream lookup. */
 export class InvalidEntryId extends Error {
   constructor() {
     super("invalid Feedseek result id");
   }
 }
 
+/** Entry missing after a successful lookup. */
 export class EntryNotFound extends Error {
   constructor() {
     super("Feedseek entry was not found");
@@ -754,13 +757,9 @@ function canonicalUrl(item) {
  * @param {string} id
  */
 async function loadIndexedEntry(id) {
-  let data;
-  try {
-    data = await loadJson(INDEX_URL);
-  } catch {
-    return null;
-  }
-  const items = Array.isArray(data.items) ? /** @type {IndexItem[]} */ (data.items) : [];
+  const data = await loadJson(INDEX_URL);
+  if (!Array.isArray(data?.items)) throw new Error("Feedseek search index unavailable");
+  const items = /** @type {IndexItem[]} */ (data.items);
   const item = items.find((candidate) => candidate?.id === id);
   if (!item || typeof item.url !== "string" || !item.url) return null;
   return {
