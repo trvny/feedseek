@@ -112,7 +112,7 @@ icon and discovery skill. Install it directly or run
 | Host | Connection |
 | --- | --- |
 | ChatGPT private plugin | In ChatGPT on the web, add a custom MCP server with no authentication. To bundle that registered connection, pass `--chatgpt-connection <plugin_asdk_app_id>` when packaging. |
-| Codex | `codex plugin marketplace add trvny/feedseek`, or connect with `codex mcp add feedseek --url https://rss.bartek.lol/mcp`. |
+| Codex | Run `codex plugin marketplace add trvny/feedseek`, then install Feedseek from `/plugins`. For MCP only, run `codex mcp add feedseek --url https://rss.bartek.lol/mcp`. |
 | Claude.ai | Add custom connector by URL, no sign-in. |
 | Claude Code | Claude plugin manifest or `claude mcp add --transport http feedseek https://rss.bartek.lol/mcp`. |
 | Copilot CLI | Portable manifest. |
