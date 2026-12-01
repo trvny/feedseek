@@ -60,6 +60,31 @@ test("routes WebSub topic requests around the cached subworker", async () => {
   }
 });
 
+test("loads the current WebMCP script without cached validators", async () => {
+  const ctx = { exports: {
+    FeedseekSite: { fetch() { throw Error("WebMCP must bypass the cached site entrypoint"); } },
+  } };
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (target, init) => {
+      assert.equal(String(target), "https://trvny.github.io/feedseek/webmcp.js");
+      assert.equal(init.cache, "no-store");
+      assert.equal(init.cf?.cacheTtl, 0);
+      assert.equal(init.headers.has("if-none-match"), false);
+      return new Response("registerTool()", {
+        headers: { "content-type": "text/javascript", "cache-control": "max-age=600" },
+      });
+    };
+    const request = new Request("https://rss.bartek.lol/webmcp.js", { headers: { "if-none-match": '"old"' } });
+    const result = await app.fetch(request, {}, ctx);
+    assert.equal(result.headers.get("content-type"), "text/javascript");
+    assert.equal(result.headers.get("cache-control"), "no-store");
+    assert.equal(await result.text(), "registerTool()");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("serves remote MCP on both the public and legacy Worker domains", async () => {
   const ctx = { exports: {
     FeedseekSite: { fetch: () => { throw new Error("MCP must not hit Pages"); } },
