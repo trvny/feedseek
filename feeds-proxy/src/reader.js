@@ -255,7 +255,6 @@ footer { border-top: 1px solid var(--line); background: Canvas; max-height: 42dv
     button.type = 'button';
     button.className = 'story';
     button.dataset.entryId = entry.id;
-    button.setAttribute('aria-label', entry.title);
     button.setAttribute('aria-pressed', String(entry.id === previewId));
     button.onclick = () => { preview(entry, button).catch(error); };
 

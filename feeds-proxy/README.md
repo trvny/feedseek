@@ -41,6 +41,7 @@ Live at `feeds-proxy.travny.workers.dev`; the Feedseek MCP endpoint uses the
 
 - `/?url=https://…` — constrained public HTTPS fetch for the browser Reader.
 - `/favicon?domain=example.com&sz=64` — stable favicon resolver used by generated feeds, the directory and Reader. An optional `url=` keeps a source-provided icon as the first candidate; `provider=duckduckgo` changes resolver preference.
+- `/thumbnail?url=https://…` serves Reader raster images. Bounded HTTPS fetch, 24-hour success cache. Unavailable or unsupported media returns 404.
 
 ## Public site alias
 

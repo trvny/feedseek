@@ -1,7 +1,5 @@
 import importlib.util
 import json
-import shutil
-import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -97,9 +95,26 @@ class SearchIndexTests(unittest.TestCase):
         self.assertEqual(payload["items"][0]["image"], "https://media.example.com/fresh.webp?size=320")
 
     def test_thumbnail_requires_absolute_https_without_credentials(self):
-        for value in (None, "/local.png", "http://example.com/a.png", "https://user@example.com/a.png", "https://example.com:8080/a.png", "https://[broken"):
+        for value in (
+            None,
+            "/local.png",
+            "http://example.com/a.png",
+            "https://user@example.com/a.png",
+            "https://example.com:8080/a.png",
+            "https://[broken",
+        ):
             with self.subTest(value=value):
                 self.assertIsNone(MODULE.thumbnail_url(value))
+
+    def test_index_keeps_articles_if_images_exceed_worker_budget(self):
+        image = "https://media.example.com/" + "long/" * 100 + "a.webp"
+        index = {"items": [{"id": "example", "title": "Żółć", "image": image}]}
+        self.assertEqual(json.loads(MODULE.serialize_index(index)), index)
+
+        with patch.object(MODULE, "MAX_INDEX_BYTES", 100):
+            encoded = MODULE.serialize_index(index)
+            self.assertLessEqual(len(encoded.encode("utf-8")), 100)
+            self.assertEqual(json.loads(encoded), {"items": [{"id": "example", "title": "Żółć"}]})
 
     def test_invalid_model_json_is_skipped_without_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:

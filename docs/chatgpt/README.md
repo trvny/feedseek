@@ -42,7 +42,7 @@ status through that host API; the host may restore them when the panel reopens.
 the selection only after a click. Article text renders as plain text. Host safe-area
 insets keep mobile controls in view. Source icons and optional article thumbnails
 load through the Feedseek proxy. Full-text preview remains usable when an image fails.
-No browser storage, account or server-side user store required. Conversational clients
+The Reader requires no browser storage, account, or server-side user store. Conversational clients
 continue to use `list_feeds`, `search`, `fetch` and `recent` independently of the UI. Host support
 for extension entrypoints varies; refresh the app's tool scan after deployment.
 
@@ -83,8 +83,7 @@ timestamp wins. Current search/index generation consumes `feed_<name>.json`, the
 ## Security and privacy
 
 - All exposed tools are read-only and non-destructive.
-- The app reads only Feedseek's already-public generated feeds; it needs no user account,
-  OAuth token or secret.
+- Article data comes from Feedseek's public feeds. The media proxy fetches public source icons and article images. The app needs no user account, OAuth token, or secret.
 - Feed/article text is explicitly marked and instructed as untrusted external content.
 - Opaque result ids encode only the Feedseek build revision, source key and upstream
   item id needed for lookup.
