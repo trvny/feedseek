@@ -72,7 +72,7 @@ test("serves favicons through one stable image endpoint", async () => {
 test("thumbnail requests serve bounded raster images from public HTTPS", async () => {
   const target = "https://example.com/image.webp";
   const request = new Request(`https://proxy.test/thumbnail?url=${encodeURIComponent(target)}`);
-  await withFetch(async (url, init) => {
+  await withFetch((url, init) => {
     assert.equal(String(url), target);
     assert.match(init.headers.accept, /image\/webp/);
     return new Response(new Uint8Array([0x52, 0x49, 0x46, 0x46]), { headers: { "content-type": "image/webp" } });
@@ -82,10 +82,10 @@ test("thumbnail requests serve bounded raster images from public HTTPS", async (
     assert.equal(response.headers.get("content-type"), "image/webp");
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   });
-  await withFetch(async () => new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } }), async () => {
+  await withFetch(() => new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } }), async () => {
     assert.equal((await worker.fetch(request)).status, 404);
   });
-  await withFetch(async () => new Response("", {
+  await withFetch(() => new Response("", {
     headers: { "content-type": "image/webp", "content-length": String(2 * 1024 * 1024 + 1) },
   }), async () => {
     assert.equal((await worker.fetch(request)).status, 502);
