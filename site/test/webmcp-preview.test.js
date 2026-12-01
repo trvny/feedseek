@@ -25,17 +25,18 @@ function createTools({ legacy = false } = {}) {
     querySelector(selector) {return selector==="#search"?{}:null;},
     querySelectorAll(selector) {return selector===".card"?[{}]:[];},
   };
-  const fetch = async (url, { signal }) => {
+  const fetch = (url, { signal }) => {
     signal.throwIfAborted();
     const href = String(url);
     requested.push(href);
     if (href==="https://rss.bartek.lol/model-feeds.json") return Response.json(catalog);
     if (href==="https://rss.bartek.lol/jbzd.json") return Response.json(model);
     if (url.pathname === "/api/v1/recent") return Response.json({ entries: [{ title: "Cat GIF" }] });
-    throw Error("Unexpected fetch: "+href);
+    throw Error(`Unexpected fetch: ${href}`);
   };
+  const window = Object.assign(new EventTarget(), { navigator: legacy ? { modelContext: context } : {} });
   vm.runInNewContext(script, {
-    document,window:{ addEventListener() {}, navigator: legacy ? { modelContext: context } : {} },fetch,console,URL,
+    document,window,fetch,console,URL,
     AbortController,AbortSignal,Symbol,Promise,
   });
   return {tools,requested};
