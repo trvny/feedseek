@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "feedseek"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 HOME = "https://rss.bartek.lol/"
 MCP = HOME + "mcp"
 REPOSITORY = "https://github.com/trvny/feedseek"
@@ -20,6 +20,7 @@ SCHEMAS = "https://agent-plugins.org/schemas/1.0.0/"
 
 
 def manifests(connection_id: str | None) -> dict:
+    """Build host manifests from one identity and MCP URL."""
     identity = {"name": NAME, "version": VERSION, "description": DESCRIPTION}
     project = {**identity, "author": {"name": "travny"}, "homepage": HOME, "repository": REPOSITORY}
     interface = {
@@ -27,16 +28,16 @@ def manifests(connection_id: str | None) -> dict:
         "developerName": "travny",
         "shortDescription": "Search public RSS feeds",
         "longDescription": DESCRIPTION,
-        "defaultPrompt": "Find interesting recent articles across all Feedseek sources, with original links and source names.",
+        "defaultPrompt": [
+            "Find interesting recent articles across Feedseek sources. Include source names and links.",
+        ],
         "logo": f"./{ICON}",
         "composerIcon": f"./{ICON}",
     }
     openai = {"interface": interface, "requires_local_executor": False}
     if connection_id:
         openai["apps"] = "./.app.json"
-    portable_mcp = {"mcpServers": {NAME: {
-        "type": "streamable-http", "url": MCP, "extensions": {"com.openai": {"auth": {"type": "none"}}},
-    }}}
+    portable_mcp = {"mcpServers": {NAME: {"type": "streamable-http", "url": MCP}}}
     files = {
         "plugin.json": {
             "$schema": SCHEMAS + "plugin.schema.json",
@@ -48,20 +49,27 @@ def manifests(connection_id: str | None) -> dict:
         ".codex-plugin/plugin.json": {
             **project, **openai, "mcpServers": "./.mcp.json", "skills": "./skills/",
         },
-        ".claude-plugin/plugin.json": {**project, "mcpServers": {NAME: {"type": "http", "url": MCP}}},
+        ".claude-plugin/plugin.json": {
+            **project,
+            "mcpServers": {NAME: {"type": "http", "url": MCP}},
+        },
         "gemini-extension.json": {**identity, "mcpServers": {NAME: {"httpUrl": MCP}}},
     }
     if connection_id:
-        files[".app.json"] = {"apps": {"feedseek-remote": {"id": connection_id.removeprefix("plugin_")}}}
+        app_id = connection_id.removeprefix("plugin_")
+        files[".app.json"] = {"apps": {"feedseek-remote": {"id": app_id}}}
     return files
 
 
 def main() -> None:
+    """Write a ZIP at the requested path."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path, help="Output ZIP")
     parser.add_argument("--chatgpt-connection", help="Verified private plugin_asdk_app ID")
     args = parser.parse_args()
-    if args.chatgpt_connection and not re.fullmatch(r"plugin_asdk_app_[a-zA-Z0-9]+", args.chatgpt_connection):
+    if args.chatgpt_connection and not re.fullmatch(
+        r"plugin_asdk_app_[a-zA-Z0-9]+", args.chatgpt_connection
+    ):
         parser.error("--chatgpt-connection expects a registered plugin_asdk_app ID")
 
     with ZipFile(args.archive, "w", ZIP_DEFLATED) as archive:

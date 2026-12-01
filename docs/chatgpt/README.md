@@ -107,7 +107,7 @@ Extract into a directory named `feedseek` for CLI installs.
 
 | Host | Connection |
 | --- | --- |
-| ChatGPT private plugin | Add custom MCP server, no authentication. To bundle that registered connection, pass `--chatgpt-connection <plugin_asdk_app_id>` when packaging. |
+| ChatGPT private plugin | In ChatGPT on the web, add a custom MCP server with no authentication. To bundle that registered connection, pass `--chatgpt-connection <plugin_asdk_app_id>` when packaging. |
 | Codex | Portable manifest or `codex mcp add feedseek --url https://rss.bartek.lol/mcp`. |
 | Claude.ai | Add custom connector by URL, no sign-in. |
 | Claude Code | Claude plugin manifest or `claude mcp add --transport http feedseek https://rss.bartek.lol/mcp`. |
@@ -117,6 +117,7 @@ Extract into a directory named `feedseek` for CLI installs.
 | Other MCP clients | Streamable HTTP URL above. |
 
 Keep account-specific connection IDs out of Git and public ZIPs.
+ChatGPT supports private custom MCP connections through its [web interface](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
 `chatgpt-app-submission.json` in this directory contains review-facing app metadata, tool
 annotations, and exactly five positive plus three negative test cases.
