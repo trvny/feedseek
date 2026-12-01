@@ -39,8 +39,10 @@ Selections survive filter changes until cleared. On ChatGPT hosts exposing widge
 state, the panel saves filters, selected public entry details and uncertain send
 status through that host API; the host may restore them when the panel reopens.
 **Send to chat** appears only when the host advertises that capability and sends
-the selection only after a click. Article text is rendered as plain text. No external
-runtime assets, browser storage, account or server-side user store are required. Conversational clients
+the selection only after a click. Article text renders as plain text. Host safe-area
+insets keep mobile controls in view. Source icons and optional article thumbnails
+load through the Feedseek proxy. Full-text preview remains usable when an image fails.
+No browser storage, account or server-side user store required. Conversational clients
 continue to use `list_feeds`, `search`, `fetch` and `recent` independently of the UI. Host support
 for extension entrypoints varies; refresh the app's tool scan after deployment.
 
@@ -164,7 +166,8 @@ Before submission:
    add realistic starter prompts, choose the intended countries/regions, and describe this as
    the initial Feedseek submission in the release notes.
 
-The Reader resource declares an empty CSP (no connect or resource domains). All five tools explicitly declare
+The Reader resource allows media from `https://feeds-proxy.travny.workers.dev` and
+declares no connect domains. All five tools explicitly declare
 `readOnlyHint: true`, `openWorldHint: false`, and `destructiveHint: false`, and each tool
 declares an `outputSchema`.
 

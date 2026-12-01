@@ -79,6 +79,7 @@ class SearchIndexTests(unittest.TestCase):
                                 "id": "tag:example",
                                 "title": "Fresh",
                                 "url": "https://example.com/fresh",
+                                "image": "https://media.example.com/fresh.webp?size=320#preview",
                                 "text": "normalized model text",
                                 "text_kind": "summary",
                                 "date_published": "2026-09-07T10:00:00Z",
@@ -93,6 +94,12 @@ class SearchIndexTests(unittest.TestCase):
         self.assertEqual(payload["items"][0]["summary"], "normalized model text")
         self.assertEqual(payload["items"][0]["text_kind"], "summary")
         self.assertEqual(payload["items"][0]["source_key"], "openai")
+        self.assertEqual(payload["items"][0]["image"], "https://media.example.com/fresh.webp?size=320")
+
+    def test_thumbnail_requires_absolute_https_without_credentials(self):
+        for value in (None, "/local.png", "http://example.com/a.png", "https://user@example.com/a.png", "https://example.com:8080/a.png", "https://[broken"):
+            with self.subTest(value=value):
+                self.assertIsNone(MODULE.thumbnail_url(value))
 
     def test_invalid_model_json_is_skipped_without_legacy_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:

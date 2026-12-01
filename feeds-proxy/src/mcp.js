@@ -1,5 +1,5 @@
 import { READER_HTML, READER_URI } from "./reader.js";
-import { readLimited } from "./index.js";
+import { PROXY_ORIGIN, readLimited } from "./index.js";
 
 const CATALOG_URL = "https://trvny.github.io/feedseek/model-feeds.json";
 const INDEX_URL = "https://trvny.github.io/feedseek/feedseek-search-index.json";
@@ -37,6 +37,7 @@ const MAX_UPSTREAM_JSON_BYTES = 16 * 1024 * 1024;
  * @property {string|null|undefined} published_at
  * @property {string|null|undefined} modified_at
  * @property {string[]} tags
+ * @property {string|null|undefined} [image]
  */
 
 // This endpoint is deliberately public and read-only, so wildcard CORS is intentional.
@@ -127,6 +128,20 @@ const RECENT_OUTPUT_SCHEMA = {
   additionalProperties: false,
 };
 
+const READER_OUTPUT_SCHEMA = {
+  ...RECENT_OUTPUT_SCHEMA,
+  properties: {
+    ...RECENT_OUTPUT_SCHEMA.properties,
+    entries: {
+      type: "array",
+      items: {
+        ...RECENT_ENTRY_SCHEMA,
+        properties: { ...RECENT_ENTRY_SCHEMA.properties, image: { type: ["string", "null"] } },
+      },
+    },
+  },
+};
+
 const READ_ONLY_ANNOTATIONS = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -196,6 +211,7 @@ TOOLS.push({
   title: "Open Feedseek Reader",
   icons: SERVER_INFO.icons,
   description: "Open the Feedseek Reader panel with topic, time and source filters. Conversational requests should use search, fetch or recent.",
+  outputSchema: READER_OUTPUT_SCHEMA,
   _meta: {
     ui: { resourceUri: READER_URI, visibility: ["app"] },
     "openai/ui": { entrypoints: [{ type: "global" }, { type: "thread" }] },
@@ -521,8 +537,8 @@ async function searchEntries(args = {}) {
   return { results: matches.map((item) => ({ id: item.id, title: item.title, url: item.url })) };
 }
 
-/** @param {JsonObject} args */
-async function recentEntries(args = {}) {
+/** @param {JsonObject} args @param {boolean} [includeImage] */
+async function recentEntries(args = {}, includeImage = false) {
   const data = await loadJson(INDEX_URL);
   const matches = filterIndex(data, {
     query: typeof args.query === "string" ? args.query : "",
@@ -549,6 +565,7 @@ async function recentEntries(args = {}) {
       published_at: item.published_at || null,
       modified_at: item.modified_at || null,
       tags: Array.isArray(item.tags) ? item.tags : [],
+      ...(includeImage ? { image: typeof item.image === "string" ? item.image : null } : {}),
     })),
   };
 }
@@ -778,7 +795,7 @@ async function loadIndexedEntry(id) {
       published_at: item.published_at || null,
       modified_at: item.modified_at || null,
       tags: Array.isArray(item.tags) ? item.tags : [],
-      image: null,
+      image: typeof item.image === "string" ? item.image : null,
     },
   };
 }
@@ -912,7 +929,9 @@ async function callTool(name, rawArgs, protocol) {
     if (name === "list_feeds") return completeToolResult(await listFeeds(args), protocol);
     if (name === "search") return completeToolResult(await searchEntries(args), protocol);
     if (name === "fetch") return completeToolResult(await fetchEntry(args), protocol);
-    if (name === "recent" || name === "feedseek_reader_open") return completeToolResult(await recentEntries(args), protocol);
+    if (name === "recent" || name === "feedseek_reader_open") {
+      return completeToolResult(await recentEntries(args, name === "feedseek_reader_open"), protocol);
+    }
     return null;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Feedseek tool failed";
@@ -1055,7 +1074,7 @@ export async function mcpResponse(request) {
     return rpcResult(message.id, {
       ...cacheMetadata(protocol),
       contents: [{ uri: READER_URI, mimeType: "text/html;profile=mcp-app", text: READER_HTML,
-        _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, "openai/ui": { preferredDisplayMode: "fullscreen", availableDisplayModes: ["inline", "fullscreen"] } } }],
+        _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [PROXY_ORIGIN] } }, "openai/ui": { preferredDisplayMode: "fullscreen", availableDisplayModes: ["inline", "fullscreen"] } } }],
     }, protocol);
   }
   if (message.method === "tools/call") {

@@ -13,7 +13,8 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_FAVICON_BYTES = 512 * 1024;
 const FAVICON_ACCEPT = "image/avif, image/webp, image/png, image/svg+xml, image/*, */*;q=0.1";
 const BODYLESS_STATUSES = new Set([101, 204, 205, 304]);
-const PROXY_ORIGIN = "https://feeds-proxy.travny.workers.dev";
+export const PROXY_ORIGIN = "https://feeds-proxy.travny.workers.dev";
+const RASTER_TYPES = new Set(["image/avif", "image/webp", "image/png", "image/jpeg", "image/gif"]);
 const ROBOTS = `User-agent: GPTBot
 User-agent: OAI-SearchBot
 User-agent: OAI-AdsBot
@@ -424,8 +425,9 @@ async function faviconResponse(requestUrl, method = "GET") {
 
 /** @param {URL} requestUrl */
 async function proxyResponse(requestUrl) {
+  const thumbnail = requestUrl.pathname === "/thumbnail";
   const raw = requestUrl.searchParams.get("url");
-  if (!raw) return text("bad url", 400);
+  if (!raw || (thumbnail && raw.length > 2048)) return text("bad url", 400);
 
   let target = null;
   try {
@@ -437,7 +439,7 @@ async function proxyResponse(requestUrl) {
 
   let upstream = null;
   try {
-    upstream = await fetchWithRedirects(target);
+    upstream = await fetchWithRedirects(target, thumbnail ? { accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" } : {});
   } catch (error) {
     const message = error instanceof Error && error.name === "TimeoutError"
       ? "upstream timeout"
@@ -445,6 +447,12 @@ async function proxyResponse(requestUrl) {
         ? error.message
         : "fetch failed";
     return text(message, 502);
+  }
+
+  const contentType = upstream.headers.get("content-type");
+  if (thumbnail && (!upstream.ok || !RASTER_TYPES.has(contentType?.split(";")[0].trim().toLowerCase() || ""))) {
+    await upstream.body?.cancel();
+    return text("thumbnail unavailable", 404);
   }
 
   let body = null;
@@ -455,8 +463,8 @@ async function proxyResponse(requestUrl) {
   }
 
   const headers = new Headers({ ...CORS_HEADERS, ...SECURITY_HEADERS });
-  headers.set("content-type", upstream.headers.get("content-type") || "application/xml; charset=utf-8");
-  headers.set("cache-control", upstream.ok ? "public, max-age=900" : "no-store");
+  headers.set("content-type", contentType || "application/xml; charset=utf-8");
+  headers.set("cache-control", thumbnail ? "public, max-age=86400" : upstream.ok ? "public, max-age=900" : "no-store");
   headers.set("x-robots-tag", "noindex, nofollow");
   return new Response(body, { status: upstream.status, headers });
 }
