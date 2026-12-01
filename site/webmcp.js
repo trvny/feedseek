@@ -2,7 +2,7 @@
 
 (() => {
 
-  const context = document.modelContext;
+  const context = document.modelContext ?? window.navigator?.modelContext;
   if (!context?.registerTool) return;
 
   const ownerKey = Symbol.for("feedseek.webmcp.lifecycle");
@@ -23,6 +23,11 @@
     } catch (error) {
       console.warn("Feedseek WebMCP registration failed", error);
     }
+  };
+
+  const fetchSignal = (signal, timeoutMs) => {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    return signal ? AbortSignal.any([signal, timeout]) : timeout;
   };
 
   window.addEventListener("pagehide", (event) => {
@@ -237,9 +242,9 @@
   }
 
   function setupCatalog(relativeUrl) {
-    async function loadCatalog() {
+    async function loadCatalog(signal) {
       const catalogUrl = new URL(relativeUrl, document.baseURI);
-      const response = await fetch(catalogUrl, { signal: AbortSignal.timeout(8000) });
+      const response = await fetch(catalogUrl, { signal: fetchSignal(signal, 8000) });
       if (!response.ok) throw new Error("Feedseek catalog unavailable.");
       const catalog = await response.json();
       if (catalog.format !== "feedseek-model-feed-catalog" || catalog.version !== 1 || !Array.isArray(catalog.feeds)) {
@@ -262,11 +267,11 @@
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
-      async execute({ query = "", limit = 20, offset = 0 } = {}) {
+      async execute({ query = "", limit = 20, offset = 0 } = {}, { signal } = {}) {
         const needle = normalize(requireString(query, "query")).trim();
         requireLimit(limit);
         if (!Number.isSafeInteger(offset) || offset < 0) throw new RangeError("offset must be a non-negative integer.");
-        const catalog = await loadCatalog();
+        const catalog = await loadCatalog(signal);
         const matches = catalog.feeds.filter((feed) =>
           normalize([feed.key, feed.title, feed.description, feed.source_url].join(" ")).includes(needle));
         return { count: matches.length, next_offset: offset + limit < matches.length ? offset + limit : null, feeds: matches.slice(offset, offset + limit) };
@@ -289,18 +294,18 @@
         additionalProperties: false,
       },
       annotations: { readOnlyHint: true, untrustedContentHint: true },
-      async execute({ source_key, query = "", limit = 10, offset = 0 } = {}) {
+      async execute({ source_key, query = "", limit = 10, offset = 0 } = {}, { signal } = {}) {
         const key = requireString(source_key, "source_key", 100);
         const needle = normalize(requireString(query, "query", 120)).trim();
         if (!/^[a-z0-9_-]{1,100}$/.test(key)) throw new TypeError("Invalid Feedseek source key.");
         if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new RangeError("limit must be between 1 and 20.");
         if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) throw new RangeError("offset is out of range.");
-        const catalog = await loadCatalog();
+        const catalog = await loadCatalog(signal);
         const source = catalog.feeds.find((feed) => feed.key === key);
         if (!source) throw new RangeError("Unknown published Feedseek source.");
         // Restrict the fetch to a source verified in the local catalog; no caller-supplied URL.
         const modelUrl = new URL(key + ".json", new URL(relativeUrl, document.baseURI));
-        const response = await fetch(modelUrl, { signal: AbortSignal.timeout(10000) });
+        const response = await fetch(modelUrl, { signal: fetchSignal(signal, 10000) });
         if (!response.ok) throw new Error("Feedseek Model Feed unavailable.");
         const model = await response.json();
         if (model.format !== "feedseek-model-feed" || model.version !== 1 || !Array.isArray(model.items)) {
@@ -327,6 +332,35 @@
             tags: Array.isArray(item.tags) ? item.tags.slice(0, 20) : [],
           })),
         };
+      },
+    });
+
+    register({
+      name: "search_recent_articles",
+      title: "Search recent Feedseek articles",
+      description: "Search the published 14-day index across all sources. Returns original links and short excerpts.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          query: { type: "string", maxLength: 500, description: "Optional topic or search terms." },
+          source_key: { type: "string", maxLength: 64, description: "Optional feed key from list_feeds." },
+          limit: { type: "integer", minimum: 1, maximum: 50, default: 20 },
+        },
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, untrustedContentHint: true },
+      async execute({ query = "", source_key, limit = 20 } = {}, { signal } = {}) {
+        const url = new URL("https://rss.bartek.lol/api/v1/recent");
+        url.searchParams.set("query", requireString(query, "query").trim());
+        url.searchParams.set("limit", String(requireLimit(limit)));
+        if (source_key !== undefined) {
+          const key = requireString(source_key, "source_key", 64);
+          if (!/^[a-z0-9_-]+$/.test(key)) throw new TypeError("Invalid Feedseek source key.");
+          url.searchParams.set("sources", key);
+        }
+        const response = await fetch(url, { signal: fetchSignal(signal, 8000) });
+        if (!response.ok) throw new Error("Feedseek recent index unavailable.");
+        return response.json();
       },
     });
   }

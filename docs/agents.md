@@ -74,11 +74,13 @@ Limits: 64 KiB request bodies, 16 MiB upstream JSON; arguments validated server-
 
 ## WebMCP (browser)
 
-`site/webmcp.js` registers tools through `document.modelContext` when the browser exposes it. They act on the open page only:
+`site/webmcp.js` uses `document.modelContext` where available, with a fallback for older Chromium previews. Reader controls act on the open page. Read-only catalog and search tools access public Feedseek data:
 
 | Tool | Page | Effect |
 | --- | --- | --- |
 | `list_feeds` | Directory / Reader | Search the complete published catalog |
+| `preview_feed_entries` | Directory / Reader | Search and page through one published Model Feed |
+| `search_recent_articles` | Directory / Reader | Search the 14-day index across published sources |
 | `search_feeds` | Directory | Read matching registry feeds |
 | `set_feed_filter` | Directory | Change the visible feed filter |
 | `read_visible_articles` | Reader | Read currently displayed articles |

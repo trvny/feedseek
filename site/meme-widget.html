@@ -160,7 +160,7 @@ footer{justify-content:center;margin:18px 0 0}
     }));
   }
   const initialized=init();
-  const mc=document.modelContext;
+  const mc=document.modelContext??window.navigator?.modelContext;
   if(mc?.registerTool){
     const lifecycle=new AbortController();
     window.addEventListener("pagehide",(event)=>{
