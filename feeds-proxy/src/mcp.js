@@ -925,7 +925,7 @@ function validOrigin(origin) {
 
 /** @param {string|null} header */
 function decodeNameHeader(header) {
-  if (!header || !/^[\t\x20-\x7e]+$/.test(header)) return null;
+  if (!header || [...header].some((char) => char !== "\t" && (char < " " || char > "~"))) return null;
   if (!header.startsWith("=?base64?") || !header.endsWith("?=")) return header;
   try {
     const bytes = Uint8Array.from(atob(header.slice(9, -2)), (character) => character.charCodeAt(0));
@@ -949,11 +949,10 @@ function unsupportedProtocol(id, requested) {
 }
 
 /** @param {string} protocol */
-function toolListResult(protocol) {
-  if (protocol === LATEST_PROTOCOL) {
-    return { resultType: "complete", tools: TOOLS, ttlMs: CACHE_TTL_MS, cacheScope: "public" };
-  }
-  return { tools: TOOLS };
+function cacheMetadata(protocol) {
+  return protocol === LATEST_PROTOCOL
+    ? { resultType: "complete", ttlMs: CACHE_TTL_MS, cacheScope: "public" }
+    : {};
 }
 
 /** @param {Request} request */
@@ -966,7 +965,7 @@ export async function mcpResponse(request) {
     return response;
   }
   /** @type {JsonObject} */
-  let message;
+  let message = {};
   try {
     const body = await readLimited(request, MAX_RPC_BYTES);
     message = /** @type {JsonObject} */ (JSON.parse(new TextDecoder().decode(body || new Uint8Array())));
@@ -987,9 +986,9 @@ export async function mcpResponse(request) {
   const protocol = message.method === "initialize"
     ? requestedProtocol(message.params)
     : headerProtocol || HEADERLESS_PROTOCOL;
-  // Legacy initialize negotiates in the body. Modern requests mirror metadata in HTTP.
-  if (message.method !== "initialize" && (protocol === LATEST_PROTOCOL || metaProtocol !== undefined ||
-      request.headers.has("mcp-method") || message.method === "server/discover")) {
+  // Mirrored metadata applies to modern requests. Legacy notifications can carry the version alone.
+  const modernRequest = protocol === LATEST_PROTOCOL || message.method === "server/discover";
+  if (message.id !== undefined && message.method !== "initialize" && modernRequest) {
     if (headerProtocol !== LATEST_PROTOCOL || metaProtocol !== headerProtocol ||
         request.headers.get("mcp-method") !== message.method) {
       return rpcError(message.id, -32020, "MCP protocol or method header does not match request metadata", LATEST_PROTOCOL, 400);
@@ -1029,19 +1028,19 @@ export async function mcpResponse(request) {
   if (message.method === "ping") {
     return rpcResult(message.id, protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}, protocol);
   }
-  if (message.method === "tools/list") return rpcResult(message.id, toolListResult(protocol), protocol);
+  if (message.method === "tools/list") return rpcResult(message.id, { ...cacheMetadata(protocol), tools: TOOLS }, protocol);
   if (message.method === "resources/templates/list") return rpcResult(message.id, {
-    ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}),
+    ...cacheMetadata(protocol),
     resourceTemplates: [],
   }, protocol);
   if (message.method === "resources/list") return rpcResult(message.id, {
-    ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}),
+    ...cacheMetadata(protocol),
     resources: [{ uri: READER_URI, name: "feedseek-reader", title: "Feedseek Reader", mimeType: "text/html;profile=mcp-app" }],
   }, protocol);
   if (message.method === "resources/read") {
     if (message.params?.uri !== READER_URI) return rpcError(message.id, -32602, "Unknown resource", protocol);
     return rpcResult(message.id, {
-      ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}),
+      ...cacheMetadata(protocol),
       contents: [{ uri: READER_URI, mimeType: "text/html;profile=mcp-app", text: READER_HTML,
         _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, "openai/ui": { preferredDisplayMode: "fullscreen", availableDisplayModes: ["inline", "fullscreen"] } } }],
     }, protocol);
