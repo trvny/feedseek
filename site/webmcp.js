@@ -25,6 +25,7 @@
     }
   };
 
+  // Keep the timeout active when older browser versions omit the tool signal.
   const fetchSignal = (signal, timeoutMs) => {
     const timeout = AbortSignal.timeout(timeoutMs);
     return signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -304,7 +305,7 @@
         const source = catalog.feeds.find((feed) => feed.key === key);
         if (!source) throw new RangeError("Unknown published Feedseek source.");
         // Restrict the fetch to a source verified in the local catalog; no caller-supplied URL.
-        const modelUrl = new URL(key + ".json", new URL(relativeUrl, document.baseURI));
+        const modelUrl = new URL(`${key}.json`, new URL(relativeUrl, document.baseURI));
         const response = await fetch(modelUrl, { signal: fetchSignal(signal, 10000) });
         if (!response.ok) throw new Error("Feedseek Model Feed unavailable.");
         const model = await response.json();
