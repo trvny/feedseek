@@ -1,4 +1,4 @@
-import { listFeeds, listFeedItems, parseWhen, recentEntries } from "./mcp.js";
+import { EntryNotFound, InvalidEntryId, fetchEntry, listFeeds, listFeedItems, parseWhen, recentEntries } from "./mcp.js";
 
 const BASE = "https://rss.bartek.lol";
 const CORS = {
@@ -86,7 +86,7 @@ export async function httpApiResponse(request) {
         openapi: BASE + "/openapi.json",
         catalog: BASE + "/model-feeds.json",
         health: BASE + "/health",
-        routes: ["/api/v1/feeds", "/api/v1/recent", "/api/v1/feeds/{key}/items"],
+        routes: ["/api/v1/feeds", "/api/v1/recent", "/api/v1/feeds/{key}/items", "/api/v1/entry"],
       });
     }
     if (pathname === "/api/v1/feeds") {
@@ -113,6 +113,12 @@ export async function httpApiResponse(request) {
       });
       return response(request, result);
     }
+    if (pathname === "/api/v1/entry") {
+      validateParams(searchParams, ["id"]);
+      const id = searchParams.get("id");
+      if (!id) throw new BadRequest("id is required");
+      return response(request, await fetchEntry({ id }));
+    }
     const itemMatch = /^\/api\/v1\/feeds\/([a-z0-9_-]{1,64})\/items$/.exec(pathname);
     if (itemMatch) {
       validateParams(searchParams, ["limit", "offset", "snapshot"]);
@@ -132,7 +138,10 @@ export async function httpApiResponse(request) {
     }
     return response(request, { error: "Unknown API route" }, 404);
   } catch (error) {
-    if (error instanceof BadRequest) return response(request, { error: error.message }, 400);
+    if (error instanceof BadRequest || error instanceof InvalidEntryId) {
+      return response(request, { error: error.message }, 400);
+    }
+    if (error instanceof EntryNotFound) return response(request, { error: error.message }, 404);
     if (error instanceof Error && "code" in error && error.code === "STALE_SNAPSHOT") {
       return response(request, { error: error.message }, 409);
     }
