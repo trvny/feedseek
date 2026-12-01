@@ -203,6 +203,7 @@ test("checks modern request metadata and allows the standard browser preflight h
   assert.equal((await call("tools/list", {}, 1, "2026-07-28", { origin: "null" })).status, 403);
   for (const response of [
     await call("server/discover", {}, 1, ""),
+    await call("tools/list", { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } }, 1, ""),
     await call("tools/list", { _meta: {} }),
     await call("tools/list", {}, 1, "2026-07-28", { "mcp-method": "ping" }),
     await call("tools/call", { name: "fetch" }, 1, "2026-07-28", { "mcp-name": "" }),
