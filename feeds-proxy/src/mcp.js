@@ -987,7 +987,8 @@ export async function mcpResponse(request) {
     ? requestedProtocol(message.params)
     : headerProtocol || HEADERLESS_PROTOCOL;
   // Mirrored metadata applies to modern requests. Legacy notifications can carry the version alone.
-  const modernRequest = protocol === LATEST_PROTOCOL || message.method === "server/discover";
+  const modernRequest = protocol === LATEST_PROTOCOL || message.method === "server/discover" ||
+    (!headerProtocol && metaProtocol === LATEST_PROTOCOL);
   if (message.id !== undefined && message.method !== "initialize" && modernRequest) {
     if (headerProtocol !== LATEST_PROTOCOL || metaProtocol !== headerProtocol ||
         request.headers.get("mcp-method") !== message.method) {
