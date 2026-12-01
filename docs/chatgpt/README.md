@@ -105,22 +105,24 @@ without manually entering its MCP endpoint.
 
 ## Portable package
 
-Run `python3 tools/package_feedseek_plugin.py feedseek.zip` from the repository root.
-The ZIP bundles the published Feedseek discovery skill and the read-only HTTPS connection.
-Extract into a directory named `feedseek` for CLI installs.
+The [Feedseek plugin directory](../../plugins/feedseek/) contains the manifests,
+icon and discovery skill. Install it directly or run
+`python3 tools/package_feedseek_plugin.py feedseek.zip` from the repository root.
 
 | Host | Connection |
 | --- | --- |
 | ChatGPT private plugin | In ChatGPT on the web, add a custom MCP server with no authentication. To bundle that registered connection, pass `--chatgpt-connection <plugin_asdk_app_id>` when packaging. |
-| Codex | Portable manifest or `codex mcp add feedseek --url https://rss.bartek.lol/mcp`. |
+| Codex | `codex plugin marketplace add trvny/feedseek`, or connect with `codex mcp add feedseek --url https://rss.bartek.lol/mcp`. |
 | Claude.ai | Add custom connector by URL, no sign-in. |
 | Claude Code | Claude plugin manifest or `claude mcp add --transport http feedseek https://rss.bartek.lol/mcp`. |
 | Copilot CLI | Portable manifest. |
-| Gemini CLI | `gemini extensions install ./feedseek`. |
+| Gemini CLI | `gemini extensions install ./plugins/feedseek`. |
 | Grok Build | `grok mcp add --transport http feedseek https://rss.bartek.lol/mcp`. |
 | Other MCP clients | Streamable HTTP URL above. |
 
-Keep account-specific connection IDs out of Git and public ZIPs.
+Keep account-specific connection IDs out of Git and public ZIPs. A private
+package references the registered connection through `.app.json`. Keep that
+connection available while the plugin depends on it.
 ChatGPT supports private custom MCP connections through its [web interface](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
 `chatgpt-app-submission.json` in this directory contains review-facing app metadata, tool

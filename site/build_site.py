@@ -59,6 +59,7 @@ from websub_config import HUB_URL as WEBSUB_HUB, PILOT_KEYS as WEBSUB_PILOT_KEYS
 FEEDS_DIR = ROOT / "feeds"
 ASSETS_DIR = ROOT / "assets"
 OUT_DIR = ROOT / "public"
+DISCOVERY_SKILL = ROOT / "plugins/feedseek/skills/feedseek-discovery/SKILL.md"
 
 # Shared favicon mark used inline in reader.html's RSS_FALLBACK icon (kept as
 # an inline data: URI fallback only). The primary <link> tags now point at
@@ -1570,8 +1571,7 @@ def main() -> None:
         json.dumps(build_public_openapi(), indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    skill_file = SITE_DIR / "agent-skills" / "feedseek-discovery" / "SKILL.md"
-    skill_data = skill_file.read_bytes()
+    skill_data = DISCOVERY_SKILL.read_bytes()
     published_skill_dir = discovery / "agent-skills" / "feedseek-discovery"
     published_skill_dir.mkdir(parents=True)
     (published_skill_dir / "SKILL.md").write_bytes(skill_data)
