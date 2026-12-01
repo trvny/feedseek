@@ -99,6 +99,25 @@ For normal end-user installation, submit the app for review. Approved apps can b
 through a plugin listing in the ChatGPT Plugin Directory, where users install/connect the app
 without manually entering its MCP endpoint.
 
+## Portable package
+
+Run `python3 tools/package_feedseek_plugin.py feedseek.zip` from the repository root.
+The ZIP bundles the published Feedseek discovery skill and the read-only HTTPS connection.
+Extract into a directory named `feedseek` for CLI installs.
+
+| Host | Connection |
+| --- | --- |
+| ChatGPT private plugin | Add custom MCP server, no authentication. To bundle that registered connection, pass `--chatgpt-connection <plugin_asdk_app_id>` when packaging. |
+| Codex | Portable manifest or `codex mcp add feedseek --url https://rss.bartek.lol/mcp`. |
+| Claude.ai | Add custom connector by URL, no sign-in. |
+| Claude Code | Claude plugin manifest or `claude mcp add --transport http feedseek https://rss.bartek.lol/mcp`. |
+| Copilot CLI | Portable manifest. |
+| Gemini CLI | `gemini extensions install ./feedseek`. |
+| Grok Build | `grok mcp add --transport http feedseek https://rss.bartek.lol/mcp`. |
+| Other MCP clients | Streamable HTTP URL above. |
+
+Keep account-specific connection IDs out of Git and public ZIPs.
+
 `chatgpt-app-submission.json` in this directory contains review-facing app metadata, tool
 annotations, and exactly five positive plus three negative test cases.
 
