@@ -98,7 +98,7 @@ footer { border-top: 1px solid var(--line); background: Canvas; max-height: 42dv
 #action-status { flex-basis: 100%; color: var(--muted); margin: 0; }
 @media (max-width: 680px) {
   :root { --gutter: 12px; }
-  :root:not([data-display-mode="inline"]) { --host-toolbar: 48px; }
+  :root[data-display-mode="fullscreen"] { --host-toolbar: 48px; }
   main { padding-block-start: 10px; }
   #filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #filters label:first-child, #refresh { grid-column: 1 / -1; }
@@ -222,10 +222,10 @@ footer { border-top: 1px solid var(--line); background: Canvas; max-height: 42dv
     return image;
   }
 
-  function thumbnail(value) {
+  function thumbnail(value, className = 'thumbnail') {
     const url = webUrl(value);
     if (!url || url.protocol !== 'https:' || url.port || url.href.length > 2048) return null;
-    return mediaImage('/thumbnail', { url: url.href }, 'thumbnail');
+    return mediaImage('/thumbnail', { url: url.href }, className);
   }
 
   function entryRow(entry) {
@@ -316,7 +316,7 @@ footer { border-top: 1px solid var(--line); background: Canvas; max-height: 42dv
   }
 
   function setArticleImage(value) {
-    const image = thumbnail(value);
+    const image = thumbnail(value, 'article-image');
     byId('article-media').replaceChildren(...(image ? [image] : []));
   }
 
@@ -326,6 +326,18 @@ footer { border-top: 1px solid var(--line); background: Canvas; max-height: 42dv
       byId('reader-scroll').scrollTop = listScroll;
       if (previewTrigger?.isConnected) previewTrigger.focus({ preventScroll: true });
     }
+  }
+
+  function resetPreview() {
+    previewGeneration++;
+    previewId = null;
+    previewTrigger = null;
+    closePreview(false);
+    setOriginal(null);
+    setArticleImage(null);
+    text('article-title', 'Select a story');
+    text('article-meta', '');
+    text('article-text', '');
   }
 
   async function preview(entry, trigger) {
@@ -378,7 +390,7 @@ footer { border-top: 1px solid var(--line); background: Canvas; max-height: 42dv
     try {
       const snapshot = await call('feedseek_reader_open', args);
       if (generation !== filterGeneration) return;
-      closePreview(false);
+      resetPreview();
       render(snapshot);
       if (collapseFilters && byId('filter-panel').open) {
         byId('filter-panel').open = false;
