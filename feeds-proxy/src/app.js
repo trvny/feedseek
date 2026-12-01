@@ -1,6 +1,6 @@
 import { mcpResponse } from "./mcp.js";
 import { httpApiResponse } from "./http-api.js";
-import { SITE_ALIAS_HOST, WEBSUB_PILOT_PATHS, siteAliasResponse } from "./site-alias.js";
+import { SITE_ALIAS_HOST, UNCACHED_SITE_PATHS, siteAliasResponse } from "./site-alias.js";
 
 const OPENAI_CHALLENGE_PATH = "/.well-known/openai-apps-challenge";
 
@@ -67,8 +67,7 @@ export default {
     if (pathname === "/api/v1" || pathname.startsWith("/api/v1/")) return httpApiResponse(request);
     if (hostname === SITE_ALIAS_HOST && pathname === "/health") return healthResponse(request);
     if (pathname === OPENAI_CHALLENGE_PATH) return openAiChallengeResponse(request, env);
-    // WebSub topics must never be served through the cached WorkerEntrypoint.
-    if (hostname === SITE_ALIAS_HOST && WEBSUB_PILOT_PATHS.has(pathname)) {
+    if (hostname === SITE_ALIAS_HOST && UNCACHED_SITE_PATHS.has(pathname)) {
       return siteAliasResponse(request);
     }
     if (hostname === SITE_ALIAS_HOST) return ctx.exports.FeedseekSite.fetch(request);
