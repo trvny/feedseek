@@ -553,7 +553,7 @@ async function recentEntries(args = {}) {
 /** @param {unknown} id */
 function decodeOpaqueId(id) {
   const match = /^([0-9a-f]{40})\.([a-z0-9_-]+):([A-Za-z0-9_-]+)$/.exec(String(id || ""));
-  if (!match) throw new Error("invalid Feedseek result id");
+  if (!match) throw new InvalidEntryId();
   const [, revision, sourceKey, token] = match;
   const padded = token + "=".repeat((4 - (token.length % 4)) % 4);
   let itemId;
@@ -561,10 +561,22 @@ function decodeOpaqueId(id) {
     const binary = atob(padded.replace(/-/g, "+").replace(/_/g, "/"));
     itemId = new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
   } catch {
-    throw new Error("invalid Feedseek result id");
+    throw new InvalidEntryId();
   }
-  if (!itemId) throw new Error("invalid Feedseek result id");
+  if (!itemId) throw new InvalidEntryId();
   return { revision, sourceKey, itemId };
+}
+
+export class InvalidEntryId extends Error {
+  constructor() {
+    super("invalid Feedseek result id");
+  }
+}
+
+export class EntryNotFound extends Error {
+  constructor() {
+    super("Feedseek entry was not found");
+  }
 }
 
 const NAMED_ENTITIES = new Map([
@@ -792,7 +804,8 @@ async function fetchEntry(args = {}) {
     // Rotating feeds can drop an entry the index still lists; the index row keeps search/fetch consistent.
     const indexed = await loadIndexedEntry(String(args.id));
     if (indexed) return indexed;
-    throw new Error(live ? "Feedseek entry was not found" : "Feedseek feed is temporarily unavailable");
+    if (live) throw new EntryNotFound();
+    throw new Error("Feedseek feed is temporarily unavailable");
   }
   const url = canonicalUrl(item);
   if (!url) throw new Error("Feedseek entry has no citation URL");

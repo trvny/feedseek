@@ -545,7 +545,7 @@ def build_mcp_server_card() -> dict:
 
 
 def build_public_openapi() -> dict:
-    """Describe only the existing public read-only catalog and Model Feed URLs."""
+    """Describe the public read-only API and Model Feed URLs."""
     feed_entry = {
         "type": "object",
         "required": ["key", "title", "description", "source_url", "feed_url",
@@ -603,6 +603,33 @@ def build_public_openapi() -> dict:
             "skipped_sources": {"type": "array", "items": {"type": "string"}},
             "count": {"type": "integer"},
             "entries": {"type": "array", "items": indexed_entry},
+        },
+    }
+    full_entry = {
+        "type": "object",
+        "required": ["id", "title", "url", "text", "metadata"],
+        "properties": {
+            "id": {"type": "string"}, "title": {"type": "string"},
+            "url": {"type": "string", "format": "uri"}, "text": {"type": "string"},
+            "metadata": {
+                "type": "object",
+                "required": ["source", "source_key", "revision", "text_kind", "published_at",
+                             "modified_at", "tags", "image"],
+                "properties": {
+                    "source": {"type": "string"}, "source_key": {"type": "string"},
+                    "revision": {"type": ["string", "null"]},
+                    "text_kind": {"type": ["string", "null"]},
+                    "published_at": {"type": ["string", "null"]},
+                    "modified_at": {"type": ["string", "null"]},
+                    "tags": {"type": "array", "items": {"type": "string"}},
+                    "image": {"type": ["string", "null"]},
+                },
+            },
+        },
+    }
+    error_content = {
+        "application/json": {
+            "schema": {"type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}},
         },
     }
     history_page = {
@@ -666,6 +693,23 @@ def build_public_openapi() -> dict:
                         "description": "Recent normalized entries and coverage",
                         "content": {"application/json": {"schema": recent_page}},
                     }},
+                },
+            },
+            "/api/v1/entry": {
+                "get": {
+                    "operationId": "getFeedseekEntry",
+                    "summary": "Read an indexed entry and its best available text",
+                    "parameters": [
+                        {"name": "id", "in": "query", "required": True, "schema": {"type": "string"},
+                         "description": "Opaque entry ID from the recent API or remote MCP."},
+                    ],
+                    "responses": {
+                        "200": {"description": "Entry and source metadata",
+                                "content": {"application/json": {"schema": full_entry}}},
+                        "400": {"description": "Missing or invalid entry ID", "content": error_content},
+                        "404": {"description": "Entry unavailable in the feed and index", "content": error_content},
+                        "503": {"description": "Feed temporarily unavailable", "content": error_content},
+                    },
                 },
             },
             "/api/v1/feeds/{key}/items": {

@@ -54,6 +54,10 @@ class AgentDiscoveryTests(unittest.TestCase):
         self.assertIn("next_offset", catalog_schema["properties"])
         recent_schema = spec["paths"]["/api/v1/recent"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
         self.assertIn("entries", recent_schema["properties"])
+        entry = spec["paths"]["/api/v1/entry"]["get"]
+        self.assertTrue(entry["parameters"][0]["required"])
+        self.assertIn("404", entry["responses"])
+        self.assertIn("503", entry["responses"])
         history = spec["paths"]["/api/v1/feeds/{key}/items"]["get"]
         self.assertIn("snapshot", history["responses"]["200"]["content"]["application/json"]["schema"]["properties"])
         self.assertIn("409", history["responses"])

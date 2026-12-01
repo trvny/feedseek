@@ -3,6 +3,7 @@ import test from "node:test";
 import app from "../src/app.js";
 
 const BASE = "https://rss.bartek.lol";
+const entryId = `${"a".repeat(40)}.jbzd:MTE`;
 const catalog = {
   format: "feedseek-model-feed-catalog",
   version: 1,
@@ -61,7 +62,7 @@ test("GET /api/v1 explains the read-only endpoints without origin fetches", asyn
   assert.equal(result.headers.get("access-control-allow-origin"), "*");
   assert.equal(result.headers.get("x-robots-tag"), "noindex, follow");
   assert.deepEqual((await result.json()).routes, [
-    "/api/v1/feeds", "/api/v1/recent", "/api/v1/feeds/{key}/items",
+    "/api/v1/feeds", "/api/v1/recent", "/api/v1/feeds/{key}/items", "/api/v1/entry",
   ]);
 });
 
@@ -87,6 +88,35 @@ test("recent REST filters and caps compact data using the existing MCP index", a
     assert.equal(json.count, 1);
     assert.equal(json.entries[0].source_key, "openai");
     assert.equal(json.truncated, false);
+  });
+});
+
+test("recent API IDs resolve through the existing MCP entry lookup", async () => {
+  const entry = { ...index.items[1], id: entryId };
+  await withFetch(async (requests) => {
+    const recent = await (await request("/api/v1/recent?sources=jbzd")).json();
+    const id = recent.entries[0].id;
+    const response = await request("/api/v1/entry?id=" + encodeURIComponent(id));
+    assert.equal(response.status, 200);
+    const article = await response.json();
+    assert.equal(article.id, id);
+    assert.equal(article.text, "One");
+    assert.equal(article.url, "https://jbzd.com.pl/11");
+    assert.equal(article.metadata.text_kind, "content");
+    assert.deepEqual(requests.map((url) => new URL(url).pathname), [
+      "/feedseek/feedseek-search-index.json", "/feedseek/jbzd.json",
+    ]);
+  }, { catalog, index: { ...index, items: [entry] }, model });
+});
+
+test("entry reads distinguish malformed IDs, missing articles and missing feeds", async () => {
+  await withFetch(async (requests) => {
+    for (const path of ["/api/v1/entry", "/api/v1/entry?id=unknown", "/api/v1/entry?id=x&id=y"]) {
+      assert.equal((await request(path)).status, 400);
+    }
+    assert.deepEqual(requests, []);
+    assert.equal((await request("/api/v1/entry?id=" + entryId.replace(":MTE", ":bm9uZQ"))).status, 404);
+    assert.equal((await request("/api/v1/entry?id=" + entryId.replace(".jbzd:", ".unavailable:"))).status, 503);
   });
 });
 
