@@ -72,6 +72,7 @@ def main() -> None:
     ):
         parser.error("--chatgpt-connection expects a registered plugin_asdk_app ID")
 
+    args.archive.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(args.archive, "w", ZIP_DEFLATED) as archive:
         for path, data in manifests(args.chatgpt_connection).items():
             archive.writestr(path, json.dumps(data, indent=2) + "\n")
