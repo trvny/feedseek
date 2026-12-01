@@ -96,7 +96,7 @@ test("recent API IDs resolve through the existing MCP entry lookup", async () =>
   await withFetch(async (requests) => {
     const recent = await (await request("/api/v1/recent?sources=jbzd")).json();
     const id = recent.entries[0].id;
-    const response = await request("/api/v1/entry?id=" + encodeURIComponent(id));
+    const response = await request(`/api/v1/entry?id=${encodeURIComponent(id)}`);
     assert.equal(response.status, 200);
     const article = await response.json();
     assert.equal(article.id, id);
@@ -111,13 +111,25 @@ test("recent API IDs resolve through the existing MCP entry lookup", async () =>
 
 test("entry reads distinguish malformed IDs, missing articles and missing feeds", async () => {
   await withFetch(async (requests) => {
-    for (const path of ["/api/v1/entry", "/api/v1/entry?id=unknown", "/api/v1/entry?id=x&id=y"]) {
+    const badEncoding = entryId.replace(":MTE", ":__8");
+    for (const path of [
+      "/api/v1/entry", "/api/v1/entry?id=unknown", "/api/v1/entry?id=x&id=y",
+      `/api/v1/entry?id=${badEncoding}`,
+    ]) {
       assert.equal((await request(path)).status, 400);
     }
     assert.deepEqual(requests, []);
-    assert.equal((await request("/api/v1/entry?id=" + entryId.replace(":MTE", ":bm9uZQ"))).status, 404);
-    assert.equal((await request("/api/v1/entry?id=" + entryId.replace(".jbzd:", ".unavailable:"))).status, 503);
+    assert.equal((await request(`/api/v1/entry?id=${entryId.replace(":MTE", ":bm9uZQ")}`)).status, 404);
+    assert.equal((await request(`/api/v1/entry?id=${entryId.replace(".jbzd:", ".unavailable:")}`)).status, 503);
   });
+});
+
+test("entry lookup reports an index outage when the live feed has already rotated", async () => {
+  const rotated = { ...model, items: model.items.slice(1) };
+  await withFetch(async () => {
+    const response = await request(`/api/v1/entry?id=${entryId}`);
+    assert.equal(response.status, 503);
+  }, { catalog, index: null, model: rotated });
 });
 
 test("history pagination includes snapshot and bounded excerpts", async () => {
