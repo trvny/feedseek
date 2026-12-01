@@ -173,7 +173,7 @@ test("legacy initialize offers a supported handshake version when the requested 
   const body = await response.json();
   assert.equal(response.status, 200);
   assert.equal(body.result.protocolVersion, "2025-11-25");
-  assert.equal(body.result.resultType, undefined);
+  assert.ok(!Object.hasOwn(body.result, "resultType"));
 });
 
 test("unsupported modern protocol returns version hints with HTTP 400", async () => {
@@ -215,10 +215,16 @@ test("checks modern request metadata and allows the standard browser preflight h
   const valid = await call("resources/read", { uri }, 1, "2026-07-28", {
     "mcp-name": `=?base64?${btoa(uri)}?=`,
   });
-  assert.equal((await valid.json()).result.contents[0].uri, uri);
+  const resource = (await valid.json()).result;
+  assert.equal(resource.contents[0].uri, uri);
+  assert.equal(resource.cacheScope, "public");
   assert.equal((await call("unsupported/method")).status, 404);
   const templates = await (await call("resources/templates/list")).json();
   assert.deepEqual(templates.result.resourceTemplates, []);
+  assert.equal(templates.result.cacheScope, "public");
+  const listed = (await (await call("resources/list")).json()).result;
+  assert.equal(listed.cacheScope, "public");
+  assert.ok(Number.isInteger(listed.ttlMs));
 });
 
 test("modern tools/list includes cache metadata", async () => {
@@ -235,13 +241,13 @@ test("modern tools/list includes cache metadata", async () => {
 });
 
 test("legacy tools/list remains compatible", async () => {
-  const body = await (await call("tools/list", {}, 1, "2025-11-25")).json();
+  const body = await (await call("tools/list", {}, 1, "2025-11-25", { "mcp-method": "tools/list" })).json();
   assert.equal(body.result.resultType, undefined);
   assert.equal(body.result.ttlMs, undefined);
   assert.equal(body.result.tools.length, 5);
   const headerless = await call("tools/list", {}, 1, "");
   assert.equal(headerless.headers.get("mcp-protocol-version"), "2025-03-26");
-  assert.equal((await headerless.json()).result.resultType, undefined);
+  assert.ok(!Object.hasOwn((await headerless.json()).result, "resultType"));
 });
 
 test("strict RFC 3339 parser rejects loose and impossible dates", () => {
@@ -554,13 +560,18 @@ test("tool errors are model-visible and preflight permits POST", async () => {
 });
 
 test("notifications are accepted without a JSON-RPC response body", async () => {
-  const response = await mcpResponse(new Request("https://feeds.trfny.com/mcp", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
-  }));
-  assert.equal(response.status, 202);
-  assert.equal(await response.text(), "");
+  for (const protocol of ["", "2026-07-28"]) {
+    const response = await mcpResponse(new Request("https://feeds.trfny.com/mcp", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(protocol ? { "mcp-protocol-version": protocol } : {}),
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+    }));
+    assert.equal(response.status, 202);
+    assert.equal(await response.text(), "");
+  }
 });
 
 test("list_feeds discovers published sources independently of the recent index", async () => {
