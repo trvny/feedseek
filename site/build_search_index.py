@@ -181,6 +181,24 @@ def canonical_url(item: dict) -> str:
     return ""
 
 
+def thumbnail_url(value: object) -> str | None:
+    if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+        return None
+    try:
+        parsed = urlparse(value.strip())
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port in (None, 443)
+        ):
+            return parsed._replace(fragment="").geturl()
+    except ValueError:
+        pass
+    return None
+
+
 def encode_id(feed_key: str, item_id: str, revision: str) -> str:
     token = (
         base64.urlsafe_b64encode(item_id.encode("utf-8")).decode("ascii").rstrip("=")
@@ -379,6 +397,7 @@ def build_index(
                         "source": feed_title,
                         "title": title,
                         "url": url,
+                        "image": thumbnail_url(item.get("image")),
                         "summary": entry_summary(item),
                         "text_kind": entry_text_kind(item),
                         "published_at": (

@@ -49,6 +49,7 @@ const indexPayload = {
       source: "OpenAI",
       title: "Żółć coding model",
       url: "https://example.com/a",
+      image: "https://media.example.com/a.webp",
       summary: "Agents and coding",
       text_kind: "summary",
       published_at: "2026-08-01T10:00:00Z",
@@ -133,13 +134,16 @@ test("reader is an app-only entrypoint with a fixed self-contained resource", as
   assert.ok(resource.text.includes("host.setWidgetState"));
   assert.ok(resource.text.includes("selected:Array.from(selection.values())"));
   assert.ok(resource.text.includes("sendUncertainKey=key"));
-  assert.ok(resource.text.includes("init.hostCapabilities.message.text"));
+  assert.ok(resource.text.includes("init?.hostCapabilities?.message?.text"));
   assert.ok(resource.text.includes("sendPending||!canSendMessage"));
   assert.ok(resource.text.includes("sendPending=false;selectionState()"));
   assert.ok(resource.text.includes("messageResult&&messageResult.isError"));
   assert.doesNotMatch(resource.text, /else selection\.delete\(entry\.id\);sendUncertainKey=null/);
-  assert.ok(resource.text.includes("if(restoredFilters||!hasSnapshot)await refresh()"));
+  assert.ok(resource.text.includes("if (restoredFilters || !hasSnapshot) await refresh()"));
+  assert.ok(resource.text.includes("init?.hostContext"));
+  assert.ok(resource.text.includes("ui/notifications/host-context-changed"));
   assert.deepEqual(resource._meta.ui.csp.connectDomains, []);
+  assert.deepEqual(resource._meta.ui.csp.resourceDomains, ["https://feeds-proxy.travny.workers.dev"]);
   const invalid = await (await call("resources/read", { uri: "https://example.com/private" })).json();
   assert.equal(invalid.error.code, -32602);
 });
@@ -149,7 +153,12 @@ test("reader filters share recent validation, coverage and immutable ids", async
     const body = await (await call("tools/call", { name: "feedseek_reader_open", arguments: { sources: ["openai"], query: "coding", limit: 1 } })).json();
     assert.equal(body.result.structuredContent.count, 1);
     assert.equal(body.result.structuredContent.entries[0].id, opaqueId);
+    assert.equal(body.result.structuredContent.entries[0].image, "https://media.example.com/a.webp");
     assert.equal(body.result.structuredContent.truncated, true);
+    const recent = await (await call("tools/call", { name: "recent", arguments: { sources: ["openai"] } })).json();
+    assert.equal(Object.hasOwn(recent.result.structuredContent.entries[0], "image"), false);
+    const oldIndex = await (await call("tools/call", { name: "feedseek_reader_open", arguments: { sources: ["reuters"] } })).json();
+    assert.equal(oldIndex.result.structuredContent.entries[0].image, null);
     const bad = await (await call("tools/call", { name: "feedseek_reader_open", arguments: { since: "2026-02-30T00:00:00Z" } })).json();
     assert.equal(bad.result.isError, true);
   });
