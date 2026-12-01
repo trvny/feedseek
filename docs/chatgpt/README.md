@@ -7,6 +7,10 @@ The production endpoint is:
 https://rss.bartek.lol/mcp
 ```
 
+Streamable HTTP, no authentication. MCP 2026-07-28 uses `server/discover` and
+standard request metadata headers. Clients on 2025-03-26 through 2025-11-25 use
+`initialize`. Legacy clients can use the same URL.
+
 ## Tools
 
 | Tool | Purpose |
