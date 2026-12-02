@@ -62,19 +62,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [Load-Bearing: A Resilience Agenda for AI Use in Critical Infrastructure](https://carnegieendowment.org/research/2026/12/load-bearing-a-resilience-agenda-for-ai-use-in-critical-infrastructure)
-- [Dlaczego kochamy Spotify Wrapped? Wszyscy jesteśmy trochę próżni](https://antyweb.pl/dlaczego-kochamy-spotify-wrapped-wszyscy-jestesmy-troche-prozni)
-- [Sieci WiFi namierzają nas nawet wtedy, gdy nie mamy przy sobie telefonu ani innego urządzenia elektronicznego](https://antyweb.pl/sieci-wifi-namierzaja-nas-nawet-wtedy-gdy-nie-mamy-przy-sobie-telefonu-ani-innego-urzadzenia-elektronicznego)
-- [Śląskie Barbórki - Dziennik Zachodni](https://news.google.com/atom/articles/CBMiigJBVV95cUxPYlhoYWl1ZHVzZTZWOUVlNi0xV0lMVXlybmpLWVhaRFVVN2NENzUyZC1oQVpGMlpISTNtU3NkNng0bi1qY2duTHYzemUxVzFobkNCamo1WTZkd2xrRkhBc1RQTFJobkZPMVhiSGxvVHN2TktRLXdTa0tzT3hocXhaaXkwSXAwQUlLUUZWa3Z1N21hc3ZGSEdaZzNwRjl5NFh5RmJ5NnM2clI3Z25rRWZlZF9KSmRFQmVkOVRUbEl2bVdzY2V0TXFTOVE1RnFwa3NpNVNvSDAxal92aW9Nd3Y3MkpxNnlJMm1VVVpZeTdKdzMxX3lucWdzWUFSQzMwWlpOdjltbEFYRTZZUQ?oc=5)
-- [Językoznawca wyjaśnia dlaczego boomerzy nadużywają wielokropków w komunikacji](https://antyweb.pl/jezykoznawca-wyjasnia-dlaczego-boomerzy-naduzywaja-wielokropkow-w-komunikacji)
-- [Ważna zmiana dla użytkowników Gmaila. Właśnie wchodzi w życie](https://antyweb.pl/wazna-zmiana-dla-uzytkownikow-gmaila-wlasnie-wchodzi-w-zycie)
+- [Jedna gra, dla której warto kupić PS5? GTA VI pokazuje, na co stać tę konsolę](https://antyweb.pl/jedna-gra-dla-ktorej-warto-kupic-ps5-gta-vi-pokazuje-na-co-stac-te-konsole)
+- [To będzie hit. Fujifilm X-T6 - 40 MPix, OLED i lepsza wydajność](https://antyweb.pl/to-bedzie-hit-fujifilm-x-t6-40-mpix-oled-i-lepsza-wydajnosc)
+- [Kawa będzie smakować gorzej? Naukowcy wyjaśniają, dlaczego](https://antyweb.pl/kawa-bedzie-smakowac-gorzej-naukowcy-wyjasniaja-dlaczego)
+- [Wizyta papieża, koncert Queen, duże inwestycje... Tym żył Oświęcim i powiat 10 lat temu. Było ciekawie! - Gazeta Krakowska](https://news.google.com/atom/articles/CBMi2AFBVV95cUxQalpzbU5nQmFTXzUtSm5SUUpieGdtMXRRdnpSZi1RNjgtWkNGUnNPRFA3Q3NUa0N2R1JyWTkwYUM5WDdjN3RuWEphcE55VmdVbjBVNExhV0tKekZiWTNLU0k0T3haVm5QSmY2V1FqR3ZaTThjWDdxaEJvNGlleXE0U3ZXZlJRU2Q4dnRMN01ucW9xejJ1ZC1WckFuYTQ3alZlMlY5QWxUMHk2OUpHU1liQWN2aFdkbEpqRjUxT3MxbDNsaFFoS3ZJOXdZQ0FfYUZuMWcydkRNM2o?oc=5)
+- [Słaba bateria w smartfonie lub tablecie? To są główni winowajcy](https://antyweb.pl/slaba-bateria-w-smartfonie-lub-tablecie-to-sa-glowni-winowajcy)
+- [Wyróżnienie dla Oświęcimia za kamienice - Gazeta Krakowska](https://news.google.com/atom/articles/CBMijAJBVV95cUxOeWlnMjZSM0lxRVlOb0d3TlNMUzd0NUdaa3gyQnVyak9wd1ViVmlkUXlGUWF6Tk5tUlk4aUd2X2pRdmFaMzlrZDhhOVNMM1RqbWt3c2RobVg0NG5wNmdYZ3Bka0t4XzQwbzFVenBuOUJtUm5tbDZ3OG9CUURrUjRzd1NQb3JNWkxpbFVUb0ZEQjhQWmdpVVg5RTBVV2o0QTNQQ25KWFk5VFVKdXZpRG1lOHZpRnVjbzZFMmtKWW4tU2kzeU1XNzFWRFd3cnZTTUVZeVRBenZUZFRMOGJGazdzMEFTRGhubGpTQXJ4N2xzdzZWdHFWVmhwM29nSDBFU2ZUNVl6VFFyRS1QV2U3?oc=5)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝He who controls others may be powerful, but he who has mastered himself is mightier still. — Lao Tzu❞</i>
+<i>❝In 2012, the founder of McAfee Antivirus, John McAfee was asked if he personally uses McAfee anti-virus, he replied by saying “I take it off,” and that “It’s too annoying.”❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
