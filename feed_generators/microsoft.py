@@ -2,7 +2,7 @@
 Official Microsoft Blog, On the Issues, Research, Source (global + EMEA PL),
 Signal, Unlocked (PL), the Microsoft 365 Blog, DevBlogs, the Microsoft Open
 Source blog, MCSCAT, GenAIScript, the Microsoft 365 Developer changelog, and
-the Tech Community blogs firehose."""
+the Tech Community blogs firehose, FireGiant and PWABuilder."""
 
 import argparse
 import sys
@@ -43,6 +43,8 @@ SOURCES = [
         40,
     ),
     ("GenAIScript", "https://microsoft.github.io/genaiscript/blog/rss.xml", 40),
+    ("FireGiant Blog", "https://www.firegiant.com/blog/rss.xml", 40),
+    ("PWABuilder Blog", "https://blog.pwabuilder.com/feed.xml", 20),
     (
         "Microsoft 365 Developer Changelog",
         "https://developer.microsoft.com/api/changelog/rss",
@@ -66,7 +68,7 @@ def main(full=False):
         "Unlocked (PL), the Microsoft 365 Blog, DevBlogs, the "
         "Microsoft Open Source blog, MCSCAT, GenAIScript, the Microsoft 365 "
         "Developer "
-        "changelog, and the Tech Community blogs.",
+        "changelog, the Tech Community blogs, FireGiant and PWABuilder.",
         blog_url="https://blogs.microsoft.com/",
         author="Microsoft",
         sources=SOURCES,

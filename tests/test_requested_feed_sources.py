@@ -193,6 +193,12 @@ class RequestedFeedSourcesTests(unittest.TestCase):
         urls = {source[1] for source in microsoft.SOURCES}
         self.assertIn("https://opensource.microsoft.com/blog/feed/", urls)
         self.assertIn("https://microsoft.github.io/mcscatblog/feed.xml", urls)
+        self.assertIn("https://www.firegiant.com/blog/rss.xml", urls)
+        self.assertIn("https://blog.pwabuilder.com/feed.xml", urls)
+        self.assertNotIn(
+            "https://blog.pwabuilder.com/feed.xml",
+            {source[1] for source in js_node.SOURCES},
+        )
 
     def test_skillsllm_retires_mem0_sitemap_sources(self):
         self.assertNotIn(

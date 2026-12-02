@@ -5,7 +5,7 @@ no feed at all.
 Native feeds (multi_rss SOURCES): Node.js blog, pnpm blog, jsDelivr blog,
 Bun, Deno, NodeSource blog, Total.js blog, Vite blog, Next.js blog, the Vue
 Point (Vue.js blog), Svelte blog, React blog, unified and MDX, JavaScript Weekly, ReactLibs,
-Bootstrap blog, jQuery blog, V8, PWABuilder blog. Two status feeds get their
+Bootstrap blog, jQuery blog, V8. Two status feeds get their
 own low cap (they're incident logs, not editorial content): npm status and
 jsDelivr status.
 
@@ -59,7 +59,6 @@ SOURCES = [
     ("Bootstrap Blog", "https://blog.getbootstrap.com/feed.xml", 20),
     ("jQuery Blog", "https://blog.jquery.com/feed/", 20),
     ("V8", "https://v8.dev/blog.atom", 20),
-    ("PWABuilder Blog", "https://blog.pwabuilder.com/feed.xml", 20),
     # Status/incident feeds — low churn but noisy relative to editorial
     # content, so capped hard.
     ("npm Status", "https://status.npmjs.org/history.atom", 10),
@@ -160,13 +159,14 @@ def main(full=False):
         subtitle="Combined JS/Node.js runtime & tooling feed: Node.js, pnpm, "
                  "jsDelivr (blog + status), Bun, Deno, NodeSource, Total.js, "
                  "Vite, Next.js, Vue, Svelte, React, unified, MDX, "
-                 "JavaScript Weekly, ReactLibs, Bootstrap, jQuery, V8, PWABuilder, npm status, "
+                 "JavaScript Weekly, ReactLibs, Bootstrap, jQuery, V8, npm status, "
                  "npmx, and the OpenJS Foundation blog.",
         blog_url="https://nodejs.org/",
         author="various",
         sources=SOURCES,
         extra_scrapers=[scrape_npmx, scrape_openjsf],
         max_entries=300,
+        cache_filter=lambda entry: entry.get("source") != "PWABuilder Blog",
         full=full,
     )
 
