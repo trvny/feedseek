@@ -462,7 +462,6 @@ Upstream source links for each generated feed. Source lists come from the genera
 - ![](https://www.google.com/s2/favicons?domain=blog.getbootstrap.com&sz=16) Bootstrap Blog — <https://blog.getbootstrap.com/feed.xml>
 - ![](https://www.google.com/s2/favicons?domain=blog.jquery.com&sz=16) jQuery Blog — <https://blog.jquery.com/feed/>
 - ![](https://www.google.com/s2/favicons?domain=v8.dev&sz=16) V8 — <https://v8.dev/blog.atom>
-- ![](https://www.google.com/s2/favicons?domain=blog.pwabuilder.com&sz=16) PWABuilder Blog — <https://blog.pwabuilder.com/feed.xml>
 - ![](https://www.google.com/s2/favicons?domain=status.npmjs.org&sz=16) npm Status — <https://status.npmjs.org/history.atom>
 - ![](https://www.google.com/s2/favicons?domain=status.jsdelivr.com&sz=16) jsDelivr Status — <https://status.jsdelivr.com/statuspage/jsdelivr/subscribe/rss>
 - ![](https://www.google.com/s2/favicons?domain=npmx.dev&sz=16) NPMX blog — <https://npmx.dev/blog>
@@ -510,6 +509,8 @@ Upstream source links for each generated feed. Source lists come from the genera
 - ![](https://www.google.com/s2/favicons?domain=opensource.microsoft.com&sz=16) Microsoft Open Source — <https://opensource.microsoft.com/blog/feed/>
 - ![](https://www.google.com/s2/favicons?domain=microsoft.github.io&sz=16) Microsoft MCSCAT — <https://microsoft.github.io/mcscatblog/feed.xml>
 - ![](https://www.google.com/s2/favicons?domain=microsoft.github.io&sz=16) GenAIScript — <https://microsoft.github.io/genaiscript/blog/rss.xml>
+- ![](https://www.google.com/s2/favicons?domain=www.firegiant.com&sz=16) FireGiant Blog — <https://www.firegiant.com/blog/rss.xml>
+- ![](https://www.google.com/s2/favicons?domain=blog.pwabuilder.com&sz=16) PWABuilder Blog — <https://blog.pwabuilder.com/feed.xml>
 - ![](https://www.google.com/s2/favicons?domain=developer.microsoft.com&sz=16) Microsoft 365 Developer Changelog — <https://developer.microsoft.com/api/changelog/rss>
 - ![](https://www.google.com/s2/favicons?domain=techcommunity.microsoft.com&sz=16) Tech Community — <https://techcommunity.microsoft.com/t5/s/gxcuf89792/rss/Community?interaction.style=blog&feeds.replies=false>
 
