@@ -176,19 +176,19 @@ The Android reader/player for these feeds lives in **[travnie/kanarek](https://g
 ## 📰 Mini news
 
 <!--README_FEED:START-->
-- [Product of the Day — A Bottle Of Watches](https://anycrap.shop/product/a-bottle-of-watches)
-- [Dog Fact of the Day](https://dogapi.dog/)
-- [Joke of the Day](https://djtech.net/humor/things_to_think_about.htm)
-- [Fortune Cookie of the Day](https://kitchenauthority.net/fortune-cookie-sayings/)
-- [Life Hack of the Day](https://www.tumblr.com/1000-life-hacks)
-- [Useless Fact of the Day](https://www.djtech.net/humor/shorty_useless_facts.htm)
+- [Load-Bearing: A Resilience Agenda for AI Use in Critical Infrastructure](https://carnegieendowment.org/research/2026/12/load-bearing-a-resilience-agenda-for-ai-use-in-critical-infrastructure)
+- [Dlaczego kochamy Spotify Wrapped? Wszyscy jesteśmy trochę próżni](https://antyweb.pl/dlaczego-kochamy-spotify-wrapped-wszyscy-jestesmy-troche-prozni)
+- [Sieci WiFi namierzają nas nawet wtedy, gdy nie mamy przy sobie telefonu ani innego urządzenia elektronicznego](https://antyweb.pl/sieci-wifi-namierzaja-nas-nawet-wtedy-gdy-nie-mamy-przy-sobie-telefonu-ani-innego-urzadzenia-elektronicznego)
+- [Śląskie Barbórki - Dziennik Zachodni](https://news.google.com/atom/articles/CBMiigJBVV95cUxPYlhoYWl1ZHVzZTZWOUVlNi0xV0lMVXlybmpLWVhaRFVVN2NENzUyZC1oQVpGMlpISTNtU3NkNng0bi1qY2duTHYzemUxVzFobkNCamo1WTZkd2xrRkhBc1RQTFJobkZPMVhiSGxvVHN2TktRLXdTa0tzT3hocXhaaXkwSXAwQUlLUUZWa3Z1N21hc3ZGSEdaZzNwRjl5NFh5RmJ5NnM2clI3Z25rRWZlZF9KSmRFQmVkOVRUbEl2bVdzY2V0TXFTOVE1RnFwa3NpNVNvSDAxal92aW9Nd3Y3MkpxNnlJMm1VVVpZeTdKdzMxX3lucWdzWUFSQzMwWlpOdjltbEFYRTZZUQ?oc=5)
+- [Językoznawca wyjaśnia dlaczego boomerzy nadużywają wielokropków w komunikacji](https://antyweb.pl/jezykoznawca-wyjasnia-dlaczego-boomerzy-naduzywaja-wielokropkow-w-komunikacji)
+- [Ważna zmiana dla użytkowników Gmaila. Właśnie wchodzi w życie](https://antyweb.pl/wazna-zmiana-dla-uzytkownikow-gmaila-wlasnie-wchodzi-w-zycie)
 <!--README_FEED:END-->
 
 ## 💬 Quote from the drawer
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝Tandy TRS-80 Model I computer radiated so much interference that many games were designed so that an AM radio next to the computer could be used to provide sounds.❞</i>
+<i>❝He who controls others may be powerful, but he who has mastered himself is mightier still. — Lao Tzu❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
