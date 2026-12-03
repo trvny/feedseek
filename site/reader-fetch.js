@@ -251,17 +251,16 @@
         reject(signal.reason);
         return;
       }
-      let timer;
-      /** Cancel the pending slot and propagate the abort reason. */
-      const abort = () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      };
-      timer = setTimeout(() => {
-        signal?.removeEventListener("abort", abort);
+      const listener = new AbortController();
+      const timer = setTimeout(() => {
+        listener.abort();
         resolve();
       }, ms);
-      signal?.addEventListener("abort", abort, { once: true });
+      signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        listener.abort();
+        reject(signal.reason);
+      }, { once: true, signal: listener.signal });
     });
   }
 
