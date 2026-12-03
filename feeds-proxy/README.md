@@ -39,6 +39,9 @@ Edge rate limit: 30 requests per 10s per IP/colo across the Feedseek hosts
 within each zone; mitigates bursts, not a hard account-wide quota.
 Cloudflare dashboard: WAF → Rate limiting rules, `Feedseek edge request guard`
 (bartek.lol) and `Legacy Feedseek edge request guard` (trfny.com).
+Reader feed requests to protected hosts start at least 500ms apart per tab.
+Network timeouts start after queueing. Media requests and other tabs still
+share the edge limit; failed feeds retain their last good entries.
 
 
 ## Endpoints

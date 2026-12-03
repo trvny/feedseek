@@ -315,9 +315,36 @@ test("saved retired proxy routes to protected domain", async () => {
 });
 
 test("migrates only the retired public proxy prefix", () => {
-  const { migrateProxyPrefix } = makeContext(() => {}).FeedseekReaderUtils;
+  const { migrateProxyPrefix } = makeContext(() => { throw Error('Unexpected fetch'); }).FeedseekReaderUtils;
   assert.equal(migrateProxyPrefix("https://feeds-proxy.travny.workers.dev/?url="), "https://feeds.bartek.lol/?url=");
   for (const prefix of ["", "https://other.example/?url=", "https://feeds.bartek.lol/?url=", "https://feeds-proxy.travny.workers.dev.example/?url="]) {
     assert.equal(migrateProxyPrefix(prefix), prefix);
   }
+});
+
+test("migrated proxy still bypasses same-origin requests when storage is unchanged", async () => {
+  const seen = [];
+  const window = makeContext(input => {
+    seen.push(String(input));
+    return Promise.resolve(new Response("ok"));
+  }, { proxy: "https://feeds-proxy.travny.workers.dev/?url=" });
+  const target = "https://reader.test/local.xml";
+  await window.fetch(`https://feeds.bartek.lol/?url=${encodeURIComponent(target)}`);
+  assert.deepEqual(seen, [target]);
+});
+
+test("protected requests start at paced intervals and aborted jobs skip slots", async () => {
+  const { createRequestPacer } = makeContext(() => { throw Error("Unexpected fetch"); }).FeedseekReaderUtils;
+  let clock = 0;
+  const acquire = createRequestPacer(500, () => clock, async delay => { clock += delay; });
+  const aborted = new AbortController();
+  aborted.abort();
+  const starts = [];
+  await Promise.all([
+    acquire().then(() => starts.push(clock)),
+    assert.rejects(acquire(aborted.signal), { name: "AbortError" }),
+    acquire().then(() => starts.push(clock)),
+    acquire().then(() => starts.push(clock)),
+  ]);
+  assert.deepEqual(starts, [0, 500, 1000]);
 });

@@ -627,3 +627,15 @@ test("foreign feed loads while the first 12 local feeds wait for the catalog", a
     ...localFeeds.map((feed, i) => [feed.xmlUrl, "https://reader.test/local_" + i + ".json"]),
   ]));
 });
+
+test("startup persists retired proxy migration without losing settings", async () => {
+  const { feeds, entries } = fixture([1]);
+  const storage = new Map([["fs:cfg", JSON.stringify({
+    proxy: "https://feeds-proxy.travny.workers.dev/?url=",
+    favs: false, thumbs: false, custom: "preserved",
+  })]]);
+  const r = await makeReader(feeds, entries, Infinity, storage);
+  assert.equal(JSON.parse(storage.get("fs:cfg")).proxy, "https://feeds.bartek.lol/?url=");
+  assert.equal(JSON.parse(storage.get("fs:cfg")).custom, "preserved");
+  assert.equal(vm.runInContext("cfg.proxy", r.context), "https://feeds.bartek.lol/?url=");
+});

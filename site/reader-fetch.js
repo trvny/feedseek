@@ -244,7 +244,54 @@
     return prefix;
   }
 
+  /** Wait for a slot without consuming the request's network timeout. */
+  function waitForSlot(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      const abort = () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", abort);
+        resolve();
+      }, ms);
+      signal?.addEventListener("abort", abort, { once: true });
+    });
+  }
+
+  /** Serialize request starts, not response reads. Aborted jobs consume no slot. */
+  function createRequestPacer(intervalMs = 500, now = () => Date.now(), wait = waitForSlot) {
+    let nextStart = 0;
+    let tail = Promise.resolve();
+    return signal => {
+      const slot = tail.then(async () => {
+        signal?.throwIfAborted();
+        const delay = nextStart - now();
+        if (delay > 0) await wait(delay, signal);
+        signal?.throwIfAborted();
+        nextStart = now() + intervalMs;
+      });
+      tail = slot.catch(() => undefined);
+      return slot;
+    };
+  }
+
+  const pace = createRequestPacer();
+  const guardedHosts = new Set(["rss.bartek.lol", "feeds.bartek.lol", "feeds.trfny.com"]);
+
+  /** Share the zone budget between catalog, local feeds and proxied feeds. */
+  async function waitForFeedRequest(input, signal) {
+    const target = new URL(resolveFetchUrl(input), document.baseURI);
+    if (guardedHosts.has(target.hostname)) await pace(signal);
+  }
+
   window.FeedseekReaderUtils = {
+    createRequestPacer,
+    waitForFeedRequest,
     migrateProxyPrefix,
     allSettledLimited,
     modelFeedUrls,
@@ -254,49 +301,39 @@
     readTextLimited,
   };
 
+  /** Read the effective proxy even when migration could not be persisted. */
   function configuredProxy() {
     try {
-      return JSON.parse(localStorage.getItem("fs:cfg") || "{}").proxy || "";
+      return migrateProxyPrefix(JSON.parse(localStorage.getItem("fs:cfg") || "{}").proxy || "");
     } catch {
       return "";
     }
   }
 
-  window.fetch = (input, init) => {
-    const inputUrl =
-      typeof input === "string"
-        ? input
-        : input instanceof URL
-          ? input.href
-          : "";
+  /** Apply the same migration before checking the same-origin bypass. */
+  function resolveFetchUrl(inputUrl) {
+    const migrated = migrateProxyPrefix(inputUrl);
     const proxy = configuredProxy();
-
-    if (proxy && inputUrl.startsWith(proxy)) {
+    if (proxy && migrated.startsWith(proxy)) {
       try {
-        const requestUrl = new URL(inputUrl, document.baseURI);
+        const requestUrl = new URL(migrated, document.baseURI);
         const target = requestUrl.searchParams.get("url");
         if (target) {
           const directUrl = new URL(target, document.baseURI);
-          if (directUrl.origin === location.origin) {
-            return nativeFetch(directUrl.href, init);
-          }
-        }
-      } catch {
-        // Keep the original request path for malformed custom proxy URLs.
-      }
-    }
-
-    // Migrate saved public proxy prefixes; custom proxy URLs stay unchanged.
-    if (inputUrl) {
-      try {
-        const url = new URL(inputUrl, document.baseURI);
-        if (url.pathname === "/") {
-          const migrated = migrateProxyPrefix(url.href);
-          if (migrated !== url.href) return nativeFetch(migrated, init);
+          if (directUrl.origin === location.origin) return directUrl.href;
         }
       } catch {
         // Preserve fetch's normal invalid-URL behavior.
       }
+    }
+    return migrated;
+  }
+
+  window.fetch = (input, init) => {
+    const inputUrl = typeof input === "string" ? input : input instanceof URL ? input.href : "";
+    if (inputUrl) {
+      const resolved = resolveFetchUrl(inputUrl);
+      if (resolved !== inputUrl) return nativeFetch(resolved, init);
     }
     return nativeFetch(input, init);
   };

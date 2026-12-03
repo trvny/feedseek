@@ -38,7 +38,7 @@ OAuth discovery, OAuth Protected Resource and auth.md intentionally absent: publ
 
 ## Read-only HTTP API
 
-The existing Worker exposes compact JSON pages on the canonical domain and legacy Worker host. No key, authentication, database or new generator.
+The existing Worker exposes compact JSON pages on `rss.bartek.lol` and the protected proxy domain `feeds.bartek.lol`. No key, authentication, database or new generator.
 
 - `GET /api/v1`: endpoint directory and OpenAPI link.
 - `GET /api/v1/feeds?query=python&limit=20&offset=0`: filtered source catalog (limit 1–50).

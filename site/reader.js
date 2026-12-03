@@ -40,7 +40,7 @@ const ls = {
 
 // ── config ────────────────────────────
 let savedCfg = {};
-try{ savedCfg = JSON.parse(ls.get('cfg')||'{}'); }catch(e){}
+try{ savedCfg = JSON.parse(ls.get('cfg')||'{}'); }catch{ /* Keep defaults for invalid saved JSON. */ }
 const migratedProxy = window.FeedseekReaderUtils.migrateProxyPrefix(savedCfg.proxy || '');
 if (migratedProxy !== savedCfg.proxy && savedCfg.proxy) {
   ls.set('cfg', JSON.stringify({...savedCfg, proxy:migratedProxy}));
@@ -128,7 +128,10 @@ function safeHttpUrl(value, base=document.baseURI){
     return u.protocol==='http:' || u.protocol==='https:' ? u.href : '';
   }catch(e){ return ''; }
 }
-function prox(u){ return cfg.proxy ? cfg.proxy + encodeURIComponent(u) : u; }
+function prox(u){
+  if(new URL(u,document.baseURI).origin===location.origin) return u;
+  return cfg.proxy ? cfg.proxy + encodeURIComponent(u) : u;
+}
 function txt(el,...names){
   const wanted=new Set(names.map(n=>n.toLowerCase().replace(/^.*:/,'')));
   for(const c of el.children){
@@ -280,6 +283,8 @@ function buildOpml(feeds){
 
 // ── data loading ──────────────────────────
 async function fetchText(url, options={}, timeoutMs=FEED_TIMEOUT_MS){
+  await window.FeedseekReaderUtils.waitForFeedRequest(url,options.signal);
+  options.signal?.throwIfAborted();
   const controller=new AbortController();
   const parent=options.signal;
   const abort=()=>controller.abort();
