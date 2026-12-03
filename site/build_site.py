@@ -1268,7 +1268,8 @@ def build_llms_txt(feeds: list[dict], base: str) -> str:
         "",
         "## Resources",
         "",
-        "- [TRAVNY project hub](https://bartek.lol/): Canonical creator identity and related applications",
+        "- [TRAVNY project hub](https://bartek.lol/): "
+        "Canonical creator identity and related applications",
         f"- [Model Feed catalog (JSON)]({base}model-feeds.json): Compact source registry and direct Model Feed URLs for agents and apps",
         f"- [ARD discovery]({search_page_base(base)}.well-known/ard.json): Remote MCP Server Card and Model Feed capability index",
         "- [API catalog](https://rss.bartek.lol/.well-known/api-catalog): RFC 9727 Linkset of read-only HTTP APIs",
