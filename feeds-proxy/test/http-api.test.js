@@ -256,7 +256,7 @@ test("upstream outage returns 503 JSON rather than success or empty catalog", as
   }
 });
 
-test("REST also works on the legacy Worker hostname", async () => {
+test("REST also works on the protected proxy hostname", async () => {
   const response = await app.fetch(new Request("https://feeds.bartek.lol/api/v1"));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).version, "1");

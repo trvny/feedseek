@@ -311,5 +311,13 @@ test("saved retired proxy routes to protected domain", async () => {
   }, { proxy });
   const target = "https://external.test/feed.xml";
   await window.fetch(proxy + encodeURIComponent(target));
-  assert.deepEqual(seen, ["https://feeds.bartek.lol/?url=" + encodeURIComponent(target)]);
+  assert.deepEqual(seen, [`https://feeds.bartek.lol/?url=${encodeURIComponent(target)}`]);
+});
+
+test("migrates only the retired public proxy prefix", () => {
+  const { migrateProxyPrefix } = makeContext(() => {}).FeedseekReaderUtils;
+  assert.equal(migrateProxyPrefix("https://feeds-proxy.travny.workers.dev/?url="), "https://feeds.bartek.lol/?url=");
+  for (const prefix of ["", "https://other.example/?url=", "https://feeds.bartek.lol/?url=", "https://feeds-proxy.travny.workers.dev.example/?url="]) {
+    assert.equal(migrateProxyPrefix(prefix), prefix);
+  }
 });

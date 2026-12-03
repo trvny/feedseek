@@ -41,8 +41,12 @@ const ls = {
 // ── config ────────────────────────────
 let savedCfg = {};
 try{ savedCfg = JSON.parse(ls.get('cfg')||'{}'); }catch(e){}
+const migratedProxy = window.FeedseekReaderUtils.migrateProxyPrefix(savedCfg.proxy || '');
+if (migratedProxy !== savedCfg.proxy && savedCfg.proxy) {
+  ls.set('cfg', JSON.stringify({...savedCfg, proxy:migratedProxy}));
+}
 const cfg = {
-  proxy: savedCfg.proxy || '',
+  proxy: migratedProxy,
   opml:  savedCfg.opml  || '../subscriptions.opml',
   favs:  savedCfg.favs !== false,
   thumbs: savedCfg.thumbs !== false,
@@ -663,7 +667,7 @@ $('#addFeed').onclick=()=>{
 };
 $('#cancel').onclick=()=>$('#settings').close();
 $('#save').onclick=()=>{
-  cfg.proxy=$('#proxy').value.trim();
+  cfg.proxy=window.FeedseekReaderUtils.migrateProxyPrefix($('#proxy').value.trim());
   cfg.opml=$('#opml').value.trim()||'../subscriptions.opml';
   cfg.favs=$('#showfavs').checked;
   cfg.thumbs=$('#showthumbs').checked;

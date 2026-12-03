@@ -27,12 +27,16 @@ def feed_with(feed_name, blog_url, icon=None):
 
 
 class ManagedIconTests(unittest.TestCase):
-    def test_managed_icon_uses_workers_subdomain(self):
+    """Managed favicon URLs and migration invariants."""
+
+    def test_managed_icon_uses_protected_domain(self):
+        """Publish the WAF-protected hostname."""
         self.assertEqual(
             FAVICON_PROXY_ORIGIN, "https://feeds.bartek.lol/favicon"
         )
 
     def test_legacy_managed_explicit_icon_keeps_original_asset_and_provider(self):
+        """Keep the explicit asset and resolver across host migration."""
         from utils import _managed_explicit_icon
 
         legacy = (

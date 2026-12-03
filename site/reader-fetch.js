@@ -3,7 +3,9 @@
   const FAVICON_PROXY_ORIGIN = "https://feeds.bartek.lol/favicon";
   const RETIRED_PROXY_HOST = "feeds-proxy.travny.workers.dev";
 
+  /** Resolve source icons through the protected proxy, preserving legacy metadata. */
   function faviconCandidates(iconUrl, siteUrl, size = 32) {
+    /** Parse public HTTP(S) icon and site URLs. */
     const httpUrl = value => {
       try {
         const url = new URL(String(value || ""));
@@ -233,7 +235,17 @@
     return items;
   }
 
+  /** Replace the retired ingress without changing custom proxy prefixes. */
+  function migrateProxyPrefix(prefix) {
+    const retiredOrigin = `https://${RETIRED_PROXY_HOST}/`;
+    if (typeof prefix === "string" && prefix.startsWith(retiredOrigin)) {
+      return `https://feeds.bartek.lol/${prefix.slice(retiredOrigin.length)}`;
+    }
+    return prefix;
+  }
+
   window.FeedseekReaderUtils = {
+    migrateProxyPrefix,
     allSettledLimited,
     modelFeedUrls,
     parseModelFeed,
@@ -278,9 +290,9 @@
     if (inputUrl) {
       try {
         const url = new URL(inputUrl, document.baseURI);
-        if (url.protocol === "https:" && url.hostname === RETIRED_PROXY_HOST && url.pathname === "/") {
-          url.hostname = "feeds.bartek.lol";
-          return nativeFetch(url.href, init);
+        if (url.pathname === "/") {
+          const migrated = migrateProxyPrefix(url.href);
+          if (migrated !== url.href) return nativeFetch(migrated, init);
         }
       } catch {
         // Preserve fetch's normal invalid-URL behavior.

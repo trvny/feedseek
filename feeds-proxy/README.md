@@ -37,6 +37,8 @@ The `feeds.trfny.com` compatibility alias remains protected. Direct
 `workers.dev` access is disabled to prevent bypassing the zone WAF.
 Edge rate limit: 30 requests per 10s per IP/colo across the Feedseek hosts
 within each zone; mitigates bursts, not a hard account-wide quota.
+Cloudflare dashboard: WAF → Rate limiting rules, `Feedseek edge request guard`
+(bartek.lol) and `Legacy Feedseek edge request guard` (trfny.com).
 
 
 ## Endpoints
