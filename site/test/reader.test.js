@@ -615,7 +615,7 @@ test("foreign feed loads while the first 12 local feeds wait for the catalog", a
     resolveCatalog(new Response(JSON.stringify({
       format: "feedseek-model-feed-catalog", version: 1,
       feeds: localFeeds.map((feed, i) => ({
-        feed_url: feed.xmlUrl, model_feed_url: "https://reader.test/local_" + i + ".json",
+        feed_url: feed.xmlUrl, model_feed_url: `https://reader.test/local_${i}.json`,
       })),
     })));
     await refresh;
@@ -624,7 +624,7 @@ test("foreign feed loads while the first 12 local feeds wait for the catalog", a
   assert.equal(loaded[0][0], foreign.xmlUrl);
   assert.deepEqual(new Map(loaded), new Map([
     [foreign.xmlUrl, undefined],
-    ...localFeeds.map((feed, i) => [feed.xmlUrl, "https://reader.test/local_" + i + ".json"]),
+    ...localFeeds.map((feed, i) => [feed.xmlUrl, `https://reader.test/local_${i}.json`]),
   ]));
 });
 
@@ -634,8 +634,8 @@ test("startup persists retired proxy migration without losing settings", async (
     proxy: "https://feeds-proxy.travny.workers.dev/?url=",
     favs: false, thumbs: false, custom: "preserved",
   })]]);
-  const r = await makeReader(feeds, entries, Infinity, storage);
+  const reader = await makeReader(feeds, entries, Infinity, storage);
   assert.equal(JSON.parse(storage.get("fs:cfg")).proxy, "https://feeds.bartek.lol/?url=");
   assert.equal(JSON.parse(storage.get("fs:cfg")).custom, "preserved");
-  assert.equal(vm.runInContext("cfg.proxy", r.context), "https://feeds.bartek.lol/?url=");
+  assert.equal(vm.runInContext("cfg.proxy", reader.context), "https://feeds.bartek.lol/?url=");
 });

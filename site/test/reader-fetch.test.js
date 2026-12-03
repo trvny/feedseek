@@ -336,7 +336,7 @@ test("migrated proxy still bypasses same-origin requests when storage is unchang
 test("protected requests start at paced intervals and aborted jobs skip slots", async () => {
   const { createRequestPacer } = makeContext(() => { throw Error("Unexpected fetch"); }).FeedseekReaderUtils;
   let clock = 0;
-  const acquire = createRequestPacer(500, () => clock, async delay => { clock += delay; });
+  const acquire = createRequestPacer(500, () => clock, delay => { clock += delay; return Promise.resolve(); });
   const aborted = new AbortController();
   aborted.abort();
   const starts = [];

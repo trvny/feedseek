@@ -209,6 +209,7 @@ class NormalizeFeedSelfLinksTests(unittest.TestCase):
                 self.assertEqual(feed.read_text(encoding="utf-8"), first)
 
     def test_managed_icon_is_idempotent(self):
+        """Normalize legacy icon URLs once and preserve subsequent output."""
         with tempfile.TemporaryDirectory() as tmp:
             feeds_dir = Path(tmp)
             feed = feeds_dir / "feed_ubuntu.xml"
@@ -228,7 +229,7 @@ class NormalizeFeedSelfLinksTests(unittest.TestCase):
             self.assertEqual(changed, [feed])
             first = feed.read_text(encoding="utf-8")
             self.assertIn("xmlns:webfeeds=", first)
-            self.assertIn("https://feeds.bartek.lol/favicon?", first)
+            self.assertIn(f"{FAVICON_PROXY_ORIGIN}?", first)
             self.assertNotIn("https://feeds.trfny.com/favicon?", first)
             self.assertIn("<webfeeds:icon>", first)
             self.assertIn("<webfeeds:logo>", first)
