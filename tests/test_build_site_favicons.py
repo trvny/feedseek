@@ -345,13 +345,15 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertNotIn("https://trfny.com/", rendered)
 
     def test_website_schema_uses_durable_hub_identity(self):
+        """Use the hub's published schema identities."""
         rendered = build_site.build_index([], "https://trvny.github.io/feedseek/")
-        self.assertIn("https://travny.pages.dev/#creator", rendered)
-        self.assertIn("https://travny.pages.dev/#website", rendered)
-        self.assertIn('href="https://travny.pages.dev/"', rendered)
+        self.assertIn("https://bartek.lol/#creator", rendered)
+        self.assertIn("https://bartek.lol/#website", rendered)
+        self.assertIn('href="https://bartek.lol/"', rendered)
         self.assertNotIn('href="https://trfny.com/"', rendered)
 
     def test_directory_explains_feeds_without_javascript(self):
+        """Keep the directory guide available without scripts."""
         rendered = build_site.build_index([], "https://trvny.github.io/feedseek/")
         self.assertIn('<details class="answer-guide" id="about-feedseek">', rendered)
         self.assertIn("What does Feedseek publish?", rendered)
