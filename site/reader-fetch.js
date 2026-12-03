@@ -1,6 +1,7 @@
 (() => {
   const nativeFetch = window.fetch.bind(window);
-  const FAVICON_PROXY_ORIGIN = "https://feeds-proxy.travny.workers.dev/favicon";
+  const FAVICON_PROXY_ORIGIN = "https://feeds.bartek.lol/favicon";
+  const RETIRED_PROXY_HOST = "feeds-proxy.travny.workers.dev";
 
   function faviconCandidates(iconUrl, siteUrl, size = 32) {
     const httpUrl = value => {
@@ -15,7 +16,7 @@
     const icon = httpUrl(iconUrl);
     const site = httpUrl(siteUrl);
     const isManagedResolver = icon?.pathname === "/favicon"
-      && ["feeds-proxy.travny.workers.dev", "feeds.trfny.com"].includes(icon.hostname);
+      && [RETIRED_PROXY_HOST, "feeds.bartek.lol", "feeds.trfny.com"].includes(icon.hostname);
     const domain = (isManagedResolver ? icon.searchParams.get("domain") : null)
       || site?.hostname || icon?.hostname || "";
     if (!domain) return icon ? [icon.href] : [];
@@ -44,7 +45,7 @@
     const candidates = [];
     if (preferredExplicit) candidates.push(icon.href);
     candidates.push(managed.href);
-    if (icon) candidates.push(icon.href);
+    if (icon && icon.hostname !== RETIRED_PROXY_HOST) candidates.push(icon.href);
     return [...new Set(candidates)];
   }
 
@@ -273,6 +274,18 @@
       }
     }
 
+    // Migrate saved public proxy prefixes; custom proxy URLs stay unchanged.
+    if (inputUrl) {
+      try {
+        const url = new URL(inputUrl, document.baseURI);
+        if (url.protocol === "https:" && url.hostname === RETIRED_PROXY_HOST && url.pathname === "/") {
+          url.hostname = "feeds.bartek.lol";
+          return nativeFetch(url.href, init);
+        }
+      } catch {
+        // Preserve fetch's normal invalid-URL behavior.
+      }
+    }
     return nativeFetch(input, init);
   };
 })();

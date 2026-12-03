@@ -29,7 +29,7 @@ def feed_with(feed_name, blog_url, icon=None):
 class ManagedIconTests(unittest.TestCase):
     def test_managed_icon_uses_workers_subdomain(self):
         self.assertEqual(
-            FAVICON_PROXY_ORIGIN, "https://feeds-proxy.travny.workers.dev/favicon"
+            FAVICON_PROXY_ORIGIN, "https://feeds.bartek.lol/favicon"
         )
 
     def test_legacy_managed_explicit_icon_keeps_original_asset_and_provider(self):

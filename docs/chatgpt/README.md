@@ -58,7 +58,7 @@ site/build_search_index.py
 GitHub Pages: feedseek-search-index.json
           |
           v
-feeds-proxy.travny.workers.dev/mcp
+rss.bartek.lol/mcp
           |
           +--> search / recent
           |
@@ -158,14 +158,14 @@ Before submission:
 2. Enter `https://rss.bartek.lol/mcp`, choose no authentication, then select **Scan Tools**.
 3. If the portal requests domain verification, copy its exact token into the production
    Cloudflare Worker variable `OPENAI_APPS_CHALLENGE`. The Worker serves that value verbatim at
-   `https://feeds-proxy.travny.workers.dev/.well-known/openai-apps-challenge`; without a configured token the
+   `https://rss.bartek.lol/.well-known/openai-apps-challenge`; without a configured token the
    route returns 404. Verify the URL, then retry domain verification in the portal.
 4. Verify the production MCP endpoint and the public support/privacy/terms links over HTTPS.
 5. Use the five positive and three negative cases from `docs/chatgpt/chatgpt-app-submission.json`,
    add realistic starter prompts, choose the intended countries/regions, and describe this as
    the initial Feedseek submission in the release notes.
 
-The Reader resource allows media from `https://feeds-proxy.travny.workers.dev` and
+The Reader resource allows media from `https://feeds.bartek.lol` and
 declares no connect domains. All five tools explicitly declare
 `readOnlyHint: true`, `openWorldHint: false`, and `destructiveHint: false`, and each tool
 declares an `outputSchema`.

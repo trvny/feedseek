@@ -9,7 +9,7 @@ headers. Not tied to feedseek or kanarek specifically — either one, or
 anything else in the account, can point at it.
 
 The same Worker also exposes Feedseek's read-only remote MCP endpoint at
-`POST https://feeds-proxy.travny.workers.dev/mcp`. The MCP route is composed in `src/app.js`
+`POST https://rss.bartek.lol/mcp`. The MCP route is composed in `src/app.js`
 so the existing constrained proxy implementation remains independent.
 
 ## Behavior
@@ -32,9 +32,11 @@ npm install
 npm run deploy
 ```
 
-Live at `feeds-proxy.travny.workers.dev`; the Feedseek MCP endpoint uses the
-`feeds-proxy.travny.workers.dev` Workers subdomain (the legacy
-`feeds.trfny.com` hostname remains an optional compatibility alias).
+Live proxy: `https://feeds.bartek.lol`. MCP: `https://rss.bartek.lol/mcp`.
+The `feeds.trfny.com` compatibility alias remains protected. Direct
+`workers.dev` access is disabled to prevent bypassing the zone WAF.
+Edge rate limit: 30 requests per 10s per IP/colo across the Feedseek hosts
+within each zone; mitigates bursts, not a hard account-wide quota.
 
 
 ## Endpoints
