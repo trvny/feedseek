@@ -817,8 +817,8 @@ def build_index(feeds: list[dict], base: str) -> str:
             "@type": "WebSite",
             "name": "Feedseek",
             "url": page_base,
-            "creator": {"@id": "https://travny.pages.dev/#creator"},
-            "isPartOf": {"@id": "https://travny.pages.dev/#website"},
+            "creator": {"@id": "https://bartek.lol/#creator"},
+            "isPartOf": {"@id": "https://bartek.lol/#website"},
             "isBasedOn": "https://github.com/trvny/feedseek",
             "description": desc,
             "inLanguage": "en",
@@ -1053,7 +1053,7 @@ def build_index(feeds: list[dict], base: str) -> str:
     <footer class="site">
       <span>Last build: {now}</span>
       <span>Source &amp; how it works · <a href="https://github.com/trvny/feedseek">github.com/trvny/feedseek</a></span>
-      <span><a href="https://travny.pages.dev/">travny ↗</a></span>
+      <span><a href="https://bartek.lol/">travny ↗</a></span>
     </footer>
   </main>
 
@@ -1268,7 +1268,7 @@ def build_llms_txt(feeds: list[dict], base: str) -> str:
         "",
         "## Resources",
         "",
-        "- [TRAVNY project hub](https://travny.pages.dev/): Canonical creator identity and related applications",
+        "- [TRAVNY project hub](https://bartek.lol/): Canonical creator identity and related applications",
         f"- [Model Feed catalog (JSON)]({base}model-feeds.json): Compact source registry and direct Model Feed URLs for agents and apps",
         f"- [ARD discovery]({search_page_base(base)}.well-known/ard.json): Remote MCP Server Card and Model Feed capability index",
         "- [API catalog](https://rss.bartek.lol/.well-known/api-catalog): RFC 9727 Linkset of read-only HTTP APIs",

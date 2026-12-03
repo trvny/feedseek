@@ -346,9 +346,9 @@ class SiteFaviconTests(unittest.TestCase):
 
     def test_website_schema_uses_durable_hub_identity(self):
         rendered = build_site.build_index([], "https://trvny.github.io/feedseek/")
-        self.assertIn("https://travny.pages.dev/#creator", rendered)
-        self.assertIn("https://travny.pages.dev/#website", rendered)
-        self.assertIn('href="https://travny.pages.dev/"', rendered)
+        self.assertIn("https://bartek.lol/#creator", rendered)
+        self.assertIn("https://bartek.lol/#website", rendered)
+        self.assertIn('href="https://bartek.lol/"', rendered)
         self.assertNotIn('href="https://trfny.com/"', rendered)
 
     def test_directory_explains_feeds_without_javascript(self):
