@@ -1,5 +1,6 @@
 import sys
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -78,6 +79,38 @@ class CzworkaTests(unittest.TestCase):
 
         save_cache.assert_not_called()
         save_atom_feed.assert_not_called()
+
+    def test_incremental_update_keeps_history_and_publishes_successful_articles(self):
+        old = {
+            "link": f"{PUBLIC_BASE_URL}/10/218/Artykul/1",
+            "title": "Existing article",
+            "description": "Existing lead",
+            "date": datetime(2026, 12, 2, tzinfo=UTC),
+        }
+        new = {
+            "link": f"{PUBLIC_BASE_URL}/10/218/Artykul/2",
+            "title": "New article",
+            "description": "New lead",
+            "date": datetime(2026, 12, 4, tzinfo=UTC),
+        }
+        missing = f"{PUBLIC_BASE_URL}/10/218/Artykul/3"
+        with (
+            patch.object(czworka, "load_cache", return_value={"entries": [{}]}),
+            patch.object(czworka, "deserialize_entries", return_value=[old]),
+            patch.object(czworka, "fetch_homepage_links", return_value=[new["link"], missing]),
+            patch.object(czworka, "fetch_new_articles", return_value=([new], [missing])) as fetch,
+            patch.object(czworka, "enrich_entries"),
+            patch.object(czworka, "save_cache") as save_cache,
+            patch.object(czworka, "save_atom_feed") as save_atom_feed,
+        ):
+            self.assertTrue(czworka.main())
+            self.assertFalse(czworka.main(full_reset=True))
+
+        self.assertEqual(fetch.call_args_list[0].args[1], {old["link"]})
+        save_cache.assert_called_once()
+        posts = save_cache.call_args.args[1]
+        self.assertEqual({post["link"] for post in posts}, {old["link"], new["link"]})
+        save_atom_feed.assert_called_once()
 
 
 if __name__ == "__main__":

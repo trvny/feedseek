@@ -255,11 +255,17 @@ def main(full_reset: bool = False) -> bool:
 
     new_posts, failed_articles = fetch_new_articles(links, known)
     if failed_articles:
+        if full_reset or not cached_entries or not new_posts:
+            logger.warning(
+                "Failed to fetch %d new Czwórka article(s) — keeping the last good feed",
+                len(failed_articles),
+            )
+            return False
         logger.warning(
-            "Failed to fetch %d new Czwórka article(s) — keeping the last good feed",
+            "Publishing %d new Czwórka article(s), %d fetch failure(s)",
+            len(new_posts),
             len(failed_articles),
         )
-        return False
 
     if full_reset or not cached_entries:
         mode = "full reset" if full_reset else "no cache exists"
