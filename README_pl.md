@@ -62,19 +62,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [Jedna gra, dla której warto kupić PS5? GTA VI pokazuje, na co stać tę konsolę](https://antyweb.pl/jedna-gra-dla-ktorej-warto-kupic-ps5-gta-vi-pokazuje-na-co-stac-te-konsole)
-- [To będzie hit. Fujifilm X-T6 - 40 MPix, OLED i lepsza wydajność](https://antyweb.pl/to-bedzie-hit-fujifilm-x-t6-40-mpix-oled-i-lepsza-wydajnosc)
-- [Kawa będzie smakować gorzej? Naukowcy wyjaśniają, dlaczego](https://antyweb.pl/kawa-bedzie-smakowac-gorzej-naukowcy-wyjasniaja-dlaczego)
-- [Wizyta papieża, koncert Queen, duże inwestycje... Tym żył Oświęcim i powiat 10 lat temu. Było ciekawie! - Gazeta Krakowska](https://news.google.com/atom/articles/CBMi2AFBVV95cUxQalpzbU5nQmFTXzUtSm5SUUpieGdtMXRRdnpSZi1RNjgtWkNGUnNPRFA3Q3NUa0N2R1JyWTkwYUM5WDdjN3RuWEphcE55VmdVbjBVNExhV0tKekZiWTNLU0k0T3haVm5QSmY2V1FqR3ZaTThjWDdxaEJvNGlleXE0U3ZXZlJRU2Q4dnRMN01ucW9xejJ1ZC1WckFuYTQ3alZlMlY5QWxUMHk2OUpHU1liQWN2aFdkbEpqRjUxT3MxbDNsaFFoS3ZJOXdZQ0FfYUZuMWcydkRNM2o?oc=5)
-- [Słaba bateria w smartfonie lub tablecie? To są główni winowajcy](https://antyweb.pl/slaba-bateria-w-smartfonie-lub-tablecie-to-sa-glowni-winowajcy)
-- [Wyróżnienie dla Oświęcimia za kamienice - Gazeta Krakowska](https://news.google.com/atom/articles/CBMijAJBVV95cUxOeWlnMjZSM0lxRVlOb0d3TlNMUzd0NUdaa3gyQnVyak9wd1ViVmlkUXlGUWF6Tk5tUlk4aUd2X2pRdmFaMzlrZDhhOVNMM1RqbWt3c2RobVg0NG5wNmdYZ3Bka0t4XzQwbzFVenBuOUJtUm5tbDZ3OG9CUURrUjRzd1NQb3JNWkxpbFVUb0ZEQjhQWmdpVVg5RTBVV2o0QTNQQ25KWFk5VFVKdXZpRG1lOHZpRnVjbzZFMmtKWW4tU2kzeU1XNzFWRFd3cnZTTUVZeVRBenZUZFRMOGJGazdzMEFTRGhubGpTQXJ4N2xzdzZWdHFWVmhwM29nSDBFU2ZUNVl6VFFyRS1QV2U3?oc=5)
+- [MiniMax M4: The Intelligence Frontier Under Compute Constraints](https://www.minimax.io/blog/m4)
+- [Wsparcie dla szpitala w Oświęcimiu. Powiat przekazał dotację na dwie inwestycje - Gazeta Krakowska](https://news.google.com/atom/articles/CBMivwFBVV95cUxNVDZUZjZtdUN1dTRyMVY4WHktMWNFQ3llcG1EeFo0ZVh0M2szQm02bTA5NWstNkpyUUJRV2VGRlBKU0w4UFRudW5VMHlSaEFMd29MQ3VndFRrRlR4M3k1clJCX2ViOUJYd2RWYmlSNC15S0ZmOHlZeUNLYk81SUdWbV9idlU2cGJoUmtlc3IwVXprZkR3ZVF0alRlQm9RSU1BakloREU5YzBEQ2E3ODZYdEljSzd2QmNkbjFRdmx2UQ?oc=5)
+- [WhatsApp utrudni życie nieznajomym. Świetna funkcja trafi wkrótce do komunikatora](https://antyweb.pl/whatsapp-utrudni-zycie-nieznajomym-swietna-funkcja-trafi-wkrotce-do-komunikatora)
+- [Duże zmiany w centrum Chrzanowa. Nowa droga, parkingi i plany budowy mieszkań - Radio Kraków](https://news.google.com/atom/articles/CBMiwwFBVV95cUxOSFhXVnVfT3lmMDU4cUYteUJtVUVLMFNZOERPWnhCZERnWDdIMTZRcW5BXzA3cDF5OHV1SUVUMmpPM2Y5NDVsN0RQOERTeklRSjNFOU8wN2tkandwdElBaTVlc1UwX24xVXZLcHdKd18xLUZ1QWkwVnBjWTFCVzYzSXJUOTNfRlVVeE53UGFzeEFoTk9KN2g2WUFybVpfWFdJVWloV0J3Z2pGcW5CNE5TWGFpLTZUYm1kZk1OV1lpRjR1aHc?oc=5)
+- [Na tę grę czekaliśmy ponad cztery lata. EA pokazało Marvel’s Iron Man](https://antyweb.pl/na-te-gre-czekalismy-ponad-cztery-lata-ea-pokazalo-marvels-iron-man)
+- [Podziemny Olkusz zaprasza na Barbórkowy weekend. Atrakcje dla całych rodzin - Radio Kraków](https://news.google.com/atom/articles/CBMivwFBVV95cUxQM2h6aWlqMXVRTEtZTXVLa3RMakM3Y2RtOXNNV295T3g4OGVRREdiRWh6UW41alIwd2pZRHhLX0t2U2JzOENjeXpBb0dFRlJ3V01adklpekYwOFFwTldVSHpsYmNaanVsV1VwQjB4Tzd4azhGVVdBTWpPYXdLWnZNQWF2aWdUMnJHblBwUW9uU25QRTRER3ZXMkZtbmlsLTZwV2pqTzFKM2UwYmJDWG9ZS0laSjA0RUdwR0p3cng4QQ?oc=5)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝In 2012, the founder of McAfee Antivirus, John McAfee was asked if he personally uses McAfee anti-virus, he replied by saying “I take it off,” and that “It’s too annoying.”❞</i>
+<i>❝Amazon was a hard cover book seller, but actually now sells more e-books than hard covers❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
