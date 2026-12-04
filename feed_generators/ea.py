@@ -131,7 +131,11 @@ def scrape_fc_news(known_links):
             and isinstance(target.get("slug"), str)
         ] if isinstance(linked_to, list) else []
         link = next(
-            (article_links[game, slug] for game in games or [None] if (game, slug) in article_links),
+            (
+                article_links[game, slug]
+                for game in games or [None]
+                if (game, slug) in article_links
+            ),
             None,
         )
         title = sanitize_xml(title.strip())
