@@ -62,7 +62,7 @@ export default {
    */
   fetch(request, env, ctx) {
     const { hostname, pathname } = new URL(request.url);
-    // MCP works on the canonical domain and remains reachable on the legacy Worker.
+    // MCP works on the canonical domain and protected proxy domains.
     if (pathname === "/mcp") return mcpResponse(request);
     if (pathname === "/api/v1" || pathname.startsWith("/api/v1/")) return httpApiResponse(request);
     if (hostname === SITE_ALIAS_HOST && pathname === "/health") return healthResponse(request);
