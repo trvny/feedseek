@@ -111,6 +111,8 @@ class CzworkaTests(unittest.TestCase):
         posts = save_cache.call_args.args[1]
         self.assertEqual({post["link"] for post in posts}, {old["link"], new["link"]})
         save_atom_feed.assert_called_once()
+        feed = save_atom_feed.call_args.args[0]
+        self.assertEqual({entry.id() for entry in feed.entry()}, {old["link"], new["link"]})
 
 
 if __name__ == "__main__":
