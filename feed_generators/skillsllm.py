@@ -24,7 +24,7 @@ Native RSS/Atom feeds (feedparser):
   * Mintlify Changelog      https://www.mintlify.com/docs/changelog/rss.xml
   * Mintlify Blog           https://www.mintlify.com/feed.xml
   * LM Studio Blog          https://lmstudio.ai/rss.xml
-  * mcp-use TypeScript      https://docs.mcp-use.com/typescript/changelog/changelog/rss.xml
+  * mcp-use TypeScript      https://docs.mcp-use.com/typescript/changelog/rss.xml
   * AgentMail Changelog     https://docs.agentmail.to/changelog.rss
 
 Sitemap discovery + per-page detail fetch (no native feed; pages server-render
@@ -141,7 +141,7 @@ DIGITALOCEAN_RELEASE_LABEL = "DigitalOcean Release Notes"
 DIGITALOCEAN_RELEASE_CATEGORY = "digitalocean-release-notes"
 DIGITALOCEAN_RELEASE_CAP = 30
 MCP_USE_TYPESCRIPT_CHANGELOG_RSS_URL = (
-    "https://docs.mcp-use.com/typescript/changelog/changelog/rss.xml"
+    "https://docs.mcp-use.com/typescript/changelog/rss.xml"
 )
 
 FETCH_HEADERS = {
