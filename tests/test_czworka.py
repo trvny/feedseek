@@ -36,6 +36,23 @@ class CzworkaTests(unittest.TestCase):
             [f"{PUBLIC_BASE_URL}/10/216/Artykul/3718215,example"],
         )
 
+    def test_homepage_discovery_prioritizes_full_listing(self):
+        """Use the carousel only when the full portal listing fails."""
+        full_url = f"{PUBLIC_BASE_URL}/10"
+        article = "/10/218/Artykul/3760165"
+        html = f'<a href="{article}">Czwórka</a>'
+        expected = [PUBLIC_BASE_URL + article]
+
+        with patch.object(czworka, "fetch_page", return_value=html) as fetch:
+            self.assertEqual(czworka.fetch_homepage_links(), expected)
+        fetch.assert_called_once_with(full_url, timeout=15)
+
+        responses = [RuntimeError("offline"), html]
+        with patch.object(czworka, "fetch_page", side_effect=responses) as fetch:
+            self.assertEqual(czworka.fetch_homepage_links(), expected)
+        urls = [call.args[0] for call in fetch.call_args_list]
+        self.assertEqual(urls, [full_url, czworka.BLOG_URL])
+
     def test_fetch_article_falls_back_to_dedicated_host(self):
         url = f"{PUBLIC_BASE_URL}/10/218/Artykul/3732406"
         html = (

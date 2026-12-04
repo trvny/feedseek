@@ -57,8 +57,8 @@ FETCH_BASE_URL = "https://czworka.online"
 PUBLIC_BASE_URL = "https://www.polskieradio.pl"
 ARTICLE_FETCH_BASE_URLS = (PUBLIC_BASE_URL, FETCH_BASE_URL)
 HOMEPAGE_URLS = (
-    BLOG_URL,
     "https://www.polskieradio.pl/10",
+    BLOG_URL,
     "https://www.polskieradio.pl/10,Czworka",
 )
 WARSAW = ZoneInfo("Europe/Warsaw")
@@ -139,7 +139,7 @@ def discover_links(html: str) -> list[str]:
 
 
 def fetch_homepage_links(retries: int = 3, backoff: float = 2.0) -> list[str]:
-    """Fetch Czwórka links, preferring its dedicated host over legacy aliases."""
+    """Prefer the full portal listing over the dedicated site's short carousel."""
     for attempt in range(1, retries + 1):
         for url in HOMEPAGE_URLS:
             try:
