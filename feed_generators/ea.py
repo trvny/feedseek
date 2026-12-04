@@ -10,21 +10,19 @@ Sources (none have native RSS; all are scraped):
     ``<ea-tile>`` markup
   * SEED (ea.com/seed) — EA's research division; same ``<ea-tile>``
     markup, "Mar 26, 2026"-style dates
-  * EA Sports FC 26 News PL (ea.com/pl/games/ea-sports-fc/fc-26/news) —
-    Next.js page; items live in ``__NEXT_DATA__`` under
-    ``props.pageProps.newsDataFallback.items`` (title, summary, slug,
-    publishingDate)
+  * EA Sports FC News PL — franchise-wide listing. Next.js metadata in
+    ``initialNewsData``, article URLs from rendered links.
 """
 
 import argparse
 import json
+import re
 import sys
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
-
 from multi_rss import get_html, parse_date, run
-from utils import sanitize_xml, favicon_proxy
+from utils import favicon_proxy, sanitize_xml
 
 FEED_NAME = "ea"
 
@@ -35,7 +33,9 @@ TILE_PAGES = [
     ("SEED", "https://www.ea.com/seed"),
 ]
 
-FC26_URL = "https://www.ea.com/pl/games/ea-sports-fc/fc-26/news"
+FC_NEWS_URL = "https://www.ea.com/pl/games/ea-sports-fc/news"
+FC_NEWS_LABEL = "EA Sports FC News PL"
+FC_ARTICLE_PATH = re.compile(r"/pl/games/ea-sports-fc/(?:[^/]+/)?news/([^/]+)/?")
 
 
 def scrape_tile_pages(known_links):
@@ -80,43 +80,64 @@ def scrape_tile_pages(known_links):
     return entries
 
 
-def scrape_fc26(known_links):
-    """FC 26 news items from the page's ``__NEXT_DATA__`` JSON."""
+def scrape_fc_news(known_links):
+    """Franchise news with source-provided URLs and dates."""
     entries = []
-    html = get_html(FC26_URL)
+    html = get_html(FC_NEWS_URL)
     if html is None:
         return entries
     soup = BeautifulSoup(html, "html.parser")
     script = soup.find("script", id="__NEXT_DATA__")
     if script is None:
-        print_log("EA Sports FC 26 News PL", 0, note="__NEXT_DATA__ missing")
+        print_log(FC_NEWS_LABEL, 0, note="__NEXT_DATA__ missing")
         return entries
     try:
         data = json.loads(script.get_text())
-        items = data["props"]["pageProps"]["newsDataFallback"]["items"]
+        news = data["props"]["pageProps"]["initialNewsData"]
+        items = news["items"]
     except (ValueError, KeyError, TypeError) as e:
-        print_log("EA Sports FC 26 News PL", 0, note=f"JSON shape changed: {e}")
+        print_log(FC_NEWS_LABEL, 0, note=f"JSON shape changed: {e}")
         return entries
-    count = 0
-    for item in items:
-        slug = (item.get("slug") or "").strip()
-        title = sanitize_xml((item.get("title") or "").strip())
-        if not slug or not title:
+    if not isinstance(items, list):
+        print_log(FC_NEWS_LABEL, 0, note="Expected article list")
+        return entries
+
+    links_by_slug = {}
+    for anchor in soup.select("a[href]"):
+        try:
+            url = urlsplit(urljoin(FC_NEWS_URL, anchor["href"]))
+        except ValueError:
             continue
-        link = f"{FC26_URL}/{slug}"
-        if link in known_links:
+        match = FC_ARTICLE_PATH.fullmatch(url.path)
+        if url.scheme == "https" and url.netloc == "www.ea.com" and match:
+            links_by_slug.setdefault(
+                match[1], f"https://{url.netloc}{url.path.rstrip('/')}"
+            )
+
+    seen = set(known_links)
+    for item in (news.get("featured"), *items):
+        if not isinstance(item, dict):
+            continue
+        slug = item.get("slug")
+        title = item.get("title")
+        if not isinstance(slug, str) or not isinstance(title, str):
+            continue
+        link = links_by_slug.get(slug)
+        title = sanitize_xml(title.strip())
+        if not link or link in seen or not title:
             continue
         date = parse_date(item["publishingDate"]) if item.get("publishingDate") else None
-        summary = sanitize_xml((item.get("summary") or "").strip())
+        summary = item.get("summary")
+        summary = sanitize_xml(summary.strip()) if isinstance(summary, str) else ""
         entries.append({
             "title": title,
             "link": link,
             "date": date,
             "description": summary or title,
-            "source": "EA Sports FC 26 News PL",
+            "source": FC_NEWS_LABEL,
         })
-        count += 1
-    print_log("EA Sports FC 26 News PL", count)
+        seen.add(link)
+    print_log(FC_NEWS_LABEL, len(entries))
     return entries
 
 
@@ -132,11 +153,11 @@ def main(full=False):
         feed_name=FEED_NAME,
         title="Electronic Arts",
         subtitle="Combined EA feed: EA News (PL), EA Research & Technology, "
-                 "EA Sports News (PL), SEED, and EA Sports FC 26 News (PL).",
+                 "EA Sports News (PL), SEED, and EA Sports FC News (PL).",
         blog_url="https://www.ea.com/pl-pl/news",
         icon=favicon_proxy("ea.com"),
         author="Electronic Arts",
-        extra_scrapers=(scrape_tile_pages, scrape_fc26),
+        extra_scrapers=(scrape_tile_pages, scrape_fc_news),
         full=full,
     )
 
