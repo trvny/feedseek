@@ -179,6 +179,7 @@ class SkillsLlmExtraSourcesTests(unittest.TestCase):
         self.assertEqual(entries[0]["source"], "LM Studio Changelog")
 
     def test_manufact_and_mcp_use_sources_are_registered(self):
+        """Check the official Manufact and mcp-use endpoints."""
         native = {source[0]: source[1] for source in skillsllm.NATIVE_FEEDS}
         documented = dict(skillsllm.doc_sources())
 
