@@ -13,7 +13,7 @@ const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_FAVICON_BYTES = 512 * 1024;
 const FAVICON_ACCEPT = "image/avif, image/webp, image/png, image/svg+xml, image/*, */*;q=0.1";
 const BODYLESS_STATUSES = new Set([101, 204, 205, 304]);
-export const PROXY_ORIGIN = "https://feeds-proxy.travny.workers.dev";
+export const PROXY_ORIGIN = "https://feeds.bartek.lol";
 const RASTER_TYPES = new Set(["image/avif", "image/webp", "image/png", "image/apng", "image/jpeg", "image/jpg", "image/gif"]);
 const ROBOTS = `User-agent: GPTBot
 User-agent: OAI-SearchBot

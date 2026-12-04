@@ -19,6 +19,7 @@ from utils import (  # noqa: E402
 
 
 def feed_with(feed_name, blog_url, icon=None):
+    """Build a feed with managed icon metadata."""
     fg = FeedGenerator()
     fg.id(blog_url)
     fg.title(feed_name)
@@ -27,12 +28,16 @@ def feed_with(feed_name, blog_url, icon=None):
 
 
 class ManagedIconTests(unittest.TestCase):
-    def test_managed_icon_uses_workers_subdomain(self):
+    """Managed favicon URLs and migration invariants."""
+
+    def test_managed_icon_uses_protected_domain(self):
+        """Publish the WAF-protected hostname."""
         self.assertEqual(
-            FAVICON_PROXY_ORIGIN, "https://feeds-proxy.travny.workers.dev/favicon"
+            FAVICON_PROXY_ORIGIN, "https://feeds.bartek.lol/favicon"
         )
 
     def test_legacy_managed_explicit_icon_keeps_original_asset_and_provider(self):
+        """Keep the explicit asset and resolver across host migration."""
         from utils import _managed_explicit_icon
 
         legacy = (
@@ -46,8 +51,8 @@ class ManagedIconTests(unittest.TestCase):
         self.assertEqual(query["provider"], ["duckduckgo"])
         self.assertNotIn("feeds.trfny.com", query["url"][0])
 
-
     def test_legacy_managed_icon_preserves_override_domain(self):
+        """Keep the requested domain across host migration."""
         from utils import _managed_explicit_icon
 
         icon = (
@@ -63,6 +68,7 @@ class ManagedIconTests(unittest.TestCase):
         self.assertTrue(migrated.startswith(FAVICON_PROXY_ORIGIN))
 
     def test_managed_icon_drops_non_https_explicit_url(self):
+        """Reject non-HTTPS explicit assets."""
         from utils import _managed_explicit_icon
 
         icon = favicon_proxy("example.com", url="http://example.com/favicon.ico")
@@ -72,6 +78,7 @@ class ManagedIconTests(unittest.TestCase):
         self.assertNotIn("url", query)
 
     def test_default_icon_uses_feedseek_resolver(self):
+        """Use the protected resolver by default."""
         icon = favicon_url("https://example.com/blog")
         parts = urlsplit(icon)
 
@@ -82,6 +89,7 @@ class ManagedIconTests(unittest.TestCase):
         self.assertEqual(parse_qs(parts.query), {"domain": ["example.com"], "sz": ["64"]})
 
     def test_provider_preference_survives_the_stable_proxy(self):
+        """Keep provider preference and size."""
         icon = favicon_proxy("nasa.gov", provider="duckduckgo", sz=32)
         query = parse_qs(urlsplit(icon).query)
 
@@ -90,6 +98,7 @@ class ManagedIconTests(unittest.TestCase):
         self.assertEqual(query["sz"], ["32"])
 
     def test_explicit_source_icon_is_preserved_as_first_resolver_candidate(self):
+        """Keep explicit source assets."""
         fg = feed_with(
             "wykop",
             "https://wykop.pl/",
@@ -104,6 +113,7 @@ class ManagedIconTests(unittest.TestCase):
         )
 
     def test_feed_gets_small_icon_and_large_logo_on_same_service(self):
+        """Use one resolver for both icon sizes."""
         fg = feed_with("ubuntu", "https://ubuntu.com/blog")
 
         self.assertTrue(fg.icon().startswith(FAVICON_PROXY_ORIGIN))
@@ -112,6 +122,7 @@ class ManagedIconTests(unittest.TestCase):
         self.assertEqual(parse_qs(urlsplit(fg.logo()).query)["sz"], ["256"])
 
     def test_large_icon_resizes_feedseek_and_google_resolvers_only(self):
+        """Resize only managed resolver URLs."""
         managed = favicon_proxy("example.com", sz=64)
         self.assertEqual(
             parse_qs(urlsplit(large_icon(managed)).query)["sz"],
@@ -127,6 +138,7 @@ class ManagedIconTests(unittest.TestCase):
         )
 
     def test_unparseable_site_falls_back_without_inventing_a_domain(self):
+        """Preserve unparseable source URLs."""
         self.assertEqual(favicon_url("not a url"), "not a url")
 
 

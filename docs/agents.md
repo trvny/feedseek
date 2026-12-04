@@ -13,7 +13,7 @@ Keywords: MCP server, remote MCP, WebMCP, llms.txt, llms-full.txt, JSON Schema, 
 | Small entry batches | [Recent API](https://rss.bartek.lol/api/v1/recent?limit=20) | Recent 14-day index, compact JSON |
 | Paginate one feed | [Items API](https://rss.bartek.lol/api/v1/feeds/jbzd/items?limit=20) | Short excerpts from published history |
 | Site overview for a model | [`llms.txt`](https://rss.bartek.lol/llms.txt), [`llms-full.txt`](https://rss.bartek.lol/llms-full.txt) | All published feeds |
-| Search / digest across sources | Remote MCP `https://rss.bartek.lol/mcp` | Recent index: ≤5,000 entries, last 14 days; legacy Worker URL remains supported |
+| Search / digest across sources | Remote MCP `https://rss.bartek.lol/mcp` | Recent index: ≤5,000 entries, last 14 days; use the canonical endpoint; direct workers.dev ingress is retired |
 | Drive the browser Reader | WebMCP tools in [the Reader](https://rss.bartek.lol/reader/) | The open page state and published Model Feed previews |
 | Classic feed readers | `https://rss.bartek.lol/<key>.xml` (RSS/Atom) | Same items as the JSON sibling |
 
@@ -38,7 +38,7 @@ OAuth discovery, OAuth Protected Resource and auth.md intentionally absent: publ
 
 ## Read-only HTTP API
 
-The existing Worker exposes compact JSON pages on the canonical domain and legacy Worker host. No key, authentication, database or new generator.
+The existing Worker exposes compact JSON pages on `rss.bartek.lol` and the protected proxy domain `feeds.bartek.lol`. No key, authentication, database or new generator.
 
 - `GET /api/v1`: endpoint directory and OpenAPI link.
 - `GET /api/v1/feeds?query=python&limit=20&offset=0`: filtered source catalog (limit 1–50).

@@ -1,8 +1,11 @@
 (() => {
   const nativeFetch = window.fetch.bind(window);
-  const FAVICON_PROXY_ORIGIN = "https://feeds-proxy.travny.workers.dev/favicon";
+  const FAVICON_PROXY_ORIGIN = "https://feeds.bartek.lol/favicon";
+  const RETIRED_PROXY_HOST = "feeds-proxy.travny.workers.dev";
 
+  /** Resolve source icons through the protected proxy, preserving legacy metadata. */
   function faviconCandidates(iconUrl, siteUrl, size = 32) {
+    /** Parse public HTTP(S) icon and site URLs. */
     const httpUrl = value => {
       try {
         const url = new URL(String(value || ""));
@@ -15,7 +18,7 @@
     const icon = httpUrl(iconUrl);
     const site = httpUrl(siteUrl);
     const isManagedResolver = icon?.pathname === "/favicon"
-      && ["feeds-proxy.travny.workers.dev", "feeds.trfny.com"].includes(icon.hostname);
+      && [RETIRED_PROXY_HOST, "feeds.bartek.lol", "feeds.trfny.com"].includes(icon.hostname);
     const domain = (isManagedResolver ? icon.searchParams.get("domain") : null)
       || site?.hostname || icon?.hostname || "";
     if (!domain) return icon ? [icon.href] : [];
@@ -44,7 +47,7 @@
     const candidates = [];
     if (preferredExplicit) candidates.push(icon.href);
     candidates.push(managed.href);
-    if (icon) candidates.push(icon.href);
+    if (icon && icon.hostname !== RETIRED_PROXY_HOST) candidates.push(icon.href);
     return [...new Set(candidates)];
   }
 
@@ -232,7 +235,65 @@
     return items;
   }
 
+  /** Replace the retired ingress without changing custom proxy prefixes. */
+  function migrateProxyPrefix(prefix) {
+    const retiredOrigin = `https://${RETIRED_PROXY_HOST}/`;
+    if (typeof prefix === "string" && prefix.startsWith(retiredOrigin)) {
+      return `https://feeds.bartek.lol/${prefix.slice(retiredOrigin.length)}`;
+    }
+    return prefix;
+  }
+
+  /** Wait for a slot without consuming the request's network timeout. */
+  function waitForSlot(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      const listener = new AbortController();
+      const timer = setTimeout(() => {
+        listener.abort();
+        resolve();
+      }, ms);
+      signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        listener.abort();
+        reject(signal.reason);
+      }, { once: true, signal: listener.signal });
+    });
+  }
+
+  /** Serialize request starts, not response reads. Aborted jobs consume no slot. */
+  function createRequestPacer(intervalMs = 500, now = () => Date.now(), wait = waitForSlot) {
+    let nextStart = 0;
+    let tail = Promise.resolve();
+    return signal => {
+      const slot = tail.then(async () => {
+        signal?.throwIfAborted();
+        const delay = nextStart - now();
+        if (delay > 0) await wait(delay, signal);
+        signal?.throwIfAborted();
+        nextStart = now() + intervalMs;
+      });
+      tail = slot.catch(() => undefined);
+      return slot;
+    };
+  }
+
+  const pace = createRequestPacer();
+  const guardedHosts = new Set(["rss.bartek.lol", "feeds.bartek.lol", "feeds.trfny.com"]);
+
+  /** Share the zone budget between catalog, local feeds and proxied feeds. */
+  async function waitForFeedRequest(input, signal) {
+    const target = new URL(resolveFetchUrl(input), document.baseURI);
+    if (guardedHosts.has(target.hostname)) await pace(signal);
+  }
+
   window.FeedseekReaderUtils = {
+    createRequestPacer,
+    waitForFeedRequest,
+    migrateProxyPrefix,
     allSettledLimited,
     modelFeedUrls,
     parseModelFeed,
@@ -241,38 +302,40 @@
     readTextLimited,
   };
 
+  /** Read the effective proxy even when migration could not be persisted. */
   function configuredProxy() {
     try {
-      return JSON.parse(localStorage.getItem("fs:cfg") || "{}").proxy || "";
+      return migrateProxyPrefix(JSON.parse(localStorage.getItem("fs:cfg") || "{}").proxy || "");
     } catch {
       return "";
     }
   }
 
-  window.fetch = (input, init) => {
-    const inputUrl =
-      typeof input === "string"
-        ? input
-        : input instanceof URL
-          ? input.href
-          : "";
+  /** Apply the same migration before checking the same-origin bypass. */
+  function resolveFetchUrl(inputUrl) {
+    const migrated = migrateProxyPrefix(inputUrl);
     const proxy = configuredProxy();
-
-    if (proxy && inputUrl.startsWith(proxy)) {
+    if (proxy && migrated.startsWith(proxy)) {
       try {
-        const requestUrl = new URL(inputUrl, document.baseURI);
+        const requestUrl = new URL(migrated, document.baseURI);
         const target = requestUrl.searchParams.get("url");
         if (target) {
           const directUrl = new URL(target, document.baseURI);
-          if (directUrl.origin === location.origin) {
-            return nativeFetch(directUrl.href, init);
-          }
+          if (directUrl.origin === location.origin) return directUrl.href;
         }
       } catch {
-        // Keep the original request path for malformed custom proxy URLs.
+        // Preserve fetch's normal invalid-URL behavior.
       }
     }
+    return migrated;
+  }
 
+  window.fetch = (input, init) => {
+    const inputUrl = typeof input === "string" ? input : input instanceof URL ? input.href : "";
+    if (inputUrl) {
+      const resolved = resolveFetchUrl(inputUrl);
+      if (resolved !== inputUrl) return nativeFetch(resolved, init);
+    }
     return nativeFetch(input, init);
   };
 })();

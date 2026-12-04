@@ -143,7 +143,7 @@ test("reader is an app-only entrypoint with a fixed self-contained resource", as
   assert.ok(resource.text.includes("init?.hostContext"));
   assert.ok(resource.text.includes("ui/notifications/host-context-changed"));
   assert.deepEqual(resource._meta.ui.csp.connectDomains, []);
-  assert.deepEqual(resource._meta.ui.csp.resourceDomains, ["https://feeds-proxy.travny.workers.dev"]);
+  assert.deepEqual(resource._meta.ui.csp.resourceDomains, ["https://feeds.bartek.lol"]);
   const invalid = await (await call("resources/read", { uri: "https://example.com/private" })).json();
   assert.equal(invalid.error.code, -32602);
 });

@@ -125,7 +125,7 @@ test("reader favicon candidates prefer explicit feed assets, then managed resolv
     32,
   ));
   assert.equal(wykop[0], "https://wykop.pl/static/img/favicons/favicon.png");
-  assert.match(wykop[1], /^https:\/\/feeds-proxy\.travny\.workers\.dev\/favicon\?/);
+  assert.match(wykop[1], /^https:\/\/feeds\.bartek\.lol\/favicon\?/);
   assert.match(wykop[1], /domain=wykop\.pl/);
 
   const newsify = Array.from(faviconCandidates(
@@ -133,11 +133,11 @@ test("reader favicon candidates prefer explicit feed assets, then managed resolv
     "https://newsify.today/polish/PL",
     32,
   ));
-  assert.match(newsify[0], /^https:\/\/feeds-proxy\.travny\.workers\.dev\/favicon\?/);
+  assert.match(newsify[0], /^https:\/\/feeds\.bartek\.lol\/favicon\?/);
   assert.equal(newsify.at(-1), "https://newsify.today/favicon.ico");
 });
 
-test("reader favicon candidates move legacy managed icons to Workers URL", () => {
+test("reader favicon candidates move legacy managed icons to protected proxy URL", () => {
   const window = makeContext(() => Promise.resolve(new Response("ok")));
   const { faviconCandidates } = window.FeedseekReaderUtils;
   const managed = "https://feeds.trfny.com/favicon?domain=jbzd.com.pl&sz=64";
@@ -148,7 +148,7 @@ test("reader favicon candidates move legacy managed icons to Workers URL", () =>
     32,
   ));
 
-  assert.match(candidates[0], /^https:\/\/feeds-proxy\.travny\.workers\.dev\/favicon\?/);
+  assert.match(candidates[0], /^https:\/\/feeds\.bartek\.lol\/favicon\?/);
   assert.match(candidates[0], /domain=jbzd\.com\.pl/);
   assert.match(candidates[0], /sz=32/);
   assert.equal(candidates[1], managed);
@@ -160,7 +160,7 @@ test("managed favicon migration preserves explicit asset and provider", () => {
   const legacy = "https://feeds.trfny.com/favicon?domain=wykop.pl&sz=64&provider=duckduckgo&url=https%3A%2F%2Fwykop.pl%2Ffavicon.png";
   const [migrated, fallback] = faviconCandidates(legacy, "https://wykop.pl/", 32);
   const url = new URL(migrated);
-  assert.equal(url.origin, "https://feeds-proxy.travny.workers.dev");
+  assert.equal(url.origin, "https://feeds.bartek.lol");
   assert.equal(url.searchParams.get("url"), "https://wykop.pl/favicon.png");
   assert.equal(url.searchParams.get("provider"), "duckduckgo");
   assert.equal(url.searchParams.get("domain"), "wykop.pl");
@@ -176,6 +176,7 @@ test("managed favicon domain override wins over the feed homepage", () => {
   const { faviconCandidates } = window.FeedseekReaderUtils;
   const origins = [
     "https://feeds.trfny.com/favicon",
+    "https://feeds.bartek.lol/favicon",
     "https://feeds-proxy.travny.workers.dev/favicon",
   ];
 
@@ -187,7 +188,7 @@ test("managed favicon domain override wins over the feed homepage", () => {
       32,
     );
     const url = new URL(candidate);
-    assert.equal(url.origin, "https://feeds-proxy.travny.workers.dev");
+    assert.equal(url.origin, "https://feeds.bartek.lol");
     assert.equal(url.searchParams.get("domain"), "en.wikiquote.org");
     assert.equal(url.searchParams.get("provider"), "duckduckgo");
     assert.equal(url.searchParams.get("sz"), "32");
@@ -299,4 +300,51 @@ test("legacy cached items inherit the OPML site URL for favicon fallback", () =>
 
   assert.equal(merged.items[0].feedUrl, feed.xmlUrl);
   assert.equal(merged.items[0].feedSite, feed.htmlUrl);
+});
+
+test("saved retired proxy routes to protected domain", async () => {
+  const seen = [];
+  const proxy = "https://feeds-proxy.travny.workers.dev/?url=";
+  const window = makeContext(input => {
+    seen.push(String(input));
+    return Promise.resolve(new Response("ok"));
+  }, { proxy });
+  const target = "https://external.test/feed.xml";
+  await window.fetch(proxy + encodeURIComponent(target));
+  assert.deepEqual(seen, [`https://feeds.bartek.lol/?url=${encodeURIComponent(target)}`]);
+});
+
+test("migrates only the retired public proxy prefix", () => {
+  const { migrateProxyPrefix } = makeContext(() => { throw Error('Unexpected fetch'); }).FeedseekReaderUtils;
+  assert.equal(migrateProxyPrefix("https://feeds-proxy.travny.workers.dev/?url="), "https://feeds.bartek.lol/?url=");
+  for (const prefix of ["", "https://other.example/?url=", "https://feeds.bartek.lol/?url=", "https://feeds-proxy.travny.workers.dev.example/?url="]) {
+    assert.equal(migrateProxyPrefix(prefix), prefix);
+  }
+});
+
+test("migrated proxy still bypasses same-origin requests when storage is unchanged", async () => {
+  const seen = [];
+  const window = makeContext(input => {
+    seen.push(String(input));
+    return Promise.resolve(new Response("ok"));
+  }, { proxy: "https://feeds-proxy.travny.workers.dev/?url=" });
+  const target = "https://reader.test/local.xml";
+  await window.fetch(`https://feeds.bartek.lol/?url=${encodeURIComponent(target)}`);
+  assert.deepEqual(seen, [target]);
+});
+
+test("protected requests start at paced intervals and aborted jobs skip slots", async () => {
+  const { createRequestPacer } = makeContext(() => { throw Error("Unexpected fetch"); }).FeedseekReaderUtils;
+  let clock = 0;
+  const acquire = createRequestPacer(500, () => clock, delay => { clock += delay; return Promise.resolve(); });
+  const aborted = new AbortController();
+  aborted.abort();
+  const starts = [];
+  await Promise.all([
+    acquire().then(() => starts.push(clock)),
+    assert.rejects(acquire(aborted.signal), { name: "AbortError" }),
+    acquire().then(() => starts.push(clock)),
+    acquire().then(() => starts.push(clock)),
+  ]);
+  assert.deepEqual(starts, [0, 500, 1000]);
 });
