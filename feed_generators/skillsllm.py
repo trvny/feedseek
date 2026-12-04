@@ -1202,7 +1202,7 @@ def parse_lmstudio_changelog(html):
 def collect_lmstudio_changelogs(known_links):
     """Fetch LM Studio's API and application changelogs independently."""
     entries = []
-    for label, url, parser in (
+    for label, url, parse_changelog in (
         (
             "LM Studio API Changelog",
             LMSTUDIO_API_CHANGELOG_URL,
@@ -1215,7 +1215,7 @@ def collect_lmstudio_changelogs(known_links):
             logger.warning("[%s] changelog unavailable; continuing", label)
             continue
         parsed = [
-            entry for entry in parser(raw)
+            entry for entry in parse_changelog(raw)
             if entry["link"] not in known_links
         ]
         entries.extend(parsed)
