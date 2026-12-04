@@ -261,7 +261,7 @@ def main(full_reset: bool = False) -> bool:
                 len(failed_articles),
             )
             return False
-        logger.warning(
+        logger.info(
             "Publishing %d new Czwórka article(s), %d fetch failure(s)",
             len(new_posts),
             len(failed_articles),
