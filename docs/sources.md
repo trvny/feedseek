@@ -292,7 +292,7 @@ Upstream source links for each generated feed. Source lists come from the genera
 - ![](https://www.google.com/s2/favicons?domain=www.mintlify.com&sz=16) Mintlify Changelog — <https://www.mintlify.com/docs/changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=www.mintlify.com&sz=16) Mintlify Blog — <https://www.mintlify.com/feed.xml>
 - ![](https://www.google.com/s2/favicons?domain=lmstudio.ai&sz=16) LM Studio Blog — <https://lmstudio.ai/rss.xml>
-- ![](https://www.google.com/s2/favicons?domain=docs.mcp-use.com&sz=16) mcp-use TypeScript Changelog — <https://docs.mcp-use.com/typescript/changelog/changelog/rss.xml>
+- ![](https://www.google.com/s2/favicons?domain=docs.mcp-use.com&sz=16) mcp-use TypeScript Changelog — <https://docs.mcp-use.com/typescript/changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=blog.modelcontextprotocol.io&sz=16) Model Context Protocol — <https://blog.modelcontextprotocol.io/index.xml>
 - ![](https://www.google.com/s2/favicons?domain=gofastmcp.com&sz=16) FastMCP — <https://gofastmcp.com/changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=agentclientprotocol.com&sz=16) Agent Client Protocol — <https://agentclientprotocol.com/updates/rss.xml>
