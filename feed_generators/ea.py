@@ -35,7 +35,7 @@ TILE_PAGES = [
 
 FC_NEWS_URL = "https://www.ea.com/pl/games/ea-sports-fc/news"
 FC_NEWS_LABEL = "EA Sports FC News PL"
-FC_ARTICLE_PATH = re.compile(r"/pl/games/ea-sports-fc/(?:[^/]+/)?news/([^/]+)/?")
+FC_ARTICLE_PATH = re.compile(r"/pl/games/ea-sports-fc/(?:([^/]+)/)?news/([^/]+)/?")
 
 
 def scrape_tile_pages(known_links):
@@ -102,7 +102,7 @@ def scrape_fc_news(known_links):
         print_log(FC_NEWS_LABEL, 0, note="Expected article list")
         return entries
 
-    links_by_slug = {}
+    article_links = {}
     for anchor in soup.select("a[href]"):
         try:
             url = urlsplit(urljoin(FC_NEWS_URL, anchor["href"]))
@@ -110,9 +110,7 @@ def scrape_fc_news(known_links):
             continue
         match = FC_ARTICLE_PATH.fullmatch(url.path)
         if url.scheme == "https" and url.netloc == "www.ea.com" and match:
-            links_by_slug.setdefault(
-                match[1], f"https://{url.netloc}{url.path.rstrip('/')}"
-            )
+            article_links[match.groups()] = f"https://{url.netloc}{url.path.rstrip('/')}"
 
     seen = set(known_links)
     for item in (news.get("featured"), *items):
@@ -122,7 +120,17 @@ def scrape_fc_news(known_links):
         title = item.get("title")
         if not isinstance(slug, str) or not isinstance(title, str):
             continue
-        link = links_by_slug.get(slug)
+        linked_to = item.get("linkedTo")
+        games = [
+            target["slug"]
+            for target in linked_to
+            if isinstance(target, dict) and target.get("type") == "Game"
+            and isinstance(target.get("slug"), str)
+        ] if isinstance(linked_to, list) else []
+        link = next(
+            (article_links[game, slug] for game in games or [None] if (game, slug) in article_links),
+            None,
+        )
         title = sanitize_xml(title.strip())
         if not link or link in seen or not title:
             continue
@@ -148,6 +156,13 @@ def print_log(label, count, note=None):
     logger.info("  [%s] %s new entries", label, count)
 
 
+def update_cached_source(entry):
+    """Keep franchise entries in one publication bucket."""
+    if entry.get("source") == "EA Sports FC 26 News PL":
+        entry["source"] = FC_NEWS_LABEL
+    return entry
+
+
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
@@ -159,6 +174,8 @@ def main(full=False):
         author="Electronic Arts",
         extra_scrapers=(scrape_tile_pages, scrape_fc_news),
         full=full,
+        cache_transform=update_cached_source,
+        dedupe_title_field=None,
     )
 
 
