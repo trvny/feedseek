@@ -81,6 +81,7 @@ class CzworkaTests(unittest.TestCase):
         save_atom_feed.assert_not_called()
 
     def test_incremental_update_keeps_history_and_publishes_successful_articles(self):
+        """Publish the new entry once and retain the cached article."""
         old = {
             "link": f"{PUBLIC_BASE_URL}/10/218/Artykul/1",
             "title": "Existing article",
@@ -112,7 +113,7 @@ class CzworkaTests(unittest.TestCase):
         self.assertEqual({post["link"] for post in posts}, {old["link"], new["link"]})
         save_atom_feed.assert_called_once()
         feed = save_atom_feed.call_args.args[0]
-        self.assertEqual({entry.id() for entry in feed.entry()}, {old["link"], new["link"]})
+        self.assertCountEqual([entry.id() for entry in feed.entry()], [old["link"], new["link"]])
 
 
 if __name__ == "__main__":
