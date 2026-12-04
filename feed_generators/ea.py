@@ -111,6 +111,9 @@ def scrape_fc_news(known_links):
         match = FC_ARTICLE_PATH.fullmatch(url.path)
         if url.scheme == "https" and url.netloc == "www.ea.com" and match:
             article_links[match.groups()] = f"https://{url.netloc}{url.path.rstrip('/')}"
+    if not article_links and (items or news.get("featured")):
+        print_log(FC_NEWS_LABEL, 0, note="No rendered franchise article links")
+        return entries
 
     seen = set(known_links)
     for item in (news.get("featured"), *items):
