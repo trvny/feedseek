@@ -184,7 +184,7 @@ class SkillsLlmExtraSourcesTests(unittest.TestCase):
 
         self.assertEqual(
             native["mcp-use TypeScript Changelog"],
-            "https://docs.mcp-use.com/typescript/changelog/changelog/rss.xml",
+            "https://docs.mcp-use.com/typescript/changelog/rss.xml",
         )
         self.assertEqual(
             documented["Manufact Blog"],
