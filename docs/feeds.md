@@ -319,7 +319,7 @@ hash-gated so unchanged days don't churn. Location is overridable via
 
 ## About the Electronic Arts feed
 
-**One combined feed** from four EA.com pages, none of which offer native RSS. EA News PL, EA Research & Technology, and EA Sports News PL are server-rendered `<ea-tile>` card listings — article tiles carry their date in `eyebrow-secondary-text` and their link in the embedded `<ea-cta>` (undated tiles are site navigation and are skipped; the Technology page's relative links are resolved against the page URL). The EA Sports FC 26 News PL page is a Next.js app, so items are read from the `__NEXT_DATA__` JSON blob (`props.pageProps.newsDataFallback.items` — title, summary, slug, publishingDate), with entry URLs built from the page URL plus the item slug. Entries carry per-source `<category>` labels and are deduplicated across sources.
+**One combined feed** from five EA.com pages. EA News PL, EA Research & Technology, EA Sports News PL, and SEED use dated `<ea-tile>` cards. EA Sports FC News PL covers the franchise. Featured article and items from `props.pageProps.initialNewsData`. Rendered article links matched by game and slug. Per-source `<category>` labels and URL deduplication.
 
 ## About the Reuters feed
 

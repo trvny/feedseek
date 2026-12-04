@@ -927,7 +927,7 @@ Upstream source links for each generated feed. Source lists come from the genera
 - ![](https://www.google.com/s2/favicons?domain=www.ea.com&sz=16) EA Research & Technology — <https://www.ea.com/technology>
 - ![](https://www.google.com/s2/favicons?domain=www.ea.com&sz=16) EA Sports News PL — <https://www.ea.com/pl-pl/ea-studios/ea-sports/news>
 - ![](https://www.google.com/s2/favicons?domain=www.ea.com&sz=16) SEED — <https://www.ea.com/seed>
-- ![](https://www.google.com/s2/favicons?domain=www.ea.com&sz=16) FC26 — <https://www.ea.com/pl/games/ea-sports-fc/fc-26/news>
+- ![](https://www.google.com/s2/favicons?domain=www.ea.com&sz=16) FC news — <https://www.ea.com/pl/games/ea-sports-fc/news>
 
 ### ![](https://www.google.com/s2/favicons?domain=bethesda.net&sz=16) Bethesda News
 `bethesda` · [XML](https://rss.bartek.lol/bethesda.xml) · [JSON](https://rss.bartek.lol/bethesda.json)
