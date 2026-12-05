@@ -38,7 +38,8 @@ MAX_FILE_BYTES = 32 * 1024 * 1024
 TIMEOUT_S = 30
 MAX_RETRY_AFTER_S = 60
 MAX_RATE_RETRIES = 3
-DEFAULT_REQUEST_INTERVAL = 0.25
+# Publisher edge guard: 30 requests / 10 s / IP. Leave shared-IP and redirect headroom.
+DEFAULT_REQUEST_INTERVAL = 1.0
 USER_AGENT = "feedseek-restore/1.0 (+https://github.com/trvny/feedseek)"
 
 
