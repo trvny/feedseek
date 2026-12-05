@@ -321,17 +321,20 @@
     };
   }
 
+  /** Pace image probes; start timeout after acquiring a slot. */
   async function probeFavicon(url) {
     await waitForFeedRequest(url);
     return new Promise(resolve => {
       const image = new Image();
+      let timer = null;
+      /** Release probe resources on success, error or timeout. */
       const finish = ok => {
         clearTimeout(timer);
         image.onload = image.onerror = null;
         if (!ok) image.removeAttribute("src");
         resolve(ok);
       };
-      const timer = setTimeout(() => finish(false), 12000);
+      timer = setTimeout(() => finish(false), 12000);
       image.onload = () => finish(image.naturalWidth > 1 && image.naturalHeight > 1);
       image.onerror = () => finish(false);
       image.src = url;
@@ -340,7 +343,7 @@
 
   const resolveFavicon = createFaviconResolver(probeFavicon);
   const observedIcons = new Map();
-  let iconObserver;
+  let iconObserver = null;
   let pruneScheduled = false;
 
   /** Visible icons share the feed request pacer. Retry one transient failure. */
@@ -348,6 +351,7 @@
     image.src = fallback;
     const urls = [...new Set(candidates.filter(url => /^https?:\/\//i.test(url)))];
     if (!urls.length) return;
+    /** Resolve once, retry transient misses only while attached. */
     const load = (retry = true) => {
       if (!image.isConnected) return;
       resolveFavicon(urls).then(url => {

@@ -350,11 +350,11 @@ test("protected requests start at paced intervals and aborted jobs skip slots", 
 });
 
 test("favicon requests coalesce and successful candidates are reused", async () => {
-  const { createFaviconResolver } = makeContext(() => {}).FeedseekReaderUtils;
+  const { createFaviconResolver } = makeContext(() => { throw Error('Unexpected fetch'); }).FeedseekReaderUtils;
   const seen = [];
-  const resolve = createFaviconResolver(async url => {
+  const resolve = createFaviconResolver(url => {
     seen.push(url);
-    return url === "second";
+    return Promise.resolve(url === "second");
   });
   const first = resolve(["first", "second"]);
   assert.equal(first, resolve(["first", "second"]));
@@ -364,10 +364,10 @@ test("favicon requests coalesce and successful candidates are reused", async () 
 });
 
 test("favicon failures expire and the original source is retried", async () => {
-  const { createFaviconResolver } = makeContext(() => {}).FeedseekReaderUtils;
+  const { createFaviconResolver } = makeContext(() => { throw Error('Unexpected fetch'); }).FeedseekReaderUtils;
   let clock = 0;
   let attempts = 0;
-  const resolve = createFaviconResolver(async () => ++attempts > 1, () => clock, 15000);
+  const resolve = createFaviconResolver(() => Promise.resolve(++attempts > 1), () => clock, 15000);
   assert.equal(await resolve(["icon"]), "");
   clock = 14999;
   assert.equal(await resolve(["icon"]), "");
@@ -378,10 +378,10 @@ test("favicon failures expire and the original source is retried", async () => {
 });
 
 test("favicon resolver does not let one rejected probe block its fallbacks", async () => {
-  const { createFaviconResolver } = makeContext(() => {}).FeedseekReaderUtils;
-  const resolve = createFaviconResolver(async url => {
-    if (url === "broken") throw Error("offline");
-    return true;
+  const { createFaviconResolver } = makeContext(() => { throw Error('Unexpected fetch'); }).FeedseekReaderUtils;
+  const resolve = createFaviconResolver(url => {
+    if (url === "broken") return Promise.reject(Error("offline"));
+    return Promise.resolve(true);
   });
   assert.equal(await resolve(["broken", "working"]), "working");
 });
