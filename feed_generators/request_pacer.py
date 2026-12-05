@@ -39,7 +39,10 @@ class RequestPacer:
                 response = send()
                 if response is None or response.status_code != 429:
                     return response
-                delay = max(self.retry_floor, retry_delay(response.headers.get("Retry-After"), attempt))
+                delay = max(
+                    self.retry_floor,
+                    retry_delay(response.headers.get("Retry-After"), attempt),
+                )
                 # Fail closed rather than retry earlier than the requested cooldown.
                 if delay > MAX_RETRY_AFTER_S or attempt == MAX_RATE_RETRIES:
                     self.stopped = True

@@ -43,7 +43,9 @@ class RestoreError(RuntimeError):
 def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
     """Fetch with bounded, shared rate-limit retries."""
     try:
-        response = pacer.request(lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT}))
+        response = pacer.request(
+            lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+        )
     except RateLimitExhausted as exc:
         raise RestoreError(str(exc)) from exc
     if response.status_code != 200:

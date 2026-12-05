@@ -13,6 +13,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timezone
+from functools import partial
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -91,14 +92,18 @@ def get_html(url, *, retry_delay=4):
     URL that answered a moment earlier, so one full round is retried after a
     short pause before the fetch is called a failure.
     """
-    proxy = urlsplit(url).hostname == "feeds.bartek.lol"
+    try:
+        proxy = urlsplit(url).hostname == "feeds.bartek.lol"
+    except ValueError:
+        logger.warning("Malformed feed URL: %s", url)
+        return None
     last_status = None
     for attempt in (0, 1):
         if attempt:
             time.sleep(retry_delay)
         for client in (_fetch_impersonated, _fetch_plain):
             try:
-                resp = _PROXY_PACER.request(lambda: client(url)) if proxy else client(url)
+                resp = _PROXY_PACER.request(partial(client, url)) if proxy else client(url)
             except RateLimitExhausted:
                 return None
             if resp is None:

@@ -12,6 +12,7 @@ from request_pacer import RequestPacer  # noqa: E402
 
 
 class MultiRssHttpTests(unittest.TestCase):
+    """Verify protected proxy isolation and origin failure handling."""
     def test_terminal_proxy_limit_does_not_fall_through_to_second_client(self):
         """Do not retry through a different HTTP client after terminal 429."""
         response = SimpleNamespace(status_code=429, headers={"Retry-After": "120"})
@@ -23,6 +24,16 @@ class MultiRssHttpTests(unittest.TestCase):
             self.assertIsNone(multi_rss.get_html("https://feeds.bartek.lol/1337x"))
             self.assertIsNone(multi_rss.get_html("https://feeds.bartek.lol/download-soundtracks"))
         first.assert_called_once()
+        second.assert_not_called()
+
+    def test_malformed_url_is_unavailable(self):
+        """Invalid authorities fail without contacting either client."""
+        with (
+            patch.object(multi_rss, "_fetch_impersonated") as first,
+            patch.object(multi_rss, "_fetch_plain") as second,
+        ):
+            self.assertIsNone(multi_rss.get_html("https://[broken/"))
+        first.assert_not_called()
         second.assert_not_called()
 
     def test_other_hosts_keep_existing_client_fallback(self):
