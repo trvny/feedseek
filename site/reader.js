@@ -74,7 +74,8 @@ function makeFav(iconUrl, siteUrl){
   const img=document.createElement('img');
   img.className='fav';
   img.alt='';
-  utils.loadFavicon(img,utils.faviconCandidates(iconUrl,siteUrl,64),RSS_FALLBACK);
+  img.src=RSS_FALLBACK;
+  utils.loadFavicon?.(img,utils.faviconCandidates(iconUrl,siteUrl,64),RSS_FALLBACK);
   return img;
 }
 

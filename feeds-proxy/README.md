@@ -40,9 +40,12 @@ within each zone; mitigates bursts, not a hard account-wide quota.
 Cloudflare dashboard: WAF → Rate limiting rules, `Feedseek edge request guard`
 (bartek.lol) and `Legacy Feedseek edge request guard` (trfny.com).
 Directory and Reader favicon probes share the protected-host request pacer
-with feed requests: 500ms between starts per tab. Visible icons only; duplicate
-probes coalesce. Failed icons retry once after a short cooldown, never persist
-failure markers. Media requests and other tabs still share the edge limit.
+with feed requests: 500ms between starts per tab. Preload within 200px of the
+viewport; paced eager fallback without IntersectionObserver. Duplicate probes
+coalesce; detached consumers cancel unused work. Managed icon bytes are reused
+without a second HTTP request. Failed icons retry once; no persistent failures.
+Network timeouts start after queueing. Media requests and other tabs still share
+the edge limit; failed feeds retain their last good entries.
 
 
 ## Endpoints
