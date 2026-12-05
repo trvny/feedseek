@@ -8,13 +8,12 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
-
-import requests
 
 from backup_r2_cache import upload_archive
 from restore_cache_archive import _BoundedReader
@@ -37,7 +36,7 @@ MAX_MEMBERS = 10_000
 PUBLIC_FILE = re.compile(r"[A-Za-z0-9_-]+\.(?:xml|json)")
 
 
-def read_pairs(archive: Path, keys: set[str], *, compressed: bool) -> list:
+def read_pairs(archive: Path, keys: set[str], *, compressed: bool) -> list[tuple[str, bytes, bytes]]:
     """Read root feed files only; never extract archive paths."""
     if not keys:
         raise RestoreError("empty publication registry")
@@ -97,32 +96,33 @@ def compress_site(source: Path, target: Path, keys: set[str]) -> int:
 
 
 def download_snapshot(bucket: str, key: str, destination: Path) -> None:
-    """Read private R2 object via REST; no Wrangler or Node needed in recovery."""
-    token = os.environ.get("FEEDSEEK_R2_READ_TOKEN")
-    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
-    if not token or not account:
-        raise RestoreError("R2 recovery requires FEEDSEEK_R2_READ_TOKEN and CLOUDFLARE_ACCOUNT_ID")
-    if not re.fullmatch(r"[a-f0-9]{32}", account):
-        raise RestoreError("invalid Cloudflare account ID")
-    url = (
-        f"https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets/"
-        f"{quote(bucket, safe='')}/objects/{quote(key, safe='')}"
+    """Download via bucket-scoped read-only S3 credentials; never log secrets."""
+    access = os.environ.get("FEEDSEEK_R2_ACCESS_KEY_ID", "")
+    secret = os.environ.get("FEEDSEEK_R2_SECRET_ACCESS_KEY", "")
+    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+    if not (
+        re.fullmatch(r"[a-f0-9]{32}", account)
+        and re.fullmatch(r"[a-f0-9]{32}", access)
+        and re.fullmatch(r"[a-f0-9]{64}", secret)
+    ):
+        raise RestoreError("R2 recovery requires valid account and bucket read credentials")
+    url = f"https://{account}.r2.cloudflarestorage.com/{quote(bucket, safe='')}/{quote(key)}"
+    command = [
+        "curl", "--disable", "--config", "-", "--aws-sigv4", "aws:amz:auto:s3",
+        "--fail", "--silent", "--show-error", "--globoff", "--proto", "=https",
+        "--connect-timeout", "15", "--max-time", "300",
+        "--max-filesize", str(MAX_ARCHIVE_BYTES), "--output", str(destination),
+        "--write-out", "%{http_code}", "--url", url,
+    ]
+    # Stdin config keeps credentials out of process arguments and CI output.
+    result = subprocess.run(
+        command, input=f'user = "{access}:{secret}"\n', text=True,
+        capture_output=True, timeout=320, check=False,
     )
-    with requests.get(
-        url, headers={"Authorization": f"Bearer {token}"},
-        stream=True, timeout=(15, 60), allow_redirects=False,
-    ) as response:
-        if response.status_code != 200:
-            raise RestoreError(f"R2 publication download returned HTTP {response.status_code}")
-        total = 0
-        with destination.open("wb") as output:
-            for chunk in response.iter_content(chunk_size=1024 * 1024):
-                total += len(chunk)
-                if total > MAX_ARCHIVE_BYTES:
-                    raise RestoreError("R2 publication exceeds download limit")
-                output.write(chunk)
-        if not total:
-            raise RestoreError("R2 publication is empty")
+    if result.returncode or result.stdout != "200":
+        raise RestoreError("R2 publication download failed")
+    if not 0 < destination.stat().st_size <= MAX_ARCHIVE_BYTES:
+        raise RestoreError("R2 publication download size outside limits")
 
 
 def main() -> int:
@@ -150,7 +150,7 @@ def main() -> int:
                 pairs = read_pairs(args.archive or snapshot, keys, compressed=True)
                 write_pairs(args.feeds_dir, pairs)
                 print(f"Restored {len(pairs)} published feed pairs from snapshot.")
-    except (OSError, RuntimeError, ValueError, tarfile.TarError, requests.RequestException) as exc:
+    except (OSError, RuntimeError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"Publication snapshot failed: {exc}", file=sys.stderr)
         return 1
     return 0

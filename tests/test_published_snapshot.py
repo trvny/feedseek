@@ -8,9 +8,11 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from published_snapshot import compress_site, read_pairs  # noqa: E402
+from published_snapshot import compress_site, download_snapshot, read_pairs  # noqa: E402
 from restore_published_feeds import RestoreError, write_pairs  # noqa: E402
 
 XML = b'<rss version="2.0"><channel><title>Alpha</title></channel></rss>'
@@ -79,6 +81,28 @@ class PublishedSnapshotTests(unittest.TestCase):
                     site_tar(source, files)
                     with self.assertRaises(RestoreError):
                         compress_site(source, root / "site.tar.gz", {"alpha"})
+
+    def test_s3_credentials_stay_out_of_args(self):
+        """Use scoped credentials through stdin, not command line."""
+        env = {
+            "CLOUDFLARE_ACCOUNT_ID": "a" * 32,
+            "FEEDSEEK_R2_ACCESS_KEY_ID": "b" * 32,
+            "FEEDSEEK_R2_SECRET_ACCESS_KEY": "c" * 64,
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "download.tar.gz"
+            target.write_bytes(b"fixture")
+            with (
+                patch.dict("os.environ", env),
+                patch("published_snapshot.subprocess.run", return_value=CompletedProcess(
+                    [], 0, stdout="200", stderr=""
+                )) as run,
+            ):
+                download_snapshot("feedseek-cache", "snapshots/published-site.tar.gz", target)
+            command = run.call_args.args[0]
+            self.assertIn("aws:amz:auto:s3", command)
+            self.assertNotIn(env["FEEDSEEK_R2_SECRET_ACCESS_KEY"], " ".join(command))
+            self.assertIn(env["FEEDSEEK_R2_SECRET_ACCESS_KEY"], run.call_args.kwargs["input"])
 
 
 if __name__ == "__main__":
