@@ -141,7 +141,9 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertIn(build_site.favicon_proxy("example.com", sz=64), fallbacks)
         self.assertEqual(fallbacks[-1], build_site.FAVICON_SVG)
         self.assertIn(f'src="{html.escape(build_site.FAVICON_SVG, quote=True)}"', card)
-        self.assertIn('src="reader-fetch.js"', build_site.build_index([], "https://feeds.example/"))
+        index = build_site.build_index([], "https://feeds.example/")
+        self.assertRegex(index, r'src="reader-fetch\.js\?v=[0-9a-f]{12}"')
+        self.assertIn("FeedseekReaderUtils?.loadFavicon?.", index)
 
     def test_rendered_card_has_expandable_description_viewport(self):
         card = build_site.render_card(

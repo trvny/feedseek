@@ -291,75 +291,181 @@
   }
 
 
-  /** Coalesce icon loads; transient failures expire, never persist. */
-  function createFaviconResolver(probe, now = Date.now, retryMs = 15000) {
+  const ICON_MAX_BYTES = 512 * 1024;
+  const ICON_RETRY_MS = 15000;
+
+  /** Coalesce active consumers; expire failures and abort unused probes. */
+  function createFaviconResolver(probe, now = Date.now, retryMs = ICON_RETRY_MS) {
     const cache = new Map();
-    return candidates => {
+    return (candidates, signal) => {
+      if (signal?.aborted) return Promise.resolve("");
       const key = JSON.stringify(candidates);
-      const cached = cache.get(key);
-      if (cached && cached.until > now()) return cached.promise;
-      const entry = { until: Infinity, promise: null };
-      entry.promise = (async () => {
-        for (const url of candidates) {
-          try {
-            if (await probe(url)) return url;
-          } catch { /* Try the next candidate. */ }
+      let entry = cache.get(key);
+      if (!entry || entry.until <= now() || entry.controller.signal.aborted) {
+        const current = {
+          until: Infinity, controller: new AbortController(),
+          consumers: new Set(), untracked: false, promise: null,
+        };
+        current.promise = (async () => {
+          for (const url of candidates) {
+            if (current.controller.signal.aborted) break;
+            try {
+              const result = await probe(url, current.controller.signal);
+              if (result && !current.controller.signal.aborted) return result;
+            } catch { /* Try the next candidate, unless cancelled. */ }
+          }
+          return "";
+        })().then(source => {
+          current.until = now() + (source ? 86400000 : retryMs);
+          if (current.controller.signal.aborted && cache.get(key) === current) {
+            cache.delete(key);
+          }
+          for (const [oldKey, old] of cache) {
+            if (cache.size <= 500) break;
+            if (old.until !== Infinity && oldKey !== key) cache.delete(oldKey);
+          }
+          return source;
+        });
+        cache.delete(key);
+        cache.set(key, current);
+        entry = current;
+      }
+      if (entry.until !== Infinity) return entry.promise;
+      if (!signal) {
+        entry.untracked = true;
+        return entry.promise;
+      }
+      const active = entry;
+      active.consumers.add(signal);
+      /** Drop a consumer without cancelling other images sharing the request. */
+      const release = () => {
+        active.consumers.delete(signal);
+        if (!active.untracked && !active.consumers.size && active.until === Infinity) {
+          active.controller.abort();
+          if (cache.get(key) === active) cache.delete(key);
         }
-        return "";
-      })().then(url => {
-        entry.until = now() + (url ? 86400000 : retryMs);
-        // Keep pending requests shared; bound completed entries.
-        for (const [oldKey, old] of cache) {
-          if (cache.size <= 500) break;
-          if (old.until !== Infinity && oldKey !== key) cache.delete(oldKey);
-        }
-        return url;
+      };
+      signal.addEventListener("abort", release, { once: true });
+      active.promise.then(() => {
+        signal.removeEventListener("abort", release);
+        active.consumers.delete(signal);
       });
-      cache.delete(key);
-      cache.set(key, entry);
-      return entry.promise;
+      return active.promise;
     };
   }
 
-  /** Pace image probes; start timeout after acquiring a slot. */
-  async function probeFavicon(url) {
-    await waitForFeedRequest(url);
+  /** Read bounded image bytes from the managed endpoint; no second HTTP load. */
+  async function managedIconSource(url, signal) {
+    await waitForFeedRequest(url, signal);
+    const response = await nativeFetch(url, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+      credentials: "omit",
+    });
+    const type = (response.headers.get("content-type") || "").split(";")[0].trim();
+    if (!response.ok || !/^image\/[a-z0-9.+-]+$/i.test(type)
+        || Number(response.headers.get("content-length")) > ICON_MAX_BYTES
+        || !response.body) {
+      await response.body?.cancel();
+      return "";
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let size = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > ICON_MAX_BYTES) return "";
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel();
+      reader.releaseLock();
+    }
+    if (!size) return "";
+    signal.throwIfAborted();
+    return new Promise(resolve => {
+      const file = new FileReader();
+      file.onload = () => resolve(String(file.result || ""));
+      file.onerror = () => resolve("");
+      file.readAsDataURL(new Blob(chunks, { type }));
+    });
+  }
+
+  /** Decode before display; external source assets need not support CORS. */
+  async function probeFavicon(url, signal) {
+    const source = guardedHosts.has(new URL(url, document.baseURI).hostname)
+      ? await managedIconSource(url, signal) : url;
+    if (!source || signal.aborted) return "";
     return new Promise(resolve => {
       const image = new Image();
       let timer = null;
-      /** Release probe resources on success, error or timeout. */
+      /** Clean up detached, invalid or timed-out image probes. */
       const finish = ok => {
         clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
         image.onload = image.onerror = null;
         if (!ok) image.removeAttribute("src");
-        resolve(ok);
+        resolve(ok ? source : "");
       };
-      timer = setTimeout(() => finish(false), 12000);
+      /** Cancel the current decode. */
+      const cancel = () => finish(false);
+      signal.addEventListener("abort", cancel, { once: true });
+      timer = setTimeout(cancel, 12000);
       image.onload = () => finish(image.naturalWidth > 1 && image.naturalHeight > 1);
-      image.onerror = () => finish(false);
-      image.src = url;
+      image.onerror = cancel;
+      image.src = source;
     });
   }
 
   const resolveFavicon = createFaviconResolver(probeFavicon);
-  const observedIcons = new Map();
+  const iconJobs = new Map();
   let iconObserver = null;
-  let pruneScheduled = false;
+  let iconCleanup = null;
 
-  /** Visible icons share the feed request pacer. Retry one transient failure. */
+  /** Abort jobs whose Reader cards were replaced before their requests start. */
+  function pruneIcons() {
+    for (const [image, job] of iconJobs) {
+      if (image.isConnected) continue;
+      iconObserver?.unobserve(image);
+      job.controller.abort();
+      iconJobs.delete(image);
+    }
+  }
+
+  /** Near-viewport loading, shared pacing, one retry on transient failure. */
   function loadFavicon(image, candidates, fallback) {
     image.src = fallback;
-    const urls = [...new Set(candidates.filter(url => /^https?:\/\//i.test(url)))];
+    const urls = [...new Set(candidates.filter(url => url !== fallback
+      && (/^https?:\/\//i.test(url) || /^data:image\//i.test(url))))];
     if (!urls.length) return;
+    const controller = new AbortController();
+    const signal = controller.signal;
     /** Resolve once, retry transient misses only while attached. */
     const load = (retry = true) => {
-      if (!image.isConnected) return;
-      resolveFavicon(urls).then(url => {
-        if (!image.isConnected) return;
-        if (url) image.src = url;
-        else if (retry) setTimeout(() => load(false), 16000);
+      if (!image.isConnected || signal.aborted) return;
+      resolveFavicon(urls, signal).then(source => {
+        if (!image.isConnected || signal.aborted) return;
+        if (source) {
+          image.onerror = () => {
+            image.onerror = null;
+            image.src = fallback;
+          };
+          image.src = source;
+          iconJobs.delete(image);
+        } else if (retry) {
+          setTimeout(() => load(false), ICON_RETRY_MS + 1000);
+        } else {
+          iconJobs.delete(image);
+        }
       });
     };
+    iconJobs.set(image, { controller, load });
+    if (!iconCleanup && typeof MutationObserver === "function" && document.body) {
+      iconCleanup = new MutationObserver(pruneIcons);
+      iconCleanup.observe(document.body, { childList: true, subtree: true });
+    }
     if (typeof IntersectionObserver !== "function") {
       Promise.resolve().then(() => load());
       return;
@@ -367,30 +473,16 @@
     iconObserver ??= new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        const start = observedIcons.get(entry.target);
-        observedIcons.delete(entry.target);
         iconObserver.unobserve(entry.target);
-        start?.();
+        iconJobs.get(entry.target)?.load();
       }
     }, { rootMargin: "200px" });
-    observedIcons.set(image, load);
     iconObserver.observe(image);
-    // Reader renders synchronously; discard detached targets after the batch.
-    if (!pruneScheduled) {
-      pruneScheduled = true;
-      Promise.resolve().then(() => {
-        pruneScheduled = false;
-        for (const target of observedIcons.keys()) {
-          if (target.isConnected) continue;
-          observedIcons.delete(target);
-          iconObserver.unobserve(target);
-        }
-      });
-    }
   }
 
   window.FeedseekReaderUtils = {
     createFaviconResolver,
+    managedIconSource,
     loadFavicon,
     createRequestPacer,
     waitForFeedRequest,

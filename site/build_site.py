@@ -805,6 +805,7 @@ def build_index(feeds: list[dict], base: str) -> str:
     count = len(feeds)
     cards = "\n".join(render_card(f, base) for f in feeds)
     autodiscovery = render_autodiscovery(feeds, base)
+    icon_version = hashlib.sha256((SITE_DIR / "reader-fetch.js").read_bytes()).hexdigest()[:12]
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     desc = (
         f"{count} self-updating, enhanced Atom/RSS feeds with LLM-friendly JSON Model Feeds, "
@@ -1057,7 +1058,7 @@ def build_index(feeds: list[dict], base: str) -> str:
     </footer>
   </main>
 
-  <script src="reader-fetch.js"></script>
+  <script src="reader-fetch.js?v={icon_version}"></script>
   <script>
     const search = document.getElementById('search');
     const cards = Array.from(document.querySelectorAll('.card'));
@@ -1092,7 +1093,7 @@ def build_index(feeds: list[dict], base: str) -> str:
     }});
     document.querySelectorAll('.fav[data-fallbacks]').forEach(image => {{
       const candidates = JSON.parse(image.dataset.fallbacks || '[]');
-      window.FeedseekReaderUtils.loadFavicon(image, candidates, image.src);
+      window.FeedseekReaderUtils?.loadFavicon?.(image, candidates, image.getAttribute('src'));
     }});
     document.addEventListener('click', async (e) => {{
       const expand = e.target.closest('[data-expand-desc]');

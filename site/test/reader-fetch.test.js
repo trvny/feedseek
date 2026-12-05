@@ -9,6 +9,9 @@ function makeContext(nativeFetch, cfg = {}) {
   const window = { fetch: nativeFetch };
   const context = vm.createContext({
     Request,
+    AbortController,
+    AbortSignal,
+    Blob,
     TextDecoder,
     URL,
     document: { baseURI: "https://reader.test/reader.html" },
@@ -354,7 +357,7 @@ test("favicon requests coalesce and successful candidates are reused", async () 
   const seen = [];
   const resolve = createFaviconResolver(url => {
     seen.push(url);
-    return Promise.resolve(url === "second");
+    return Promise.resolve(url === "second" ? url : "");
   });
   const first = resolve(["first", "second"]);
   assert.equal(first, resolve(["first", "second"]));
@@ -367,7 +370,7 @@ test("favicon failures expire and the original source is retried", async () => {
   const { createFaviconResolver } = makeContext(() => { throw Error('Unexpected fetch'); }).FeedseekReaderUtils;
   let clock = 0;
   let attempts = 0;
-  const resolve = createFaviconResolver(() => Promise.resolve(++attempts > 1), () => clock, 15000);
+  const resolve = createFaviconResolver(url => Promise.resolve(++attempts > 1 ? url : ""), () => clock, 15000);
   assert.equal(await resolve(["icon"]), "");
   clock = 14999;
   assert.equal(await resolve(["icon"]), "");
@@ -381,7 +384,43 @@ test("favicon resolver does not let one rejected probe block its fallbacks", asy
   const { createFaviconResolver } = makeContext(() => { throw Error('Unexpected fetch'); }).FeedseekReaderUtils;
   const resolve = createFaviconResolver(url => {
     if (url === "broken") return Promise.reject(Error("offline"));
-    return Promise.resolve(true);
+    return Promise.resolve(url);
   });
   assert.equal(await resolve(["broken", "working"]), "working");
+});
+
+test("detached favicon consumers cancel only unshared requests", async () => {
+  const { createFaviconResolver } = makeContext(() => { throw Error("Unexpected fetch"); }).FeedseekReaderUtils;
+  const controllers = [new AbortController(), new AbortController()];
+  let release;
+  let signal;
+  const resolve = createFaviconResolver((url, active) => {
+    signal = active;
+    return new Promise(done => { release = done; });
+  });
+  const first = resolve(["icon"], controllers[0].signal);
+  const second = resolve(["icon"], controllers[1].signal);
+  controllers[0].abort();
+  assert.equal(signal.aborted, false);
+  controllers[1].abort();
+  assert.equal(signal.aborted, true);
+  release("icon");
+  assert.equal(await first, "");
+  assert.equal(await second, "");
+});
+
+test("cancelled favicon work does not advance to fallback candidates", async () => {
+  const { createFaviconResolver } = makeContext(() => { throw Error("Unexpected fetch"); }).FeedseekReaderUtils;
+  const controller = new AbortController();
+  const seen = [];
+  const resolve = createFaviconResolver((url, signal) => {
+    seen.push(url);
+    return new Promise((done, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+  });
+  const result = resolve(["one", "two"], controller.signal);
+  controller.abort();
+  assert.equal(await result, "");
+  assert.deepEqual(seen, ["one"]);
 });
