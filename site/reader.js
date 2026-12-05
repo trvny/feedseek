@@ -8,7 +8,6 @@ const PAGE_SIZE = 250;
 const MAX_FEED_BYTES = 16 * 1024 * 1024;
 const MAX_FEED_ITEMS = 10000;
 const RSS_FALLBACK = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20width='24'%20height='24'%20rx='5'%20fill='%23d6541a'/%3E%3Ccircle%20cx='7'%20cy='17'%20r='2'%20fill='%23fff'/%3E%3Cpath%20d='M5%2011a8%208%200%200%201%208%208h2.6A10.6%2010.6%200%200%200%205%208.4z'%20fill='%23fff'/%3E%3Cpath%20d='M5%205a14%2014%200%200%201%2014%2014h2.6A16.6%2016.6%200%200%200%205%202.4z'%20fill='%23fff'/%3E%3C/svg%3E";
-const FAVS_MAX = 500;
 
 // ── storage layer ────────────────────────────
 const ls = {
@@ -67,45 +66,15 @@ function loadOverlay(){
 function saveOverlay(){ ls.set('overlay', JSON.stringify({removed:overlay.removed, added:overlay.added})); }
 let overlay = loadOverlay();
 
-// ── favicon cache ──────────────────────────
-let favsCache = {};
-try{ favsCache = JSON.parse(ls.get('favs')||'{}'); }catch(e){}
-function saveFavsCache(){
-  const keys = Object.keys(favsCache);
-  if(keys.length > FAVS_MAX){
-    const pruned = {};
-    keys.slice(-FAVS_MAX).forEach(k => pruned[k] = favsCache[k]);
-    favsCache = pruned;
-  }
-  ls.set('favs', JSON.stringify(favsCache));
-}
+// ── favicons ───────────────────────────────
+ls.del('favs'); // Retire permanent failure markers and obsolete candidate indices.
 function makeFav(iconUrl, siteUrl){
   if(!cfg.favs) return null;
-  const candidates=window.FeedseekReaderUtils.faviconCandidates(iconUrl,siteUrl,32);
+  const utils=window.FeedseekReaderUtils;
   const img=document.createElement('img');
   img.className='fav';
-  img.loading='lazy';
   img.alt='';
-  const key=candidates.join('|')||'fallback';
-  const remember=state=>{ favsCache[key]=state; saveFavsCache(); };
-  const useFallback=()=>{
-    img.onerror=null;
-    img.onload=null;
-    img.src=RSS_FALLBACK;
-    remember('x');
-  };
-  const useCandidate=index=>{
-    if(index>=candidates.length){ useFallback(); return; }
-    img.onerror=()=>useCandidate(index+1);
-    img.onload=()=>remember(String(index));
-    img.src=candidates[index];
-  };
-  const state=favsCache[key];
-  if(state==='x') img.src=RSS_FALLBACK;
-  else{
-    const remembered=Number.parseInt(state,10);
-    useCandidate(Number.isInteger(remembered)&&remembered>=0?remembered:0);
-  }
+  utils.loadFavicon(img,utils.faviconCandidates(iconUrl,siteUrl,64),RSS_FALLBACK);
   return img;
 }
 

@@ -290,7 +290,104 @@
     if (guardedHosts.has(target.hostname)) await pace(signal);
   }
 
+
+  /** Coalesce icon loads; transient failures expire, never persist. */
+  function createFaviconResolver(probe, now = Date.now, retryMs = 15000) {
+    const cache = new Map();
+    return candidates => {
+      const key = JSON.stringify(candidates);
+      const cached = cache.get(key);
+      if (cached && cached.until > now()) return cached.promise;
+      const entry = { until: Infinity, promise: null };
+      entry.promise = (async () => {
+        for (const url of candidates) {
+          try {
+            if (await probe(url)) return url;
+          } catch { /* Try the next candidate. */ }
+        }
+        return "";
+      })().then(url => {
+        entry.until = now() + (url ? 86400000 : retryMs);
+        // Keep pending requests shared; bound completed entries.
+        for (const [oldKey, old] of cache) {
+          if (cache.size <= 500) break;
+          if (old.until !== Infinity && oldKey !== key) cache.delete(oldKey);
+        }
+        return url;
+      });
+      cache.delete(key);
+      cache.set(key, entry);
+      return entry.promise;
+    };
+  }
+
+  async function probeFavicon(url) {
+    await waitForFeedRequest(url);
+    return new Promise(resolve => {
+      const image = new Image();
+      const finish = ok => {
+        clearTimeout(timer);
+        image.onload = image.onerror = null;
+        if (!ok) image.removeAttribute("src");
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), 12000);
+      image.onload = () => finish(image.naturalWidth > 1 && image.naturalHeight > 1);
+      image.onerror = () => finish(false);
+      image.src = url;
+    });
+  }
+
+  const resolveFavicon = createFaviconResolver(probeFavicon);
+  const observedIcons = new Map();
+  let iconObserver;
+  let pruneScheduled = false;
+
+  /** Visible icons share the feed request pacer. Retry one transient failure. */
+  function loadFavicon(image, candidates, fallback) {
+    image.src = fallback;
+    const urls = [...new Set(candidates.filter(url => /^https?:\/\//i.test(url)))];
+    if (!urls.length) return;
+    const load = (retry = true) => {
+      if (!image.isConnected) return;
+      resolveFavicon(urls).then(url => {
+        if (!image.isConnected) return;
+        if (url) image.src = url;
+        else if (retry) setTimeout(() => load(false), 16000);
+      });
+    };
+    if (typeof IntersectionObserver !== "function") {
+      Promise.resolve().then(() => load());
+      return;
+    }
+    iconObserver ??= new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const start = observedIcons.get(entry.target);
+        observedIcons.delete(entry.target);
+        iconObserver.unobserve(entry.target);
+        start?.();
+      }
+    }, { rootMargin: "200px" });
+    observedIcons.set(image, load);
+    iconObserver.observe(image);
+    // Reader renders synchronously; discard detached targets after the batch.
+    if (!pruneScheduled) {
+      pruneScheduled = true;
+      Promise.resolve().then(() => {
+        pruneScheduled = false;
+        for (const target of observedIcons.keys()) {
+          if (target.isConnected) continue;
+          observedIcons.delete(target);
+          iconObserver.unobserve(target);
+        }
+      });
+    }
+  }
+
   window.FeedseekReaderUtils = {
+    createFaviconResolver,
+    loadFavicon,
     createRequestPacer,
     waitForFeedRequest,
     migrateProxyPrefix,
