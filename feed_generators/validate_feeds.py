@@ -169,6 +169,11 @@ def validate_model_sidecar(path: Path, *, expected_count: int | None = None) -> 
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return _model_error(path, f"JSON parse/read error: {exc}")
 
+    return validate_model_payload(path, doc, expected_count=expected_count)
+
+
+def validate_model_payload(path: Path, doc: object, *, expected_count: int | None = None) -> dict:
+    """Validate an already decoded Model Feed v1 payload."""
     if not isinstance(doc, dict):
         return _model_error(path, "top level is not an object")
     if doc.get("format") != MODEL_FEED_FORMAT or doc.get("version") != MODEL_FEED_VERSION:

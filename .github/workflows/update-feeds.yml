@@ -209,8 +209,6 @@ jobs:
   deploy-generated-pages:
     name: Deploy fresh feeds to GitHub Pages
     needs: update-feeds
-    outputs:
-      published: ${{ steps.deploy.outcome == 'success' }}
     # Keep successful partial publications even when a generator health gate fails.
     if: >-
       always() &&
@@ -221,6 +219,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      actions: read
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -233,18 +232,28 @@ jobs:
         id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
+      - name: Checkout publication helpers
+        if: steps.deploy.outcome == 'success'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Back up published site
+        id: publication_backup
+        if: steps.deploy.outcome == 'success'
+        continue-on-error: true
+        uses: ./.github/actions/backup-published-site
+        with:
+          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Notify IndexNow of published site changes
         if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         continue-on-error: true
         uses: trvny/trvny/.github/actions/indexnow@330bac07e79471834486315f967cca01f0d49140
         with:
           site: feedseek
-
-      - name: Checkout notification helper
-        if: ${{ needs.update-feeds.outputs.websub_topics != '[]' && needs.update-feeds.outputs.websub_topics != '' }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
 
       - name: Install uv and Python for WebSub
         if: ${{ needs.update-feeds.outputs.websub_topics != '[]' && needs.update-feeds.outputs.websub_topics != '' }}
@@ -262,51 +271,9 @@ jobs:
           WEBSUB_EXPECTED: ${{ needs.update-feeds.outputs.websub_expected }}
         run: uv run --locked python tools/websub_notify.py publish
 
-  backup-published-site:
-    name: Back up deployed site to R2
-    needs: deploy-generated-pages
-    if: >-
-      always() &&
-      !cancelled() &&
-      github.ref == 'refs/heads/main' &&
-      needs.deploy-generated-pages.outputs.published == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - name: Checkout trusted backup helper
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Download exact deployed Pages artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: github-pages
-          path: ${{ runner.temp }}/published-site
-
-      - name: Install uv and Python
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: false
-          python-version: "3.15"
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
-        with:
-          node-version: 24
-          package-manager-cache: false
-
-      - name: Install locked Wrangler
-        working-directory: feeds-proxy
-        run: npm ci
-
-      - name: Back up published site
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: >-
-          uv run --locked tools/published_snapshot.py backup
-          --archive "$RUNNER_TEMP/published-site/artifact.tar"
+      - name: Require durable publication backup
+        if: >-
+          always() && !cancelled() &&
+          steps.deploy.outcome == 'success' &&
+          steps.publication_backup.outcome != 'success'
+        run: exit 1

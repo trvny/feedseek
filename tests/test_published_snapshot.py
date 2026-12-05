@@ -16,8 +16,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from published_snapshot import compress_site, download_snapshot, read_pairs  # noqa: E402
 from restore_published_feeds import RestoreError, write_pairs  # noqa: E402
 
-XML = b'<rss version="2.0"><channel><title>Alpha</title></channel></rss>'
-MODEL = b'{"format":"feedseek-model-feed","items":[]}'
+XML = b'<rss version="2.0"><channel><title>Alpha</title><item><title>A</title></item></channel></rss>'
+MODEL = json.dumps({
+    "format": "feedseek-model-feed", "version": 1,
+    "items": [{"id": "a", "text": "A", "text_kind": "title"}],
+}).encode()
 
 
 def site_tar(path, files):
@@ -136,6 +139,22 @@ class PublishedSnapshotTests(unittest.TestCase):
             target.write_bytes(target.read_bytes()[:-8])
             with self.assertRaises((EOFError, OSError, tarfile.TarError)):
                 read_pairs(target, {"alpha"}, compressed=True)
+
+    def test_invalid_model_payload_rejected(self):
+        """Check model version, item shape and XML/JSON count before restore."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for model in (
+                b'{"format":"feedseek-model-feed","version":2,"items":[]}',
+                b'{"format":"feedseek-model-feed","version":1,"items":[]}',
+                b'{"format":"feedseek-model-feed","version":1,"items":[{}]}',
+            ):
+                with self.subTest(model=model):
+                    files = [(name, model if name == "./alpha.json" else data)
+                             for name, data in fixture()]
+                    site_tar(root / "site.tar", files)
+                    with self.assertRaises(RestoreError):
+                        compress_site(root / "site.tar", root / "site.tar.gz", {"alpha"})
 
 
 if __name__ == "__main__":

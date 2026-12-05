@@ -23,12 +23,13 @@ from restore_published_feeds import (
     MAX_FILE_BYTES,
     ROOT,
     RestoreError,
-    _check_pair,
     catalog_entries,
     load_active_publication_keys,
     write_pairs,
 )
 from restore_r2_cache import DEFAULT_BUCKET
+from safe_feed_xml import parse_feed_xml
+from validate_feeds import _find_entries, validate_model_payload
 
 SNAPSHOT_KEY = "snapshots/published-site.tar.gz"
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
@@ -88,7 +89,12 @@ def read_pairs(
         model = files.get(json_url.removeprefix(DEFAULT_BASE))
         if xml is None or model is None:
             raise RestoreError(f"snapshot lacks complete pair: {key}")
-        _check_pair(key, xml, model)
+        count = len(_find_entries(parse_feed_xml(xml).getroot()))
+        if count == 0:
+            raise RestoreError(f"snapshot contains empty feed: {key}")
+        result = validate_model_payload(Path(f"feed_{key}.json"), json.loads(model), expected_count=count)
+        if result["status"] != "OK":
+            raise RestoreError(f"{key}: {result['message']}")
         pairs.append((key, xml, model))
     return pairs
 
@@ -122,11 +128,11 @@ def download_snapshot(bucket: str, key: str, destination: Path) -> None:
     # Fixed executable/flags; account validated, paths encoded, no shell.
     result = subprocess.run(
         [
-        "curl", "--disable", "--config", "-", "--aws-sigv4", "aws:amz:auto:s3",
-        "--fail", "--silent", "--show-error", "--globoff", "--proto", "=https",
-        "--connect-timeout", "15", "--max-time", "300",
-        "--max-filesize", str(MAX_ARCHIVE_BYTES), "--output", str(destination),
-        "--write-out", "%{http_code}", "--url", url,
+            "curl", "--disable", "--config", "-", "--aws-sigv4", "aws:amz:auto:s3",
+            "--fail", "--silent", "--show-error", "--globoff", "--proto", "=https",
+            "--connect-timeout", "15", "--max-time", "300",
+            "--max-filesize", str(MAX_ARCHIVE_BYTES), "--output", str(destination),
+            "--write-out", "%{http_code}", "--url", url,
         ],
         # Stdin config keeps credentials out of process arguments and CI output.
         input=f'user = "{access}:{secret}"\n', text=True,

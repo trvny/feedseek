@@ -164,20 +164,25 @@ class UpdateFeedsWorkflowTests(unittest.TestCase):
         self.assertIn("github.event_name == 'pull_request'", deploy)
 
     def test_snapshot_requires_successful_deploy(self):
-        """Backup exact artifact only after the actual deployment succeeded."""
-        jobs = yaml.safe_load(self.workflow())["jobs"]
-        deploy = jobs["deploy-generated-pages"]
-        backup = jobs["backup-published-site"]
-        self.assertIn("steps.deploy.outcome == 'success'", deploy["outputs"]["published"])
-        self.assertEqual(backup["needs"], "deploy-generated-pages")
-        self.assertIn("needs.deploy-generated-pages.outputs.published == 'true'", backup["if"])
-        self.assertIn("github.ref == 'refs/heads/main'", backup["if"])
-        self.assertIn("!cancelled()", backup["if"])
-        downloads = [step for step in backup["steps"]
-                     if step.get("name") == "Download exact deployed Pages artifact"]
-        self.assertEqual(len(downloads), 1)
-        self.assertEqual(downloads[0]["with"]["name"], "github-pages")
-        self.assertEqual(backup["permissions"], {"contents": "read", "actions": "read"})
+        """All main Pages deployments hold the shared lock through backup."""
+        root = Path(__file__).resolve().parents[1]
+        fallback = (root / ".github/workflows/deploy-pages.yml").read_text(encoding="utf-8")
+        for workflow, job_name in (
+            (self.workflow(), "deploy-generated-pages"), (fallback, "build-deploy")
+        ):
+            with self.subTest(job=job_name):
+                job = yaml.safe_load(workflow)["jobs"][job_name]
+                self.assertEqual(job["concurrency"]["group"], "feedseek-pages-deploy")
+                self.assertIn("github.ref == 'refs/heads/main'", job["if"])
+                steps = job["steps"]
+                deploy = [i for i, step in enumerate(steps) if step.get("id") == "deploy"][0]
+                backup = [i for i, step in enumerate(steps)
+                          if step.get("id") == "publication_backup"][0]
+                self.assertGreater(backup, deploy)
+                self.assertEqual(steps[backup]["if"], "steps.deploy.outcome == 'success'")
+                self.assertEqual(steps[backup]["uses"], "./.github/actions/backup-published-site")
+                self.assertIn("steps.publication_backup.outcome != 'success'", steps[-1]["if"])
+        self.assertIn('select(.name == "Deploy live artifact")', fallback)
 
 
 if __name__ == "__main__":
