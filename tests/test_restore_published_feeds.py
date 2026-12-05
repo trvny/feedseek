@@ -1,7 +1,9 @@
 import importlib.util
 import json
 import tempfile
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -37,6 +39,7 @@ class FakeResponse:
 def fake_get(files):
     """Serve fixture bytes by URL."""
     def get(self, url, **kwargs):
+        """Return fixture bytes or a 404."""
         body = files.get(url)
         return FakeResponse(200, body) if body is not None else FakeResponse(404, b"")
 
@@ -162,13 +165,13 @@ class RestorePublishedFeedsTests(unittest.TestCase):
         pacer = MODULE.RequestPacer()
         now = [100.0]
         starts = []
-        responses = iter([FakeResponse(429, b"", {"Retry-After": "3"}),
-                          FakeResponse(200, XML), FakeResponse(200, MODEL)])
+        responses = [FakeResponse(429, b"", {"Retry-After": "3"}),
+                     FakeResponse(200, XML), FakeResponse(200, MODEL)]
 
         def get(*args, **kwargs):
             """Record request start against fake clock."""
             starts.append(now[0])
-            return next(responses)
+            return responses.pop(0)
 
         def sleep(delay):
             """Advance fake clock."""
@@ -250,6 +253,41 @@ class RestorePublishedFeedsTests(unittest.TestCase):
         ):
             self.assertEqual(MODULE.restore(Path(tmp), BASE, workers=1, request_interval=1), 1)
         self.assertEqual(starts, [100.0, 101.0, 102.0])
+
+    def test_waiting_worker_stops_after_rate_limit(self):
+        """Queued worker makes no HTTP request after a terminal 429."""
+        session = MODULE.requests.Session()
+        pacer = MODULE.RequestPacer()
+        entered = threading.Event()
+        release = threading.Event()
+        queued = threading.Event()
+
+        def respond(*args, **kwargs):
+            """Hold the first request until another worker is queued."""
+            entered.set()
+            if not release.wait(5):
+                raise AssertionError("request release timed out")
+            return FakeResponse(429, b"", {"Retry-After": "120"})
+
+        def second_request():
+            """Queue a competing request."""
+            queued.set()
+            return MODULE._get(session, BASE + "beta.xml", pacer)
+
+        with patch.object(session, "get", side_effect=respond) as get:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(MODULE._get, session, BASE + "alpha.xml", pacer)
+                try:
+                    self.assertTrue(entered.wait(5))
+                    second = pool.submit(second_request)
+                    self.assertTrue(queued.wait(5))
+                finally:
+                    release.set()
+                with self.assertRaisesRegex(MODULE.RestoreError, "429"):
+                    first.result(timeout=5)
+                with self.assertRaisesRegex(MODULE.RestoreError, "rate limit exhausted"):
+                    second.result(timeout=5)
+            self.assertEqual(get.call_count, 1)
 
 
 if __name__ == "__main__":
