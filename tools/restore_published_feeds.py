@@ -180,7 +180,12 @@ def restore(
         with ThreadPoolExecutor(max_workers=workers) as pool:
             pairs = list(pool.map(fetch, entries))
 
-    # Write only after every pair downloaded and parsed: all or nothing.
+    write_pairs(feeds_dir, pairs)
+    return len(pairs)
+
+
+def write_pairs(feeds_dir: Path, pairs: list[tuple[str, bytes, bytes]]) -> None:
+    """Install pairs only after the complete input has been validated."""
     feeds_dir.mkdir(parents=True, exist_ok=True)
     for key, xml, model in pairs:
         for suffix, data in ((".xml", xml), (".json", model)):
@@ -188,7 +193,6 @@ def restore(
             tmp = target.with_suffix(suffix + ".tmp")
             tmp.write_bytes(data)
             os.replace(tmp, target)
-    return len(pairs)
 
 
 def main() -> int:

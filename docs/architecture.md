@@ -46,7 +46,7 @@ URLs in cached files.
 The remote MCP search index is rebuilt from the freshly generated feeds on
 every publish; MCP `fetch` resolves result ids from the live Pages Model Feed.
 
-`feeds/` is not tracked in Git. GitHub Pages is the only publication and the
+`feeds/` is not tracked in Git. GitHub Pages is the live publication and the
 last-known-good state: every run first restores all published pairs listed in
 `model-feeds.json` (`tools/restore_published_feeds.py`, all-or-nothing, fails
 closed), so generators keep preserving dates and last good output across runs.
@@ -62,6 +62,8 @@ deployment occurred in that run, no newer refresh exists and main has not
 advanced. This avoids overwriting healthy partial publications.
 
 ## Feed quality contract
+
+**Durable publication backup.** After a successful main Pages deploy, the same run downloads its exact `github-pages` artifact and stores the validated gzip-compressed tar at `feedseek-cache/snapshots/published-site.tar.gz`. No second crawl or deployment. This object is distinct from the authoritative generation cache. Recovery: `uv run --locked tools/published_snapshot.py restore` with protected `FEEDSEEK_R2_READ_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, or `--archive /path/to/published-site.tar.gz` for offline restore. Requires all currently active pairs; rejects incomplete archives, duplicates and invalid pairs. No automatic fallback or production writes from recovery.
 
 The publication gate has a small universal core. Every enabled feed must produce non-empty, parseable XML and one valid `feed_<name>.json` Model Feed with the same item count. Model Feed v1 requires unique non-empty IDs, non-empty plaintext and valid `text_kind` (`content`, `summary` or `title`); it preserves canonical links, dates, provenance-friendly authors/tags and optional imagery without reader-specific markup. JSON Feed 1.1 is used only as an internal projection, not an additional public artifact. Old `*.model.json` sidecars are no longer published. The public contract is [`schemas/model-feed.v1.schema.json`](schemas/model-feed.v1.schema.json); consumer-facing access is in [agents.md](agents.md).
 

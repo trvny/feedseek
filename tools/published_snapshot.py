@@ -1,0 +1,160 @@
+"""Back up the deployed Pages artifact to R2 and restore feed pairs offline."""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import re
+import shutil
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+from urllib.parse import quote
+
+import requests
+
+from backup_r2_cache import upload_archive
+from restore_cache_archive import _BoundedReader
+from restore_published_feeds import (
+    DEFAULT_BASE,
+    MAX_FILE_BYTES,
+    ROOT,
+    RestoreError,
+    _check_pair,
+    catalog_entries,
+    load_active_publication_keys,
+    write_pairs,
+)
+from restore_r2_cache import DEFAULT_BUCKET
+
+SNAPSHOT_KEY = "snapshots/published-site.tar.gz"
+MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
+MAX_TAR_BYTES = 512 * 1024 * 1024
+MAX_MEMBERS = 10_000
+PUBLIC_FILE = re.compile(r"[A-Za-z0-9_-]+\.(?:xml|json)")
+
+
+def read_pairs(archive: Path, keys: set[str], *, compressed: bool) -> list:
+    """Read root feed files only; never extract archive paths."""
+    if not keys:
+        raise RestoreError("empty publication registry")
+    limit = MAX_ARCHIVE_BYTES if compressed else MAX_TAR_BYTES
+    if not 0 < archive.stat().st_size <= limit:
+        raise RestoreError("publication archive size outside limits")
+    files: dict[str, bytes] = {}
+    seen: set[str] = set()
+    opener = gzip.open if compressed else open
+    with opener(archive, "rb") as source:
+        bounded = _BoundedReader(source, MAX_TAR_BYTES)
+        with tarfile.open(fileobj=bounded, mode="r|") as bundle:
+            for index, member in enumerate(bundle, 1):
+                if index > MAX_MEMBERS:
+                    raise RestoreError("too many publication archive members")
+                name = member.name.removeprefix("./")
+                if not PUBLIC_FILE.fullmatch(name):
+                    continue
+                if name in seen or not member.isfile():
+                    raise RestoreError(f"duplicate or non-regular public file: {name}")
+                seen.add(name)
+                if not 0 < member.size <= MAX_FILE_BYTES:
+                    continue
+                with bundle.extractfile(member) as payload:
+                    files[name] = payload.read()
+
+    catalog = json.loads(files.get("model-feeds.json", b""))
+    rows = catalog_entries(catalog, DEFAULT_BASE)
+    row_keys = [key for key, _, _ in rows]
+    if len(row_keys) != len(set(row_keys)):
+        raise RestoreError("duplicate catalog keys")
+    missing = keys - set(row_keys)
+    if missing:
+        raise RestoreError("snapshot lacks active feeds: " + ", ".join(sorted(missing)))
+    pairs = []
+    for key, xml_url, json_url in rows:
+        if key not in keys:
+            continue
+        xml = files.get(xml_url.removeprefix(DEFAULT_BASE))
+        model = files.get(json_url.removeprefix(DEFAULT_BASE))
+        if xml is None or model is None:
+            raise RestoreError(f"snapshot lacks complete pair: {key}")
+        _check_pair(key, xml, model)
+        pairs.append((key, xml, model))
+    return pairs
+
+
+def compress_site(source: Path, target: Path, keys: set[str]) -> int:
+    """Validate publication pairs and preserve the exact deployed tar."""
+    count = len(read_pairs(source, keys, compressed=False))
+    with source.open("rb") as raw, target.open("wb") as output:
+        with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as zipped:
+            shutil.copyfileobj(raw, zipped)
+    if target.stat().st_size > MAX_ARCHIVE_BYTES:
+        raise RestoreError("compressed publication exceeds limit")
+    return count
+
+
+def download_snapshot(bucket: str, key: str, destination: Path) -> None:
+    """Read private R2 object via REST; no Wrangler or Node needed in recovery."""
+    token = os.environ.get("FEEDSEEK_R2_READ_TOKEN")
+    account = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+    if not token or not account:
+        raise RestoreError("R2 recovery requires FEEDSEEK_R2_READ_TOKEN and CLOUDFLARE_ACCOUNT_ID")
+    if not re.fullmatch(r"[a-f0-9]{32}", account):
+        raise RestoreError("invalid Cloudflare account ID")
+    url = (
+        f"https://api.cloudflare.com/client/v4/accounts/{account}/r2/buckets/"
+        f"{quote(bucket, safe='')}/objects/{quote(key, safe='')}"
+    )
+    with requests.get(
+        url, headers={"Authorization": f"Bearer {token}"},
+        stream=True, timeout=(15, 60), allow_redirects=False,
+    ) as response:
+        if response.status_code != 200:
+            raise RestoreError(f"R2 publication download returned HTTP {response.status_code}")
+        total = 0
+        with destination.open("wb") as output:
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                total += len(chunk)
+                if total > MAX_ARCHIVE_BYTES:
+                    raise RestoreError("R2 publication exceeds download limit")
+                output.write(chunk)
+        if not total:
+            raise RestoreError("R2 publication is empty")
+
+
+def main() -> int:
+    """Run backup after deployment or restore an existing snapshot."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["backup", "restore"])
+    parser.add_argument("--archive", type=Path, help="Local tar (backup) or tar.gz (restore)")
+    parser.add_argument("--feeds-dir", type=Path, default=ROOT / "feeds")
+    parser.add_argument("--bucket", default=DEFAULT_BUCKET)
+    parser.add_argument("--key", default=SNAPSHOT_KEY)
+    args = parser.parse_args()
+    try:
+        keys = load_active_publication_keys()
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = Path(tmp) / "published-site.tar.gz"
+            if args.mode == "backup":
+                if args.archive is None:
+                    parser.error("backup requires --archive")
+                count = compress_site(args.archive, snapshot, keys)
+                upload_archive(args.bucket, args.key, snapshot)
+                print(f"Backed up deployed site ({count} feed pairs) to R2.")
+            else:
+                if args.archive is None:
+                    download_snapshot(args.bucket, args.key, snapshot)
+                pairs = read_pairs(args.archive or snapshot, keys, compressed=True)
+                write_pairs(args.feeds_dir, pairs)
+                print(f"Restored {len(pairs)} published feed pairs from snapshot.")
+    except (OSError, RuntimeError, ValueError, tarfile.TarError, requests.RequestException) as exc:
+        print(f"Publication snapshot failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
