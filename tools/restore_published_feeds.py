@@ -19,8 +19,9 @@ import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from datetime import UTC
 from email.utils import parsedate_to_datetime
+from pathlib import Path
 from urllib.parse import urljoin
 
 import requests
@@ -37,6 +38,7 @@ MAX_FILE_BYTES = 32 * 1024 * 1024
 TIMEOUT_S = 30
 MAX_RETRY_AFTER_S = 60
 MAX_RATE_RETRIES = 3
+DEFAULT_REQUEST_INTERVAL = 0.25
 USER_AGENT = "feedseek-restore/1.0 (+https://github.com/trvny/feedseek)"
 
 
@@ -45,36 +47,34 @@ class RestoreError(RuntimeError):
 
 
 class RequestPacer:
-    """Shared request-start spacing and 429 cooldown across restore workers."""
+    """Serialize HTTP requests and share cooldown across restore workers."""
 
-    def __init__(self, interval: float = 0):
+    def __init__(self, interval: float = DEFAULT_REQUEST_INTERVAL):
         self.interval = interval
         self.next_start = 0.0
         self.lock = threading.Lock()
         self.stopped = False
 
-    def wait(self) -> None:
-        """Reserve the next request slot."""
-        while True:
-            with self.lock:
-                if self.stopped:
-                    raise RestoreError("publisher rate limit exhausted")
-                now = time.monotonic()
-                delay = self.next_start - now
-                if delay <= 0:
-                    self.next_start = now + self.interval
-                    return
-            time.sleep(delay)
-
-    def defer(self, seconds: float) -> None:
-        """Extend shared cooldown."""
+    def get(self, session: requests.Session, url: str) -> requests.Response:
+        """Hold the gate through each response and any rate-limit retries."""
         with self.lock:
-            self.next_start = max(self.next_start, time.monotonic() + seconds)
-
-    def stop(self) -> None:
-        """Cancel remaining request slots."""
-        with self.lock:
-            self.stopped = True
+            if self.stopped:
+                raise RestoreError("publisher rate limit exhausted")
+            for attempt in range(MAX_RATE_RETRIES + 1):
+                delay = self.next_start - time.monotonic()
+                if delay > 0:
+                    time.sleep(delay)
+                self.next_start = time.monotonic() + self.interval
+                response = session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+                if response.status_code != 429:
+                    return response
+                delay = retry_delay(response.headers.get("Retry-After"), attempt)
+                # Fail closed rather than retry earlier than the requested cooldown.
+                if delay > MAX_RETRY_AFTER_S or attempt == MAX_RATE_RETRIES:
+                    self.stopped = True
+                    return response
+                self.next_start = max(self.next_start, time.monotonic() + delay)
+            raise AssertionError("unreachable retry loop")
 
 
 def retry_delay(header: str | None, attempt: int) -> float:
@@ -84,27 +84,20 @@ def retry_delay(header: str | None, attempt: int) -> float:
             delay = float(header)
         except ValueError:
             try:
-                delay = parsedate_to_datetime(header).timestamp() - time.time()
+                date = parsedate_to_datetime(header)
+                if date.tzinfo is None:
+                    date = date.replace(tzinfo=UTC)
+                delay = date.timestamp() - time.time()
             except (TypeError, ValueError, OverflowError):
                 delay = 2 ** (attempt + 1)
-        if math.isfinite(delay):
+        if not math.isnan(delay):
             return max(1.0, delay)
     return 2 ** (attempt + 1)
 
 
 def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
     """Fetch with bounded, shared rate-limit retries."""
-    for attempt in range(MAX_RATE_RETRIES + 1):
-        pacer.wait()
-        response = session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
-        if response.status_code != 429:
-            break
-        delay = retry_delay(response.headers.get("Retry-After"), attempt)
-        # Fail closed rather than retry sooner than the publisher requests.
-        if delay > MAX_RETRY_AFTER_S or attempt == MAX_RATE_RETRIES:
-            pacer.stop()
-            break
-        pacer.defer(delay)
+    response = pacer.get(session, url)
     if response.status_code != 200:
         raise RestoreError(f"GET {url} returned {response.status_code}")
     body = response.content
@@ -158,7 +151,7 @@ def _check_pair(key: str, xml: bytes, model: bytes) -> None:
 
 def restore(
     feeds_dir: Path, base: str = DEFAULT_BASE, workers: int = 8,
-    *, enabled_keys: set[str] | None = None, request_interval: float = 0,
+    *, enabled_keys: set[str] | None = None, request_interval: float = DEFAULT_REQUEST_INTERVAL,
 ) -> int:
     """Restore active published pairs atomically; ignore retired catalog rows."""
     if workers < 1 or not math.isfinite(request_interval) or not 0 <= request_interval <= 5:
@@ -200,7 +193,8 @@ def main() -> int:
     parser.add_argument("--base", default=os.getenv("FEEDSEEK_PUBLIC_BASE", DEFAULT_BASE))
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument(
-        "--request-interval", type=float, default=0, help="Minimum seconds between request starts"
+        "--request-interval", type=float, default=DEFAULT_REQUEST_INTERVAL,
+        help="Minimum seconds between request starts"
     )
     args = parser.parse_args()
     try:
