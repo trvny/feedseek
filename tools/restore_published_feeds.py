@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -25,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "feed_generators"))
 from safe_feed_xml import FeedXmlError, parse_feed_xml  # noqa: E402
 from models import load_active_publication_keys  # noqa: E402
+from request_pacer import DEFAULT_REQUEST_INTERVAL, RateLimitExhausted, RequestPacer  # noqa: E402
 # Fetch from Pages even when the public catalog advertises the vanity domain.
 DEFAULT_BASE = "https://trvny.github.io/feedseek/"
 PUBLIC_BASE = "https://rss.bartek.lol/"
@@ -38,8 +40,12 @@ class RestoreError(RuntimeError):
     """Published state could not be restored completely."""
 
 
-def _get(session: requests.Session, url: str) -> bytes:
-    response = session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
+    """Fetch with bounded, shared rate-limit retries."""
+    try:
+        response = pacer.request(lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT}))
+    except RateLimitExhausted as exc:
+        raise RestoreError(str(exc)) from exc
     if response.status_code != 200:
         raise RestoreError(f"GET {url} returned {response.status_code}")
     body = response.content
@@ -93,12 +99,18 @@ def _check_pair(key: str, xml: bytes, model: bytes) -> None:
 
 def restore(
     feeds_dir: Path, base: str = DEFAULT_BASE, workers: int = 8,
-    *, enabled_keys: set[str] | None = None,
+    *, enabled_keys: set[str] | None = None, request_interval: float = DEFAULT_REQUEST_INTERVAL,
 ) -> int:
-    """Restore active published pairs atomically; ignore retired catalog rows."""
+    """Restore active published pairs atomically; ignore retired catalog rows.
+
+    Workers validate pairs concurrently; HTTP requests are serialized to protect the publisher.
+    """
+    if workers < 1 or not math.isfinite(request_interval) or not 0 <= request_interval <= 5:
+        raise ValueError("invalid restore concurrency or request interval")
+    pacer = RequestPacer(request_interval)
     base = base.rstrip("/") + "/"
     with requests.Session() as session:
-        catalog = json.loads(_get(session, urljoin(base, "model-feeds.json")))
+        catalog = json.loads(_get(session, urljoin(base, "model-feeds.json"), pacer))
         entries = catalog_entries(catalog, base)
         if enabled_keys is not None:
             entries = [entry for entry in entries if entry[0] in enabled_keys]
@@ -106,8 +118,9 @@ def restore(
                 raise RestoreError("catalog contains no enabled feeds")
 
         def fetch(entry: tuple[str, str, str]) -> tuple[str, bytes, bytes]:
+            """Download and validate one catalog pair."""
             key, xml_url, json_url = entry
-            xml, model = _get(session, xml_url), _get(session, json_url)
+            xml, model = _get(session, xml_url, pacer), _get(session, json_url, pacer)
             _check_pair(key, xml, model)
             return key, xml, model
 
@@ -129,10 +142,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--feeds-dir", type=Path, default=ROOT / "feeds")
     parser.add_argument("--base", default=os.getenv("FEEDSEEK_PUBLIC_BASE", DEFAULT_BASE))
+    parser.add_argument(
+        "--workers", type=int, default=8, help="Pair validation workers; HTTP is serial"
+    )
+    parser.add_argument(
+        "--request-interval", type=float, default=DEFAULT_REQUEST_INTERVAL,
+        help="Minimum seconds between request starts"
+    )
     args = parser.parse_args()
     try:
         enabled = load_active_publication_keys()
-        count = restore(args.feeds_dir, args.base, enabled_keys=enabled)
+        count = restore(args.feeds_dir, args.base, args.workers, enabled_keys=enabled,
+                        request_interval=args.request_interval)
     except (RestoreError, requests.RequestException, ValueError) as exc:
         print(f"Published feed restore failed: {exc}", file=sys.stderr)
         return 1
