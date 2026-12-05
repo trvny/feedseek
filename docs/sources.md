@@ -1163,7 +1163,7 @@ Upstream source links for each generated feed. Source lists come from the genera
 `download-soundtracks` · [XML](https://rss.bartek.lol/download-soundtracks.xml) · [JSON](https://rss.bartek.lol/download-soundtracks.json)
 
 - ![](https://www.google.com/s2/favicons?domain=download-soundtracks.com&sz=16) Blog — <https://download-soundtracks.com/>
-- ![](https://www.google.com/s2/favicons?domain=feeds.trfny.com&sz=16) Proxy — <https://feeds.trfny.com/download-soundtracks>
+- ![](https://www.google.com/s2/favicons?domain=feeds.bartek.lol&sz=16) Proxy — <https://feeds.bartek.lol/download-soundtracks>
 
 ## Entertainment streaming and memes
 

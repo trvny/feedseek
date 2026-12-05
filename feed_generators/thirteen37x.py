@@ -19,7 +19,7 @@ MAX_ENTRIES = 200
 # 1337x blocks common datacenter fetches aggressively. GitHub Actions therefore
 # prefers Feedseek's host-locked browser-like proxy route; local runs still try
 # the origin first so residential access can bypass the extra hop.
-PROXY_URL = "https://feeds.trfny.com/1337x"
+PROXY_URL = "https://feeds.bartek.lol/1337x"
 DIRECT_URLS = (BLOG_URL, "https://x1337x.cc/trending")
 
 

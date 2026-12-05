@@ -13,6 +13,8 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timezone
+from functools import partial
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import requests
@@ -23,6 +25,7 @@ from entry_identity import entry_id_for
 from entry_refresh import SYNTHETIC_TITLE_FIELD, merge_refreshed_entries
 from feedgen.feed import FeedGenerator
 from google_news import entry_url
+from request_pacer import RateLimitExhausted, RequestPacer
 from utils import (
     add_entry_media,
     allocate_fair_share,
@@ -49,6 +52,8 @@ DEFAULT_MAX_ENTRIES = 200
 
 
 PLAIN_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0"}
+# Two isolated generators may share an IP; leave room for other edge traffic.
+_PROXY_PACER = RequestPacer(interval=1.5, retry_floor=10.0)
 
 
 def _fetch_plain(url):
@@ -87,23 +92,30 @@ def get_html(url, *, retry_delay=4):
     URL that answered a moment earlier, so one full round is retried after a
     short pause before the fetch is called a failure.
     """
+    try:
+        proxy = urlsplit(url).hostname == "feeds.bartek.lol"
+    except ValueError:
+        logger.warning("Malformed feed URL: %s", url)
+        return None
     last_status = None
     for attempt in (0, 1):
         if attempt:
             time.sleep(retry_delay)
-        resp = _fetch_impersonated(url)
-        if resp is not None:
+        for client in (_fetch_impersonated, _fetch_plain):
+            try:
+                resp = _PROXY_PACER.request(partial(client, url)) if proxy else client(url)
+            except RateLimitExhausted:
+                return None
+            if resp is None:
+                continue
             if resp.status_code == 200:
                 return resp.text
             last_status = resp.status_code
-            logger.info(
-                "Retrying %s with plain requests (HTTP %s)", url, resp.status_code
-            )
-        fallback = _fetch_plain(url)
-        if fallback is not None:
-            if fallback.status_code == 200:
-                return fallback.text
-            last_status = fallback.status_code
+            if proxy and last_status == 429:
+                logger.warning("Protected proxy cooldown exhausted for %s", url)
+                return None
+            if client is _fetch_impersonated:
+                logger.info("Retrying %s with plain requests (HTTP %s)", url, last_status)
 
     logger.warning("Fetch for %s failed (last HTTP %s)", url, last_status)
     return None

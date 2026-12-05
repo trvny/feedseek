@@ -11,6 +11,7 @@ MODULE_PATH = Path(__file__).resolve().parents[1] / "tools" / "restore_published
 SPEC = importlib.util.spec_from_file_location("restore_published_feeds", MODULE_PATH)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+import request_pacer as pacing  # noqa: E402
 
 BASE = "https://feeds.example/"
 XML = b'<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>A</title></feed>'
@@ -179,8 +180,8 @@ class RestorePublishedFeedsTests(unittest.TestCase):
 
         with (
             patch.object(session, "get", side_effect=get),
-            patch.object(MODULE.time, "monotonic", side_effect=lambda: now[0]),
-            patch.object(MODULE.time, "sleep", side_effect=sleep),
+            patch.object(pacing.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(pacing.time, "sleep", side_effect=sleep),
         ):
             self.assertEqual(MODULE._get(session, BASE + "alpha.xml", pacer), XML)
             self.assertEqual(MODULE._get(session, BASE + "alpha.json", pacer), MODEL)
@@ -207,16 +208,16 @@ class RestorePublishedFeedsTests(unittest.TestCase):
         pacer = MODULE.RequestPacer()
         with (
             patch.object(session, "get", return_value=FakeResponse(429, b"")) as get,
-            patch.object(MODULE.time, "sleep"),
+            patch.object(pacing.time, "sleep"),
         ):
             with self.assertRaisesRegex(MODULE.RestoreError, "429"):
                 MODULE._get(session, BASE, pacer)
-            self.assertEqual(get.call_count, MODULE.MAX_RATE_RETRIES + 1)
+            self.assertEqual(get.call_count, pacing.MAX_RATE_RETRIES + 1)
 
     def test_naive_http_date_is_utc(self):
         """Interpret the obsolete asctime HTTP-date form as UTC."""
-        with patch.object(MODULE.time, "time", return_value=784111777):
-            self.assertEqual(MODULE.retry_delay("Sun Nov  6 08:49:42 1994", 0), 5)
+        with patch.object(pacing.time, "time", return_value=784111777):
+            self.assertEqual(pacing.retry_delay("Sun Nov  6 08:49:42 1994", 0), 5)
 
     def test_restore_interval_validation(self):
         """Reject invalid request pacing before making network requests."""
@@ -248,8 +249,8 @@ class RestorePublishedFeedsTests(unittest.TestCase):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(MODULE.requests.Session, "get", get),
-            patch.object(MODULE.time, "monotonic", side_effect=lambda: now[0]),
-            patch.object(MODULE.time, "sleep", side_effect=sleep),
+            patch.object(pacing.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(pacing.time, "sleep", side_effect=sleep),
         ):
             self.assertEqual(MODULE.restore(Path(tmp), BASE, workers=1, request_interval=1), 1)
         self.assertEqual(starts, [100.0, 101.0, 102.0])

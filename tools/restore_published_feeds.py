@@ -16,11 +16,7 @@ import math
 import os
 import re
 import sys
-import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -30,16 +26,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "feed_generators"))
 from safe_feed_xml import FeedXmlError, parse_feed_xml  # noqa: E402
 from models import load_active_publication_keys  # noqa: E402
+from request_pacer import DEFAULT_REQUEST_INTERVAL, RateLimitExhausted, RequestPacer  # noqa: E402
 # Fetch from Pages even when the public catalog advertises the vanity domain.
 DEFAULT_BASE = "https://trvny.github.io/feedseek/"
 PUBLIC_BASE = "https://rss.bartek.lol/"
 KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 MAX_FILE_BYTES = 32 * 1024 * 1024
 TIMEOUT_S = 30
-MAX_RETRY_AFTER_S = 60
-MAX_RATE_RETRIES = 3
-# Publisher edge guard: 30 requests / 10 s / IP. Leave shared-IP and redirect headroom.
-DEFAULT_REQUEST_INTERVAL = 1.0
 USER_AGENT = "feedseek-restore/1.0 (+https://github.com/trvny/feedseek)"
 
 
@@ -47,58 +40,14 @@ class RestoreError(RuntimeError):
     """Published state could not be restored completely."""
 
 
-class RequestPacer:
-    """Serialize HTTP requests and share cooldown across restore workers."""
-
-    def __init__(self, interval: float = DEFAULT_REQUEST_INTERVAL):
-        self.interval = interval
-        self.next_start = 0.0
-        self.lock = threading.Lock()
-        self.stopped = False
-
-    def get(self, session: requests.Session, url: str) -> requests.Response:
-        """Hold the gate through each response and any rate-limit retries."""
-        with self.lock:
-            if self.stopped:
-                raise RestoreError("publisher rate limit exhausted")
-            for attempt in range(MAX_RATE_RETRIES + 1):
-                delay = self.next_start - time.monotonic()
-                if delay > 0:
-                    time.sleep(delay)
-                self.next_start = time.monotonic() + self.interval
-                response = session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
-                if response.status_code != 429:
-                    return response
-                delay = retry_delay(response.headers.get("Retry-After"), attempt)
-                # Fail closed rather than retry earlier than the requested cooldown.
-                if delay > MAX_RETRY_AFTER_S or attempt == MAX_RATE_RETRIES:
-                    self.stopped = True
-                    return response
-                self.next_start = max(self.next_start, time.monotonic() + delay)
-            raise AssertionError("unreachable retry loop")
-
-
-def retry_delay(header: str | None, attempt: int) -> float:
-    """Parse Retry-After or use exponential backoff."""
-    if header:
-        try:
-            delay = float(header)
-        except ValueError:
-            try:
-                date = parsedate_to_datetime(header)
-                if date.tzinfo is None:
-                    date = date.replace(tzinfo=UTC)
-                delay = date.timestamp() - time.time()
-            except (TypeError, ValueError, OverflowError):
-                delay = 2 ** (attempt + 1)
-        if not math.isnan(delay):
-            return max(1.0, delay)
-    return 2 ** (attempt + 1)
-
-
 def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
     """Fetch with bounded, shared rate-limit retries."""
-    response = pacer.get(session, url)
+    try:
+        response = pacer.request(
+            lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+        )
+    except RateLimitExhausted as exc:
+        raise RestoreError(str(exc)) from exc
     if response.status_code != 200:
         raise RestoreError(f"GET {url} returned {response.status_code}")
     body = response.content

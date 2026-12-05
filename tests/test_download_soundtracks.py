@@ -111,10 +111,11 @@ class DownloadSoundtracksTests(unittest.TestCase):
 
         self.assertEqual(html, "proxied")
         fetch.assert_called_once_with(
-            "https://feeds.trfny.com/download-soundtracks?path=%2Fpage%2F2%2F"
+            "https://feeds.bartek.lol/download-soundtracks?path=%2Fpage%2F2%2F"
         )
 
     def test_fetch_falls_back_to_proxy_outside_actions(self):
+        """Local direct failure falls back to the canonical proxy."""
         with (
             patch.dict(os.environ, {"GITHUB_ACTIONS": ""}),
             patch.object(download_soundtracks, "get_html", side_effect=[None, "proxied"]) as fetch,
@@ -126,7 +127,7 @@ class DownloadSoundtracksTests(unittest.TestCase):
             fetch.call_args_list,
             [
                 call(download_soundtracks.BLOG_URL),
-                call("https://feeds.trfny.com/download-soundtracks?path=%2F"),
+                call("https://feeds.bartek.lol/download-soundtracks?path=%2F"),
             ],
         )
 
@@ -145,7 +146,7 @@ class DownloadSoundtracksTests(unittest.TestCase):
         self.assertEqual(
             fetch.call_args_list,
             [
-                call("https://feeds.trfny.com/download-soundtracks?path=%2F"),
+                call("https://feeds.bartek.lol/download-soundtracks?path=%2F"),
                 call(download_soundtracks.BLOG_URL),
             ],
         )
