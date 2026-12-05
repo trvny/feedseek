@@ -12,6 +12,7 @@ import request_pacer as pacing  # noqa: E402
 
 class RequestPacerTests(unittest.TestCase):
     """Verify rate-limit budget and request spacing."""
+
     def test_proxy_spacing_and_retry_floor(self):
         """Proxy waits at least one edge window after a 429."""
         pacer = pacing.RequestPacer(interval=1.5, retry_floor=10)

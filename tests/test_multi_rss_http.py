@@ -13,6 +13,7 @@ from request_pacer import RequestPacer  # noqa: E402
 
 class MultiRssHttpTests(unittest.TestCase):
     """Verify protected proxy isolation and origin failure handling."""
+
     def test_terminal_proxy_limit_does_not_fall_through_to_second_client(self):
         """Do not retry through a different HTTP client after terminal 429."""
         response = SimpleNamespace(status_code=429, headers={"Retry-After": "120"})
