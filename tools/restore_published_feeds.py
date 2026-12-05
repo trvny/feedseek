@@ -54,6 +54,7 @@ class RequestPacer:
         self.stopped = False
 
     def wait(self) -> None:
+        """Reserve the next request slot."""
         while True:
             with self.lock:
                 if self.stopped:
@@ -66,15 +67,18 @@ class RequestPacer:
             time.sleep(delay)
 
     def defer(self, seconds: float) -> None:
+        """Extend shared cooldown."""
         with self.lock:
             self.next_start = max(self.next_start, time.monotonic() + seconds)
 
     def stop(self) -> None:
+        """Cancel remaining request slots."""
         with self.lock:
             self.stopped = True
 
 
 def retry_delay(header: str | None, attempt: int) -> float:
+    """Parse Retry-After or use exponential backoff."""
     if header:
         try:
             delay = float(header)
@@ -89,6 +93,7 @@ def retry_delay(header: str | None, attempt: int) -> float:
 
 
 def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
+    """Fetch with bounded, shared rate-limit retries."""
     for attempt in range(MAX_RATE_RETRIES + 1):
         pacer.wait()
         response = session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
@@ -169,6 +174,7 @@ def restore(
                 raise RestoreError("catalog contains no enabled feeds")
 
         def fetch(entry: tuple[str, str, str]) -> tuple[str, bytes, bytes]:
+            """Download and validate one catalog pair."""
             key, xml_url, json_url = entry
             xml, model = _get(session, xml_url, pacer), _get(session, json_url, pacer)
             _check_pair(key, xml, model)
@@ -193,7 +199,9 @@ def main() -> int:
     parser.add_argument("--feeds-dir", type=Path, default=ROOT / "feeds")
     parser.add_argument("--base", default=os.getenv("FEEDSEEK_PUBLIC_BASE", DEFAULT_BASE))
     parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--request-interval", type=float, default=0, help="Minimum seconds between request starts")
+    parser.add_argument(
+        "--request-interval", type=float, default=0, help="Minimum seconds between request starts"
+    )
     args = parser.parse_args()
     try:
         enabled = load_active_publication_keys()
