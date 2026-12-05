@@ -26,9 +26,10 @@ def catalog(*keys):
 
 
 class FakeResponse:
-    def __init__(self, status, body):
+    def __init__(self, status, body, headers=None):
         self.status_code = status
         self.content = body
+        self.headers = headers or {}
 
 
 def fake_get(files):
@@ -151,6 +152,35 @@ class RestorePublishedFeedsTests(unittest.TestCase):
         unsafe["feeds"][0]["key"] = "../alpha"
         with self.assertRaises(MODULE.RestoreError):
             MODULE.catalog_entries(unsafe, BASE)
+
+    def test_rate_limit_retry(self):
+        session = MODULE.requests.Session()
+        pacer = MODULE.RequestPacer()
+        with patch.object(session, "get", side_effect=[
+            FakeResponse(429, b"", {"Retry-After": "3"}), FakeResponse(200, XML)
+        ]) as get, patch.object(pacer, "wait") as wait, patch.object(pacer, "defer") as defer:
+            self.assertEqual(MODULE._get(session, BASE + "alpha.xml", pacer), XML)
+            self.assertEqual(get.call_count, 2)
+            self.assertEqual(wait.call_count, 2)
+            defer.assert_called_once_with(3)
+
+    def test_long_retry_after_fails_closed(self):
+        session = MODULE.requests.Session()
+        pacer = MODULE.RequestPacer()
+        with patch.object(session, "get", return_value=FakeResponse(429, b"", {"Retry-After": "120"})) as get:
+            with self.assertRaisesRegex(MODULE.RestoreError, "429"):
+                MODULE._get(session, BASE, pacer)
+            self.assertEqual(get.call_count, 1)
+            with self.assertRaises(MODULE.RestoreError):
+                pacer.wait()
+
+    def test_bounded_retries(self):
+        session = MODULE.requests.Session()
+        pacer = MODULE.RequestPacer()
+        with patch.object(session, "get", return_value=FakeResponse(429, b"")) as get, patch.object(pacer, "wait"), patch.object(pacer, "defer"):
+            with self.assertRaisesRegex(MODULE.RestoreError, "429"):
+                MODULE._get(session, BASE, pacer)
+            self.assertEqual(get.call_count, MODULE.MAX_RATE_RETRIES + 1)
 
 
 if __name__ == "__main__":
