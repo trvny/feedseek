@@ -153,7 +153,10 @@ def restore(
     feeds_dir: Path, base: str = DEFAULT_BASE, workers: int = 8,
     *, enabled_keys: set[str] | None = None, request_interval: float = DEFAULT_REQUEST_INTERVAL,
 ) -> int:
-    """Restore active published pairs atomically; ignore retired catalog rows."""
+    """Restore active published pairs atomically; ignore retired catalog rows.
+
+    Workers validate pairs concurrently; HTTP requests are serialized to protect the publisher.
+    """
     if workers < 1 or not math.isfinite(request_interval) or not 0 <= request_interval <= 5:
         raise ValueError("invalid restore concurrency or request interval")
     pacer = RequestPacer(request_interval)
@@ -191,7 +194,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--feeds-dir", type=Path, default=ROOT / "feeds")
     parser.add_argument("--base", default=os.getenv("FEEDSEEK_PUBLIC_BASE", DEFAULT_BASE))
-    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--workers", type=int, default=8, help="Pair validation workers; HTTP is serial")
     parser.add_argument(
         "--request-interval", type=float, default=DEFAULT_REQUEST_INTERVAL,
         help="Minimum seconds between request starts"
