@@ -163,5 +163,22 @@ class UpdateFeedsWorkflowTests(unittest.TestCase):
         self.assertIn("group: feedseek-pages-deploy", deploy)
         self.assertIn("github.event_name == 'pull_request'", deploy)
 
+    def test_snapshot_requires_successful_deploy(self):
+        """Backup exact artifact only after the actual deployment succeeded."""
+        jobs = yaml.safe_load(self.workflow())["jobs"]
+        deploy = jobs["deploy-generated-pages"]
+        backup = jobs["backup-published-site"]
+        self.assertIn("steps.deploy.outcome == 'success'", deploy["outputs"]["published"])
+        self.assertEqual(backup["needs"], "deploy-generated-pages")
+        self.assertIn("needs.deploy-generated-pages.outputs.published == 'true'", backup["if"])
+        self.assertIn("github.ref == 'refs/heads/main'", backup["if"])
+        self.assertIn("!cancelled()", backup["if"])
+        downloads = [step for step in backup["steps"]
+                     if step.get("name") == "Download exact deployed Pages artifact"]
+        self.assertEqual(len(downloads), 1)
+        self.assertEqual(downloads[0]["with"]["name"], "github-pages")
+        self.assertEqual(backup["permissions"], {"contents": "read", "actions": "read"})
+
+
 if __name__ == "__main__":
     unittest.main()

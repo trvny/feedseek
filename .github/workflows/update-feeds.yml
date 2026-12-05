@@ -209,6 +209,8 @@ jobs:
   deploy-generated-pages:
     name: Deploy fresh feeds to GitHub Pages
     needs: update-feeds
+    outputs:
+      published: ${{ steps.deploy.outcome == 'success' }}
     # Keep successful partial publications even when a generator health gate fails.
     if: >-
       always() &&
@@ -260,7 +262,6 @@ jobs:
           WEBSUB_EXPECTED: ${{ needs.update-feeds.outputs.websub_expected }}
         run: uv run --locked python tools/websub_notify.py publish
 
-
   backup-published-site:
     name: Back up deployed site to R2
     needs: deploy-generated-pages
@@ -268,7 +269,7 @@ jobs:
       always() &&
       !cancelled() &&
       github.ref == 'refs/heads/main' &&
-      needs.deploy-generated-pages.result == 'success'
+      needs.deploy-generated-pages.outputs.published == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

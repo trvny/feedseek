@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 from pathlib import Path
+from typing import BinaryIO, cast
 from urllib.parse import quote
 
 from backup_r2_cache import upload_archive
@@ -36,7 +37,9 @@ MAX_MEMBERS = 10_000
 PUBLIC_FILE = re.compile(r"[A-Za-z0-9_-]+\.(?:xml|json)")
 
 
-def read_pairs(archive: Path, keys: set[str], *, compressed: bool) -> list[tuple[str, bytes, bytes]]:
+def read_pairs(
+    archive: Path, keys: set[str], *, compressed: bool
+) -> list[tuple[str, bytes, bytes]]:
     """Read root feed files only; never extract archive paths."""
     if not keys:
         raise RestoreError("empty publication registry")
@@ -47,7 +50,7 @@ def read_pairs(archive: Path, keys: set[str], *, compressed: bool) -> list[tuple
     seen: set[str] = set()
     opener = gzip.open if compressed else open
     with opener(archive, "rb") as source:
-        bounded = _BoundedReader(source, MAX_TAR_BYTES)
+        bounded = _BoundedReader(cast(BinaryIO, source), MAX_TAR_BYTES)
         with tarfile.open(fileobj=bounded, mode="r|") as bundle:
             for index, member in enumerate(bundle, 1):
                 if index > MAX_MEMBERS:
@@ -60,8 +63,14 @@ def read_pairs(archive: Path, keys: set[str], *, compressed: bool) -> list[tuple
                 seen.add(name)
                 if not 0 < member.size <= MAX_FILE_BYTES:
                     continue
-                with bundle.extractfile(member) as payload:
+                payload = bundle.extractfile(member)
+                if payload is None:
+                    raise RestoreError(f"cannot read public file: {name}")
+                with payload:
                     files[name] = payload.read()
+        # Consume gzip footer and enforce the total limit even beyond tar EOF.
+        while bounded.read(64 * 1024):
+            pass
 
     catalog = json.loads(files.get("model-feeds.json", b""))
     rows = catalog_entries(catalog, DEFAULT_BASE)
@@ -87,9 +96,12 @@ def read_pairs(archive: Path, keys: set[str], *, compressed: bool) -> list[tuple
 def compress_site(source: Path, target: Path, keys: set[str]) -> int:
     """Validate publication pairs and preserve the exact deployed tar."""
     count = len(read_pairs(source, keys, compressed=False))
-    with source.open("rb") as raw, target.open("wb") as output:
-        with gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as zipped:
-            shutil.copyfileobj(raw, zipped)
+    with (
+        source.open("rb") as raw,
+        target.open("wb") as output,
+        gzip.GzipFile(filename="", fileobj=output, mode="wb", mtime=0) as zipped,
+    ):
+        shutil.copyfileobj(raw, zipped)
     if target.stat().st_size > MAX_ARCHIVE_BYTES:
         raise RestoreError("compressed publication exceeds limit")
     return count
@@ -107,17 +119,18 @@ def download_snapshot(bucket: str, key: str, destination: Path) -> None:
     ):
         raise RestoreError("R2 recovery requires valid account and bucket read credentials")
     url = f"https://{account}.r2.cloudflarestorage.com/{quote(bucket, safe='')}/{quote(key)}"
-    command = [
+    # Fixed executable/flags; account validated, paths encoded, no shell.
+    result = subprocess.run(
+        [
         "curl", "--disable", "--config", "-", "--aws-sigv4", "aws:amz:auto:s3",
         "--fail", "--silent", "--show-error", "--globoff", "--proto", "=https",
         "--connect-timeout", "15", "--max-time", "300",
         "--max-filesize", str(MAX_ARCHIVE_BYTES), "--output", str(destination),
         "--write-out", "%{http_code}", "--url", url,
-    ]
-    # Stdin config keeps credentials out of process arguments and CI output.
-    result = subprocess.run(
-        command, input=f'user = "{access}:{secret}"\n', text=True,
-        capture_output=True, timeout=320, check=False,
+        ],
+        # Stdin config keeps credentials out of process arguments and CI output.
+        input=f'user = "{access}:{secret}"\n', text=True,
+        capture_output=True, timeout=320, check=False, shell=False,
     )
     if result.returncode or result.stdout != "200":
         raise RestoreError("R2 publication download failed")
@@ -150,7 +163,7 @@ def main() -> int:
                 pairs = read_pairs(args.archive or snapshot, keys, compressed=True)
                 write_pairs(args.feeds_dir, pairs)
                 print(f"Restored {len(pairs)} published feed pairs from snapshot.")
-    except (OSError, RuntimeError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
+    except (OSError, EOFError, RuntimeError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
         print(f"Publication snapshot failed: {exc}", file=sys.stderr)
         return 1
     return 0

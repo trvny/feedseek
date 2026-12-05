@@ -3,6 +3,7 @@
 import gzip
 import io
 import json
+import os
 import sys
 import tarfile
 import tempfile
@@ -103,6 +104,38 @@ class PublishedSnapshotTests(unittest.TestCase):
             self.assertIn("aws:amz:auto:s3", command)
             self.assertNotIn(env["FEEDSEEK_R2_SECRET_ACCESS_KEY"], " ".join(command))
             self.assertIn(env["FEEDSEEK_R2_SECRET_ACCESS_KEY"], run.call_args.kwargs["input"])
+
+    def test_restore_rolls_back_failed_install(self):
+        """A failed final tree swap leaves the previous pair untouched."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "feeds"
+            root.mkdir()
+            (root / "feed_alpha.xml").write_bytes(b"old xml")
+            (root / "feed_alpha.json").write_bytes(b"old json")
+            replace = os.replace
+
+            def fail_stage(source, target):
+                """Inject failure only at the final directory swap."""
+                if Path(source).name == "stage" and target == root:
+                    raise OSError("injected swap failure")
+                return replace(source, target)
+
+            with patch("restore_published_feeds.os.replace", side_effect=fail_stage):
+                with self.assertRaisesRegex(OSError, "injected swap failure"):
+                    write_pairs(root, [("alpha", XML, MODEL)])
+            self.assertEqual((root / "feed_alpha.xml").read_bytes(), b"old xml")
+            self.assertEqual((root / "feed_alpha.json").read_bytes(), b"old json")
+
+    def test_truncated_gzip_rejected(self):
+        """Check the gzip footer rather than stopping at the tar end marker."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, target = root / "site.tar", root / "site.tar.gz"
+            site_tar(source, fixture())
+            compress_site(source, target, {"alpha"})
+            target.write_bytes(target.read_bytes()[:-8])
+            with self.assertRaises((EOFError, OSError, tarfile.TarError)):
+                read_pairs(target, {"alpha"}, compressed=True)
 
 
 if __name__ == "__main__":

@@ -16,6 +16,8 @@ import math
 import os
 import re
 import sys
+import shutil
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -118,7 +120,7 @@ def catalog_entries(catalog: object, base: str) -> list[tuple[str, str, str]]:
     for row in rows:
         key = row.get("key") if isinstance(row, dict) else None
         xml_url, json_url = (row.get("feed_url"), row.get("model_feed_url")) if isinstance(row, dict) else (None, None)
-        if not isinstance(key, str) or not KEY_RE.match(key):
+        if not isinstance(key, str) or not KEY_RE.fullmatch(key):
             raise RestoreError(f"invalid catalog key: {key!r}")
         urls = []
         for url, suffix in ((xml_url, ".xml"), (json_url, ".json")):
@@ -185,14 +187,36 @@ def restore(
 
 
 def write_pairs(feeds_dir: Path, pairs: list[tuple[str, bytes, bytes]]) -> None:
-    """Install pairs only after the complete input has been validated."""
-    feeds_dir.mkdir(parents=True, exist_ok=True)
-    for key, xml, model in pairs:
-        for suffix, data in ((".xml", xml), (".json", model)):
-            target = feeds_dir / f"feed_{key}{suffix}"
-            tmp = target.with_suffix(suffix + ".tmp")
-            tmp.write_bytes(data)
-            os.replace(tmp, target)
+    """Stage all replacements, then swap the tree with rollback on failure."""
+    if feeds_dir.is_symlink():
+        raise RestoreError("feed destination must not be a symlink")
+    feeds_dir.parent.mkdir(parents=True, exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix=".feed-restore-", dir=feeds_dir.parent))
+    stage, backup = root / "stage", root / "previous"
+    try:
+        if feeds_dir.exists():
+            shutil.copytree(feeds_dir, stage, symlinks=True)
+        else:
+            stage.mkdir()
+        for key, xml, model in pairs:
+            if not KEY_RE.fullmatch(key):
+                raise RestoreError("unsafe feed key")
+            for suffix, data in ((".xml", xml), (".json", model)):
+                payload = root / "payload"
+                payload.write_bytes(data)
+                os.replace(payload, stage / f"feed_{key}{suffix}")
+        if feeds_dir.exists():
+            os.replace(feeds_dir, backup)
+        try:
+            os.replace(stage, feeds_dir)
+        except BaseException:
+            if backup.exists():
+                os.replace(backup, feeds_dir)
+            raise
+    finally:
+        # Keep the previous tree if rollback itself failed.
+        if not backup.exists() or feeds_dir.exists():
+            shutil.rmtree(root, ignore_errors=True)
 
 
 def main() -> int:
@@ -211,7 +235,7 @@ def main() -> int:
         enabled = load_active_publication_keys()
         count = restore(args.feeds_dir, args.base, args.workers, enabled_keys=enabled,
                         request_interval=args.request_interval)
-    except (RestoreError, requests.RequestException, ValueError) as exc:
+    except (RestoreError, OSError, ValueError) as exc:
         print(f"Published feed restore failed: {exc}", file=sys.stderr)
         return 1
     print(f"Restored {count} published feed pairs into {args.feeds_dir}")
