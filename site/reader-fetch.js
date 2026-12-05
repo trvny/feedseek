@@ -292,11 +292,20 @@
 
 
   const ICON_MAX_BYTES = 512 * 1024;
+  const ICON_CACHE_BYTES = 8 * 1024 * 1024;
   const ICON_RETRY_MS = 15000;
 
   /** Coalesce active consumers; expire failures and abort unused probes. */
-  function createFaviconResolver(probe, now = Date.now, retryMs = ICON_RETRY_MS) {
+  function createFaviconResolver(probe, now = Date.now, retryMs = ICON_RETRY_MS,
+                                  maxBytes = ICON_CACHE_BYTES) {
     const cache = new Map();
+    let cacheBytes = 0;
+    /** Release completed data URLs and candidate keys together. */
+    const remove = (key, entry) => {
+      if (cache.get(key) !== entry) return;
+      cache.delete(key);
+      cacheBytes -= entry.bytes;
+    };
     return (candidates, signal) => {
       if (signal?.aborted) return Promise.resolve("");
       const key = JSON.stringify(candidates);
@@ -304,7 +313,7 @@
       if (!entry || entry.until <= now() || entry.controller.signal.aborted) {
         const current = {
           until: Infinity, controller: new AbortController(),
-          consumers: new Set(), untracked: false, promise: null,
+          consumers: new Set(), untracked: false, promise: null, bytes: 0,
         };
         current.promise = (async () => {
           for (const url of candidates) {
@@ -317,16 +326,21 @@
           return "";
         })().then(source => {
           current.until = now() + (source ? 86400000 : retryMs);
-          if (current.controller.signal.aborted && cache.get(key) === current) {
-            cache.delete(key);
-          }
-          for (const [oldKey, old] of cache) {
-            if (cache.size <= 500) break;
-            if (old.until !== Infinity && oldKey !== key) cache.delete(oldKey);
+          if (cache.get(key) === current) {
+            if (current.controller.signal.aborted) {
+              remove(key, current);
+            } else {
+              current.bytes = 2 * (key.length + source.length);
+              cacheBytes += current.bytes;
+              for (const [oldKey, old] of cache) {
+                if (cache.size <= 500 && cacheBytes <= maxBytes) break;
+                if (old.until !== Infinity) remove(oldKey, old);
+              }
+            }
           }
           return source;
         });
-        cache.delete(key);
+        if (entry) remove(key, entry);
         cache.set(key, current);
         entry = current;
       }
@@ -342,7 +356,7 @@
         active.consumers.delete(signal);
         if (!active.untracked && !active.consumers.size && active.until === Infinity) {
           active.controller.abort();
-          if (cache.get(key) === active) cache.delete(key);
+          remove(key, active);
         }
       };
       signal.addEventListener("abort", release, { once: true });
@@ -354,10 +368,22 @@
     };
   }
 
+  // Admit one icon at a time into the shared feed queue.
+  let iconStartTail = Promise.resolve();
+  /** Feed refresh requests can enter between queued icons. */
+  function waitForIconSlot(signal) {
+    const slot = iconStartTail.then(() => pace(signal));
+    iconStartTail = slot.catch(() => undefined);
+    return slot;
+  }
+
   /** Read bounded image bytes from the managed endpoint; no second HTTP load. */
   async function managedIconSource(url, signal) {
-    await waitForFeedRequest(url, signal);
-    const response = await nativeFetch(url, {
+    const target = resolveFetchUrl(url);
+    if (guardedHosts.has(new URL(target, document.baseURI).hostname)) {
+      await waitForIconSlot(signal);
+    }
+    const response = await nativeFetch(target, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
       credentials: "omit",
     });
@@ -395,8 +421,9 @@
 
   /** Decode before display; external source assets need not support CORS. */
   async function probeFavicon(url, signal) {
-    const source = guardedHosts.has(new URL(url, document.baseURI).hostname)
-      ? await managedIconSource(url, signal) : url;
+    const target = resolveFetchUrl(url);
+    const source = guardedHosts.has(new URL(target, document.baseURI).hostname)
+      ? await managedIconSource(target, signal) : target;
     if (!source || signal.aborted) return "";
     return new Promise(resolve => {
       const image = new Image();
@@ -423,6 +450,33 @@
   const iconJobs = new Map();
   let iconObserver = null;
   let iconCleanup = null;
+  let legacySweepScheduled = false;
+  let legacyListeners = false;
+
+  /** Start a queued icon once. */
+  function startIcon(image) {
+    const job = iconJobs.get(image);
+    if (!job || job.started || !image.isConnected) return;
+    job.started = true;
+    iconObserver?.unobserve(image);
+    job.load();
+  }
+
+  /** Older browsers: check proximity on scroll, resize and DOM changes. */
+  function scheduleLegacyIcons() {
+    if (legacySweepScheduled) return;
+    legacySweepScheduled = true;
+    requestAnimationFrame(() => {
+      legacySweepScheduled = false;
+      pruneIcons();
+      for (const [image, job] of iconJobs) {
+        if (job.started) continue;
+        const rect = image.getBoundingClientRect();
+        if (rect.width && rect.height && rect.bottom >= -200
+            && rect.top <= window.innerHeight + 200) startIcon(image);
+      }
+    });
+  }
 
   /** Abort jobs whose Reader cards were replaced before their requests start. */
   function pruneIcons() {
@@ -461,20 +515,27 @@
         }
       });
     };
-    iconJobs.set(image, { controller, load });
+    iconJobs.set(image, { controller, load, started: false });
     if (!iconCleanup && typeof MutationObserver === "function" && document.body) {
-      iconCleanup = new MutationObserver(pruneIcons);
+      iconCleanup = new MutationObserver(() => {
+        pruneIcons();
+        if (legacyListeners) scheduleLegacyIcons();
+      });
       iconCleanup.observe(document.body, { childList: true, subtree: true });
     }
     if (typeof IntersectionObserver !== "function") {
-      Promise.resolve().then(() => load());
+      if (!legacyListeners) {
+        legacyListeners = true;
+        window.addEventListener("scroll", scheduleLegacyIcons, { capture: true, passive: true });
+        window.addEventListener("resize", scheduleLegacyIcons);
+        document.addEventListener("input", scheduleLegacyIcons);
+      }
+      scheduleLegacyIcons();
       return;
     }
     iconObserver ??= new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        iconObserver.unobserve(entry.target);
-        iconJobs.get(entry.target)?.load();
+        if (entry.isIntersecting) startIcon(entry.target);
       }
     }, { rootMargin: "200px" });
     iconObserver.observe(image);
