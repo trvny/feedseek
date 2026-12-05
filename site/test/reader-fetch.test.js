@@ -424,3 +424,17 @@ test("cancelled favicon work does not advance to fallback candidates", async () 
   assert.equal(await result, "");
   assert.deepEqual(seen, ["one"]);
 });
+
+test("favicon cache evicts completed data URLs by byte budget", async () => {
+  const { createFaviconResolver } = makeContext(() => { throw Error("Unexpected fetch"); }).FeedseekReaderUtils;
+  const seen = [];
+  const resolve = createFaviconResolver(url => {
+    seen.push(url);
+    return Promise.resolve("data:image/png;base64," + "A".repeat(48));
+  }, Date.now, 15000, 200);
+  await resolve(["a"]);
+  await resolve(["b"]);
+  await resolve(["b"]);
+  await resolve(["a"]);
+  assert.deepEqual(seen, ["a", "b", "a"]);
+});
