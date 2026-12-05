@@ -156,36 +156,61 @@ class RestorePublishedFeedsTests(unittest.TestCase):
             MODULE.catalog_entries(unsafe, BASE)
 
     def test_rate_limit_retry(self):
-        """Respect Retry-After before retrying."""
+        """Real pacer honors cooldown and spacing with a controlled clock."""
         session = MODULE.requests.Session()
         pacer = MODULE.RequestPacer()
-        with patch.object(session, "get", side_effect=[
-            FakeResponse(429, b"", {"Retry-After": "3"}), FakeResponse(200, XML)
-        ]) as get, patch.object(pacer, "wait") as wait, patch.object(pacer, "defer") as defer:
+        now = [100.0]
+        starts = []
+        responses = iter([FakeResponse(429, b"", {"Retry-After": "3"}),
+                          FakeResponse(200, XML), FakeResponse(200, MODEL)])
+
+        def get(*args, **kwargs):
+            starts.append(now[0])
+            return next(responses)
+
+        def sleep(delay):
+            now[0] += delay
+
+        with (
+            patch.object(session, "get", side_effect=get),
+            patch.object(MODULE.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(MODULE.time, "sleep", side_effect=sleep),
+        ):
             self.assertEqual(MODULE._get(session, BASE + "alpha.xml", pacer), XML)
-            self.assertEqual(get.call_count, 2)
-            self.assertEqual(wait.call_count, 2)
-            defer.assert_called_once_with(3)
+            self.assertEqual(MODULE._get(session, BASE + "alpha.json", pacer), MODEL)
+        self.assertEqual(starts, [100.0, 103.0, 103.0 + MODULE.DEFAULT_REQUEST_INTERVAL])
 
     def test_long_retry_after_fails_closed(self):
         """Stop when the cooldown exceeds the budget."""
-        session = MODULE.requests.Session()
-        pacer = MODULE.RequestPacer()
-        with patch.object(session, "get", return_value=FakeResponse(429, b"", {"Retry-After": "120"})) as get:
-            with self.assertRaisesRegex(MODULE.RestoreError, "429"):
-                MODULE._get(session, BASE, pacer)
-            self.assertEqual(get.call_count, 1)
-            with self.assertRaises(MODULE.RestoreError):
-                pacer.wait()
+        for header in ("120", "9" * 400):
+            with self.subTest(header=header):
+                session = MODULE.requests.Session()
+                pacer = MODULE.RequestPacer()
+                with patch.object(session, "get", return_value=FakeResponse(
+                    429, b"", {"Retry-After": header}
+                )) as get:
+                    with self.assertRaisesRegex(MODULE.RestoreError, "429"):
+                        MODULE._get(session, BASE, pacer)
+                    with self.assertRaises(MODULE.RestoreError):
+                        MODULE._get(session, BASE, pacer)
+                    self.assertEqual(get.call_count, 1)
 
     def test_bounded_retries(self):
         """Stop after the configured retry count."""
         session = MODULE.requests.Session()
         pacer = MODULE.RequestPacer()
-        with patch.object(session, "get", return_value=FakeResponse(429, b"")) as get, patch.object(pacer, "wait"), patch.object(pacer, "defer"):
+        with (
+            patch.object(session, "get", return_value=FakeResponse(429, b"")) as get,
+            patch.object(MODULE.time, "sleep"),
+        ):
             with self.assertRaisesRegex(MODULE.RestoreError, "429"):
                 MODULE._get(session, BASE, pacer)
             self.assertEqual(get.call_count, MODULE.MAX_RATE_RETRIES + 1)
+
+    def test_naive_http_date_is_utc(self):
+        """Interpret the obsolete asctime HTTP-date form as UTC."""
+        with patch.object(MODULE.time, "time", return_value=784111777):
+            self.assertEqual(MODULE.retry_delay("Sun Nov  6 08:49:42 1994", 0), 5)
 
 
 if __name__ == "__main__":
