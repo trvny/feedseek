@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import BinaryIO, cast
 from urllib.parse import quote
 
+from jsonschema import Draft202012Validator
+
 from backup_r2_cache import upload_archive
 from restore_cache_archive import _BoundedReader
 from restore_published_feeds import (
@@ -81,6 +83,8 @@ def read_pairs(
     missing = keys - set(row_keys)
     if missing:
         raise RestoreError("snapshot lacks active feeds: " + ", ".join(sorted(missing)))
+    schema_path = ROOT / "docs/schemas/model-feed.v1.schema.json"
+    schema = Draft202012Validator(json.loads(schema_path.read_bytes()))
     pairs = []
     for key, xml_url, json_url in rows:
         if key not in keys:
@@ -92,9 +96,10 @@ def read_pairs(
         count = len(_find_entries(parse_feed_xml(xml).getroot()))
         if count == 0:
             raise RestoreError(f"snapshot contains empty feed: {key}")
-        result = validate_model_payload(
-            Path(f"feed_{key}.json"), json.loads(model), expected_count=count
-        )
+        doc = json.loads(model)
+        if not schema.is_valid(doc) or doc["source_key"] != key:
+            raise RestoreError(f"{key}: Model Feed schema or source key mismatch")
+        result = validate_model_payload(Path(f"feed_{key}.json"), doc, expected_count=count)
         if result["status"] != "OK":
             raise RestoreError(f"{key}: {result['message']}")
         pairs.append((key, xml, model))

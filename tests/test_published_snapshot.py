@@ -19,7 +19,10 @@ from restore_published_feeds import RestoreError, write_pairs  # noqa: E402
 XML = b'<rss version="2.0"><channel><title>Alpha</title><item><title>A</title></item></channel></rss>'
 MODEL = json.dumps({
     "format": "feedseek-model-feed", "version": 1,
-    "items": [{"id": "a", "text": "A", "text_kind": "title"}],
+    "source_key": "alpha", "title": "Alpha",
+    "feed_url": "https://rss.bartek.lol/alpha.json",
+    "source_feed": "https://rss.bartek.lol/alpha.xml",
+    "items": [{"id": "a", "title": "A", "text": "A", "text_kind": "title"}],
 }).encode()
 
 
@@ -153,6 +156,10 @@ class PublishedSnapshotTests(unittest.TestCase):
                 b'{"format":"feedseek-model-feed","version":2,"items":[]}',
                 b'{"format":"feedseek-model-feed","version":1,"items":[]}',
                 b'{"format":"feedseek-model-feed","version":1,"items":[{}]}',
+                json.dumps({**json.loads(MODEL), "source_key": "beta"}).encode(),
+                json.dumps({**json.loads(MODEL), "items": [
+                    {"id": "a", "text": "A", "text_kind": "title"}
+                ]}).encode(),
             ):
                 with self.subTest(model=model):
                     files = [(name, model if name == "./alpha.json" else data)
