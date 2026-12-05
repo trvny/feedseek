@@ -195,7 +195,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--feeds-dir", type=Path, default=ROOT / "feeds")
     parser.add_argument("--base", default=os.getenv("FEEDSEEK_PUBLIC_BASE", DEFAULT_BASE))
-    parser.add_argument("--workers", type=int, default=8, help="Pair validation workers; HTTP is serial")
+    parser.add_argument(
+        "--workers", type=int, default=8, help="Pair validation workers; HTTP is serial"
+    )
     parser.add_argument(
         "--request-interval", type=float, default=DEFAULT_REQUEST_INTERVAL,
         help="Minimum seconds between request starts"

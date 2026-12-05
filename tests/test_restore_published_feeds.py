@@ -269,17 +269,29 @@ class RestorePublishedFeedsTests(unittest.TestCase):
                 raise AssertionError("request release timed out")
             return FakeResponse(429, b"", {"Retry-After": "120"})
 
-        def second_request():
-            """Queue a competing request."""
-            queued.set()
-            return MODULE._get(session, BASE + "beta.xml", pacer)
+        lock = pacer.lock
+
+        class ObservedLock:
+            """Expose contention without replacing the underlying lock."""
+
+            def __enter__(self):
+                if not lock.acquire(blocking=False):
+                    queued.set()
+                    if not lock.acquire(timeout=5):
+                        raise AssertionError("lock acquisition timed out")
+                return self
+
+            def __exit__(self, *_exc):
+                lock.release()
+
+        pacer.lock = ObservedLock()
 
         with patch.object(session, "get", side_effect=respond) as get:
             with ThreadPoolExecutor(max_workers=2) as pool:
                 first = pool.submit(MODULE._get, session, BASE + "alpha.xml", pacer)
                 try:
                     self.assertTrue(entered.wait(5))
-                    second = pool.submit(second_request)
+                    second = pool.submit(MODULE._get, session, BASE + "beta.xml", pacer)
                     self.assertTrue(queued.wait(5))
                 finally:
                     release.set()
