@@ -12,11 +12,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin
 
 import requests
@@ -31,6 +35,8 @@ PUBLIC_BASE = "https://rss.bartek.lol/"
 KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 MAX_FILE_BYTES = 32 * 1024 * 1024
 TIMEOUT_S = 30
+MAX_RETRY_AFTER_S = 60
+MAX_RATE_RETRIES = 3
 USER_AGENT = "feedseek-restore/1.0 (+https://github.com/trvny/feedseek)"
 
 
@@ -38,8 +44,62 @@ class RestoreError(RuntimeError):
     """Published state could not be restored completely."""
 
 
-def _get(session: requests.Session, url: str) -> bytes:
-    response = session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+class RequestPacer:
+    """Shared request-start spacing and 429 cooldown across restore workers."""
+
+    def __init__(self, interval: float = 0):
+        self.interval = interval
+        self.next_start = 0.0
+        self.lock = threading.Lock()
+        self.stopped = False
+
+    def wait(self) -> None:
+        while True:
+            with self.lock:
+                if self.stopped:
+                    raise RestoreError("publisher rate limit exhausted")
+                now = time.monotonic()
+                delay = self.next_start - now
+                if delay <= 0:
+                    self.next_start = now + self.interval
+                    return
+            time.sleep(delay)
+
+    def defer(self, seconds: float) -> None:
+        with self.lock:
+            self.next_start = max(self.next_start, time.monotonic() + seconds)
+
+    def stop(self) -> None:
+        with self.lock:
+            self.stopped = True
+
+
+def retry_delay(header: str | None, attempt: int) -> float:
+    if header:
+        try:
+            delay = float(header)
+        except ValueError:
+            try:
+                delay = parsedate_to_datetime(header).timestamp() - time.time()
+            except (TypeError, ValueError, OverflowError):
+                delay = 2 ** (attempt + 1)
+        if math.isfinite(delay):
+            return max(1.0, delay)
+    return 2 ** (attempt + 1)
+
+
+def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
+    for attempt in range(MAX_RATE_RETRIES + 1):
+        pacer.wait()
+        response = session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+        if response.status_code != 429:
+            break
+        delay = retry_delay(response.headers.get("Retry-After"), attempt)
+        # Fail closed rather than retry sooner than the publisher requests.
+        if delay > MAX_RETRY_AFTER_S or attempt == MAX_RATE_RETRIES:
+            pacer.stop()
+            break
+        pacer.defer(delay)
     if response.status_code != 200:
         raise RestoreError(f"GET {url} returned {response.status_code}")
     body = response.content
@@ -93,12 +153,15 @@ def _check_pair(key: str, xml: bytes, model: bytes) -> None:
 
 def restore(
     feeds_dir: Path, base: str = DEFAULT_BASE, workers: int = 8,
-    *, enabled_keys: set[str] | None = None,
+    *, enabled_keys: set[str] | None = None, request_interval: float = 0,
 ) -> int:
     """Restore active published pairs atomically; ignore retired catalog rows."""
+    if workers < 1 or not math.isfinite(request_interval) or not 0 <= request_interval <= 5:
+        raise ValueError("invalid restore concurrency or request interval")
+    pacer = RequestPacer(request_interval)
     base = base.rstrip("/") + "/"
     with requests.Session() as session:
-        catalog = json.loads(_get(session, urljoin(base, "model-feeds.json")))
+        catalog = json.loads(_get(session, urljoin(base, "model-feeds.json"), pacer))
         entries = catalog_entries(catalog, base)
         if enabled_keys is not None:
             entries = [entry for entry in entries if entry[0] in enabled_keys]
@@ -107,7 +170,7 @@ def restore(
 
         def fetch(entry: tuple[str, str, str]) -> tuple[str, bytes, bytes]:
             key, xml_url, json_url = entry
-            xml, model = _get(session, xml_url), _get(session, json_url)
+            xml, model = _get(session, xml_url, pacer), _get(session, json_url, pacer)
             _check_pair(key, xml, model)
             return key, xml, model
 
@@ -129,10 +192,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--feeds-dir", type=Path, default=ROOT / "feeds")
     parser.add_argument("--base", default=os.getenv("FEEDSEEK_PUBLIC_BASE", DEFAULT_BASE))
+    parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--request-interval", type=float, default=0, help="Minimum seconds between request starts")
     args = parser.parse_args()
     try:
         enabled = load_active_publication_keys()
-        count = restore(args.feeds_dir, args.base, enabled_keys=enabled)
+        count = restore(args.feeds_dir, args.base, args.workers, enabled_keys=enabled,
+                        request_interval=args.request_interval)
     except (RestoreError, requests.RequestException, ValueError) as exc:
         print(f"Published feed restore failed: {exc}", file=sys.stderr)
         return 1
