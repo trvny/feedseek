@@ -26,6 +26,7 @@ def catalog(*keys):
 
 
 class FakeResponse:
+    """Minimal HTTP response stub."""
     def __init__(self, status, body, headers=None):
         self.status_code = status
         self.content = body
@@ -33,6 +34,7 @@ class FakeResponse:
 
 
 def fake_get(files):
+    """Serve fixture bytes by URL."""
     def get(self, url, **kwargs):
         body = files.get(url)
         return FakeResponse(200, body) if body is not None else FakeResponse(404, b"")
@@ -154,6 +156,7 @@ class RestorePublishedFeedsTests(unittest.TestCase):
             MODULE.catalog_entries(unsafe, BASE)
 
     def test_rate_limit_retry(self):
+        """Respect Retry-After before retrying."""
         session = MODULE.requests.Session()
         pacer = MODULE.RequestPacer()
         with patch.object(session, "get", side_effect=[
@@ -165,6 +168,7 @@ class RestorePublishedFeedsTests(unittest.TestCase):
             defer.assert_called_once_with(3)
 
     def test_long_retry_after_fails_closed(self):
+        """Stop when the cooldown exceeds the budget."""
         session = MODULE.requests.Session()
         pacer = MODULE.RequestPacer()
         with patch.object(session, "get", return_value=FakeResponse(429, b"", {"Retry-After": "120"})) as get:
@@ -175,6 +179,7 @@ class RestorePublishedFeedsTests(unittest.TestCase):
                 pacer.wait()
 
     def test_bounded_retries(self):
+        """Stop after the configured retry count."""
         session = MODULE.requests.Session()
         pacer = MODULE.RequestPacer()
         with patch.object(session, "get", return_value=FakeResponse(429, b"")) as get, patch.object(pacer, "wait"), patch.object(pacer, "defer"):
