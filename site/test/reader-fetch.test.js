@@ -348,3 +348,40 @@ test("protected requests start at paced intervals and aborted jobs skip slots", 
   ]);
   assert.deepEqual(starts, [0, 500, 1000]);
 });
+
+test("favicon requests coalesce and successful candidates are reused", async () => {
+  const { createFaviconResolver } = makeContext(() => {}).FeedseekReaderUtils;
+  const seen = [];
+  const resolve = createFaviconResolver(async url => {
+    seen.push(url);
+    return url === "second";
+  });
+  const first = resolve(["first", "second"]);
+  assert.equal(first, resolve(["first", "second"]));
+  assert.equal(await first, "second");
+  assert.equal(await resolve(["first", "second"]), "second");
+  assert.deepEqual(seen, ["first", "second"]);
+});
+
+test("favicon failures expire and the original source is retried", async () => {
+  const { createFaviconResolver } = makeContext(() => {}).FeedseekReaderUtils;
+  let clock = 0;
+  let attempts = 0;
+  const resolve = createFaviconResolver(async () => ++attempts > 1, () => clock, 15000);
+  assert.equal(await resolve(["icon"]), "");
+  clock = 14999;
+  assert.equal(await resolve(["icon"]), "");
+  assert.equal(attempts, 1);
+  clock = 15000;
+  assert.equal(await resolve(["icon"]), "icon");
+  assert.equal(attempts, 2);
+});
+
+test("favicon resolver does not let one rejected probe block its fallbacks", async () => {
+  const { createFaviconResolver } = makeContext(() => {}).FeedseekReaderUtils;
+  const resolve = createFaviconResolver(async url => {
+    if (url === "broken") throw Error("offline");
+    return true;
+  });
+  assert.equal(await resolve(["broken", "working"]), "working");
+});

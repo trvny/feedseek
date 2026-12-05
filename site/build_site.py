@@ -393,8 +393,8 @@ def render_card(feed: dict, base: str) -> str:
     desc_id = "desc-" + str(feed["filename"])
     source_attr = html.escape(feed["source"], quote=True)
     candidates = favicon_candidates(feed)
-    favicon = html.escape(candidates[0], quote=True)
-    fallbacks = html.escape(json.dumps(candidates[1:]), quote=True)
+    favicon = html.escape(FAVICON_SVG, quote=True)
+    fallbacks = html.escape(json.dumps(candidates), quote=True)
     icon = (
         f'<img class="fav" src="{favicon}" data-fallbacks="{fallbacks}" '
         'alt="" loading="lazy" width="20" height="20">'
@@ -1057,6 +1057,7 @@ def build_index(feeds: list[dict], base: str) -> str:
     </footer>
   </main>
 
+  <script src="reader-fetch.js"></script>
   <script>
     const search = document.getElementById('search');
     const cards = Array.from(document.querySelectorAll('.card'));
@@ -1089,15 +1090,10 @@ def build_index(feeds: list[dict], base: str) -> str:
       empty.hidden = n !== 0;
       requestAnimationFrame(refreshDescriptionToggles);
     }});
-    document.addEventListener('error', (event) => {{
-      const image = event.target;
-      if (!(image instanceof HTMLImageElement) || !image.matches('.fav[data-fallbacks]')) return;
-      let fallbacks = [];
-      try {{ fallbacks = JSON.parse(image.dataset.fallbacks || '[]'); }} catch (_) {{}}
-      const next = fallbacks.shift();
-      image.dataset.fallbacks = JSON.stringify(fallbacks);
-      if (next) image.src = next;
-    }}, true);
+    document.querySelectorAll('.fav[data-fallbacks]').forEach(image => {{
+      const candidates = JSON.parse(image.dataset.fallbacks || '[]');
+      window.FeedseekReaderUtils.loadFavicon(image, candidates, image.src);
+    }});
     document.addEventListener('click', async (e) => {{
       const expand = e.target.closest('[data-expand-desc]');
       if (expand) {{
@@ -1556,6 +1552,7 @@ def main() -> None:
 
     (OUT_DIR / "site.webmanifest").write_text(WEBMANIFEST, encoding="utf-8")
     shutil.copy2(SITE_DIR / "webmcp.js", OUT_DIR / "webmcp.js")
+    shutil.copy2(SITE_DIR / "reader-fetch.js", OUT_DIR / "reader-fetch.js")
     shutil.copy2(SITE_DIR / "meme-widget.html", OUT_DIR / "meme-widget.html")
     (OUT_DIR / "subscriptions.opml").write_text(build_opml(feeds, base), encoding="utf-8")
     (OUT_DIR / "model-feeds.json").write_text(build_model_feed_catalog(all_feeds, base), encoding="utf-8")
