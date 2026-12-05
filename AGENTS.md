@@ -2,7 +2,7 @@
 
 - `feed_generators/`: Python generators and shared feed helpers.
 - `feeds.yaml`: source registry.
-- `feeds/`: generated output, untracked; published on Pages only and restored from there before generation (`tools/restore_published_feeds.py`). `cache/`: local generated state restored from R2, untracked.
+- `feeds/`: generated output, untracked; published on Pages and restored from there before generation (`tools/restore_published_feeds.py`). `cache/`: local generated state restored from R2, untracked.
 - `site/`: static site and reader.
 - `feeds-proxy/`: supporting Cloudflare Worker; stays in this repo.
 - `plugins/feedseek/`: installable plugin and canonical discovery skill.
@@ -29,6 +29,7 @@
 ## Cloudflare
 
 - Cloudflare Workers Builds deploys `feeds-proxy` from `feeds-proxy/`; GitHub Actions only checks it.
+- Published-site backup: same private R2 bucket, `snapshots/published-site.tar.gz`; exact artifact after successful main Pages deployment. Recovery helper: `tools/published_snapshot.py restore`. Read-only recovery; no automatic publication switch.
 - Durable generation cache: private R2 bucket `feedseek-cache`, object `snapshots/cache.tar.gz`. Keep storage contract stable. Missing or unreadable durable state must fail closed; never auto-rebuild accumulator history from partial live-source refresh.
 - `.github/workflows/deploy-cloudflare-pages.yml` is a dormant direct-upload fallback. No `feedseek` Pages project is currently provisioned, so using it requires an explicit Pages setup first.
 - GitHub rename/transfer alone does not justify recreating KV/R2/D1 resources. After repo identity changes, verify Workers Builds Git connection; displayed slug alone proves neither survival nor breakage.

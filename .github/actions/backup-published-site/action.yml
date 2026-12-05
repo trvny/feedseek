@@ -1,0 +1,43 @@
+name: Back up published site
+description: Store the exact successfully deployed Pages artifact in private R2.
+inputs:
+  api-token:
+    description: R2 upload token
+    required: true
+  account-id:
+    description: Cloudflare account ID
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Download exact deployed Pages artifact
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: github-pages
+        path: ${{ runner.temp }}/published-site
+
+    - name: Install uv and Python
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        enable-cache: false
+        python-version: "3.15"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      with:
+        node-version: 24
+        package-manager-cache: false
+
+    - name: Install locked Wrangler
+      working-directory: feeds-proxy
+      shell: bash
+      run: npm ci
+
+    - name: Back up published site
+      shell: bash
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.api-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account-id }}
+      run: >-
+        uv run --locked tools/published_snapshot.py backup
+        --archive "$RUNNER_TEMP/published-site/artifact.tar"
