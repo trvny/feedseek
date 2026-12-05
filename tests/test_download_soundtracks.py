@@ -115,6 +115,7 @@ class DownloadSoundtracksTests(unittest.TestCase):
         )
 
     def test_fetch_falls_back_to_proxy_outside_actions(self):
+        """Local direct failure falls back to the canonical proxy."""
         with (
             patch.dict(os.environ, {"GITHUB_ACTIONS": ""}),
             patch.object(download_soundtracks, "get_html", side_effect=[None, "proxied"]) as fetch,
