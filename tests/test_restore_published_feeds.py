@@ -27,6 +27,7 @@ def catalog(*keys):
 
 class FakeResponse:
     """Minimal HTTP response stub."""
+
     def __init__(self, status, body, headers=None):
         self.status_code = status
         self.content = body
@@ -165,10 +166,12 @@ class RestorePublishedFeedsTests(unittest.TestCase):
                           FakeResponse(200, XML), FakeResponse(200, MODEL)])
 
         def get(*args, **kwargs):
+            """Record request start against fake clock."""
             starts.append(now[0])
             return next(responses)
 
         def sleep(delay):
+            """Advance fake clock."""
             now[0] += delay
 
         with (
@@ -211,6 +214,42 @@ class RestorePublishedFeedsTests(unittest.TestCase):
         """Interpret the obsolete asctime HTTP-date form as UTC."""
         with patch.object(MODULE.time, "time", return_value=784111777):
             self.assertEqual(MODULE.retry_delay("Sun Nov  6 08:49:42 1994", 0), 5)
+
+    def test_restore_interval_validation(self):
+        """Reject invalid request pacing before making network requests."""
+        with tempfile.TemporaryDirectory() as tmp, patch.object(MODULE.requests.Session, "get") as get:
+            for interval in (-1, 6, float("nan"), float("inf")):
+                with self.subTest(interval=interval), self.assertRaises(ValueError):
+                    MODULE.restore(Path(tmp), BASE, request_interval=interval)
+            get.assert_not_called()
+
+    def test_restore_custom_interval(self):
+        """Pass explicit pacing through catalog and pair downloads."""
+        files = {
+            f"{BASE}model-feeds.json": json.dumps(catalog("alpha")).encode(),
+            f"{BASE}alpha.xml": XML,
+            f"{BASE}alpha.json": MODEL,
+        }
+        now = [100.0]
+        starts = []
+
+        def get(_session, url, **kwargs):
+            """Serve fixture and record request time."""
+            starts.append(now[0])
+            return FakeResponse(200, files[url])
+
+        def sleep(delay):
+            """Advance fake clock."""
+            now[0] += delay
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(MODULE.requests.Session, "get", get),
+            patch.object(MODULE.time, "monotonic", side_effect=lambda: now[0]),
+            patch.object(MODULE.time, "sleep", side_effect=sleep),
+        ):
+            self.assertEqual(MODULE.restore(Path(tmp), BASE, workers=1, request_interval=1), 1)
+        self.assertEqual(starts, [100.0, 101.0, 102.0])
 
 
 if __name__ == "__main__":
