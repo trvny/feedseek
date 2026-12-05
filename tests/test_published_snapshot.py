@@ -98,6 +98,7 @@ class PublishedSnapshotTests(unittest.TestCase):
             target.write_bytes(b"fixture")
             with (
                 patch.dict("os.environ", env),
+                patch("published_snapshot.shutil.which", return_value=str(target.resolve())),
                 patch("published_snapshot.subprocess.run", return_value=CompletedProcess(
                     [], 0, stdout="200", stderr=""
                 )) as run,
@@ -105,7 +106,9 @@ class PublishedSnapshotTests(unittest.TestCase):
                 download_snapshot("feedseek-cache", "snapshots/published-site.tar.gz", target)
             command = run.call_args.args[0]
             self.assertIn("aws:amz:auto:s3", command)
+            self.assertNotIn(env["FEEDSEEK_R2_ACCESS_KEY_ID"], " ".join(command))
             self.assertNotIn(env["FEEDSEEK_R2_SECRET_ACCESS_KEY"], " ".join(command))
+            self.assertIn(env["FEEDSEEK_R2_ACCESS_KEY_ID"], run.call_args.kwargs["input"])
             self.assertIn(env["FEEDSEEK_R2_SECRET_ACCESS_KEY"], run.call_args.kwargs["input"])
 
     def test_restore_rolls_back_failed_install(self):
@@ -123,9 +126,11 @@ class PublishedSnapshotTests(unittest.TestCase):
                     raise OSError("injected swap failure")
                 return replace(source, target)
 
-            with patch("restore_published_feeds.os.replace", side_effect=fail_stage):
-                with self.assertRaisesRegex(OSError, "injected swap failure"):
-                    write_pairs(root, [("alpha", XML, MODEL)])
+            with (
+                patch("restore_published_feeds.os.replace", side_effect=fail_stage),
+                self.assertRaisesRegex(OSError, "injected swap failure"),
+            ):
+                write_pairs(root, [("alpha", XML, MODEL)])
             self.assertEqual((root / "feed_alpha.xml").read_bytes(), b"old xml")
             self.assertEqual((root / "feed_alpha.json").read_bytes(), b"old json")
 

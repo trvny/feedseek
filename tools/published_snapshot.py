@@ -70,8 +70,8 @@ def read_pairs(
                 with payload:
                     files[name] = payload.read()
         # Consume gzip footer and enforce the total limit even beyond tar EOF.
-        while bounded.read(64 * 1024):
-            pass
+        with open(os.devnull, "wb") as sink:
+            shutil.copyfileobj(bounded, sink, length=64 * 1024)
 
     catalog = json.loads(files.get("model-feeds.json", b""))
     rows = catalog_entries(catalog, DEFAULT_BASE)
@@ -92,7 +92,9 @@ def read_pairs(
         count = len(_find_entries(parse_feed_xml(xml).getroot()))
         if count == 0:
             raise RestoreError(f"snapshot contains empty feed: {key}")
-        result = validate_model_payload(Path(f"feed_{key}.json"), json.loads(model), expected_count=count)
+        result = validate_model_payload(
+            Path(f"feed_{key}.json"), json.loads(model), expected_count=count
+        )
         if result["status"] != "OK":
             raise RestoreError(f"{key}: {result['message']}")
         pairs.append((key, xml, model))
@@ -125,10 +127,13 @@ def download_snapshot(bucket: str, key: str, destination: Path) -> None:
     ):
         raise RestoreError("R2 recovery requires valid account and bucket read credentials")
     url = f"https://{account}.r2.cloudflarestorage.com/{quote(bucket, safe='')}/{quote(key)}"
+    curl = shutil.which("curl")
+    if curl is None or not Path(curl).is_absolute():
+        raise RestoreError("curl with SigV4 support is required")
     # Fixed executable/flags; account validated, paths encoded, no shell.
     result = subprocess.run(
         [
-            "curl", "--disable", "--config", "-", "--aws-sigv4", "aws:amz:auto:s3",
+            curl, "--disable", "--config", "-", "--aws-sigv4", "aws:amz:auto:s3",
             "--fail", "--silent", "--show-error", "--globoff", "--proto", "=https",
             "--connect-timeout", "15", "--max-time", "300",
             "--max-filesize", str(MAX_ARCHIVE_BYTES), "--output", str(destination),
@@ -169,7 +174,9 @@ def main() -> int:
                 pairs = read_pairs(args.archive or snapshot, keys, compressed=True)
                 write_pairs(args.feeds_dir, pairs)
                 print(f"Restored {len(pairs)} published feed pairs from snapshot.")
-    except (OSError, EOFError, RuntimeError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
+    except (
+        OSError, EOFError, RuntimeError, ValueError, tarfile.TarError, subprocess.SubprocessError
+    ) as exc:
         print(f"Publication snapshot failed: {exc}", file=sys.stderr)
         return 1
     return 0
