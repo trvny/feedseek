@@ -22,7 +22,7 @@ logger = setup_logging()
 
 FEED_NAME = "download-soundtracks"
 BLOG_URL = "https://download-soundtracks.com/"
-PROXY_URL = "https://feeds.trfny.com/download-soundtracks"
+PROXY_URL = "https://feeds.bartek.lol/download-soundtracks"
 MAX_ENTRIES = 250
 MAX_PAGES = 25
 MAX_STALE_PAGES = 2
