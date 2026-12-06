@@ -81,9 +81,12 @@ class CheckoutScopeTests(unittest.TestCase):
         self.assertEqual(options["sparse-checkout"].splitlines(), ["site"])
         self.assertIs(options["persist-credentials"], False)
 
-    def test_worker_ci_needs_only_feeds_proxy(self):
+    def test_worker_ci_needs_proxy_and_canonical_skill(self):
         options = self.checkout_options("worker-ci.yml")
-        self.assertEqual(options["sparse-checkout"].splitlines(), ["feeds-proxy"])
+        self.assertEqual(
+            options["sparse-checkout"].splitlines(),
+            ["feeds-proxy", "plugins/feedseek/skills/feedseek-discovery"],
+        )
         self.assertIs(options["persist-credentials"], False)
 
 

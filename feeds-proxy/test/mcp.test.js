@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-import { htmlToText, legacyTextToText, mcpResponse, parseWhen } from "../src/mcp.js";
+import { htmlToText, legacyTextToText, mcpResponse, parseWhen, recentEntries } from "../src/mcp.js";
 
 const call = (method, params = {}, id = 1, protocol = "2026-07-28", headers = {}) =>
   mcpResponse(
@@ -174,7 +176,7 @@ test("negotiates initialize and advertises tool capability", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.result.protocolVersion, "2026-07-28");
   assert.equal(body.result.resultType, "complete");
-  assert.deepEqual(body.result.capabilities, { tools: {}, resources: {} });
+  assert.deepEqual(body.result.capabilities, { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } });
 });
 
 test("legacy initialize offers a supported handshake version when the requested version is unknown", async () => {
@@ -242,7 +244,7 @@ test("modern tools/list includes cache metadata", async () => {
   assert.equal(body.result.resultType, "complete");
   assert.equal(body.result.cacheScope, "public");
   assert.ok(Number.isInteger(body.result.ttlMs));
-  assert.deepEqual(body.result.tools.map((tool) => tool.name), ["search", "fetch", "recent", "feedseek_reader_open", "list_feeds"]);
+  assert.deepEqual(body.result.tools.map((tool) => tool.name), ["search", "fetch", "recent", "feedseek_reader_open", "list_feeds", "feedseek_skill"]);
   for (const tool of body.result.tools) {
     assert.equal(tool.annotations.readOnlyHint, true);
     assert.equal(tool.annotations.destructiveHint, false);
@@ -254,7 +256,7 @@ test("legacy tools/list remains compatible", async () => {
   const body = await (await call("tools/list", {}, 1, "2025-11-25", { "mcp-method": "tools/list" })).json();
   assert.equal(body.result.resultType, undefined);
   assert.equal(body.result.ttlMs, undefined);
-  assert.equal(body.result.tools.length, 5);
+  assert.equal(body.result.tools.length, 6);
   const headerless = await call("tools/list", {}, 1, "");
   assert.equal(headerless.headers.get("mcp-protocol-version"), "2025-03-26");
   assert.ok(!Object.hasOwn((await headerless.json()).result, "resultType"));
@@ -610,5 +612,80 @@ test("list_feeds discovers published sources independently of the recent index",
     assert.equal(last.feeds[0].key, "other-ai");
     assert.equal(last.next_offset, null);
     assert.equal((await list({ offset: -1 })).isError, true);
+  });
+});
+
+test("native skill and fallback serve exact canonical bytes; Reader remains listed", async () => {
+  const uri = "skill://feedseek-discovery/SKILL.md";
+  const discovery = (await (await call("server/discover")).json()).result;
+  assert.deepEqual(discovery.capabilities.extensions["io.modelcontextprotocol/skills"], {});
+  const list = (await (await call("skills/list")).json()).result;
+  assert.equal(list.cacheScope, "public");
+  assert.equal(list.skills.length, 1);
+  const entry = list.skills[0];
+  assert.equal(entry.uri, uri);
+  assert.equal(entry.frontmatter.name, "feedseek-discovery");
+  assert.ok(entry.frontmatter.description);
+  const legacyList = (await (await call("skills/list", {}, 1, "2025-11-25")).json()).result;
+  assert.deepEqual(legacyList, { skills: [entry] });
+  const legacyGet = (await (await call("skills/get", { uri }, 1, "2025-11-25")).json()).result;
+  assert.deepEqual(legacyGet, { skill: entry });
+  const bytes = readFileSync(new URL("../../plugins/feedseek/skills/feedseek-discovery/SKILL.md", import.meta.url));
+  assert.deepEqual(entry.resources, [{ uri, digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, size: bytes.length }]);
+  assert.deepEqual((await (await call("skills/get", { uri })).json()).result.skill, entry);
+  const listed = (await (await call("resources/list")).json()).result.resources;
+  assert.deepEqual(listed.map(r => r.uri), ["ui://feedseek/reader/v1", uri]);
+  assert.equal(listed[1].description, entry.frontmatter.description);
+  const resource = (await (await call("resources/read", { uri })).json()).result.contents[0];
+  assert.deepEqual(Buffer.from(resource.text), bytes);
+  const legacy = (await (await call("resources/read", { uri }, 1, "2025-11-25")).json()).result;
+  assert.ok(!Object.hasOwn(legacy, "resultType"));
+  assert.deepEqual(legacy.contents, [resource]);
+  const fallback = (await (await call("tools/call", { name: "feedseek_skill" })).json()).result;
+  assert.deepEqual(fallback.structuredContent, { uri, text: resource.text });
+  assert.equal((await (await call("skills/get", { uri: "file:///etc/passwd" })).json()).error.code, -32602);
+  assert.equal((await (await call("skills/list", { cursor: "bad" })).json()).error.code, -32602);
+  assert.equal((await (await call("tools/call", { name: "feedseek_skill", arguments: { uri: "file:///etc/passwd" } })).json()).result.isError, true);
+});
+
+test("lean digest defaults and summary cap do not change Reader output", async () => {
+  const payload = { ...indexPayload, items: Array.from({ length: 60 }, (_, i) => ({
+    ...indexPayload.items[0], id: `entry-${i}`, summary: "📰".repeat(600),
+  })) };
+  await withFetch(() => Promise.resolve(new Response(JSON.stringify(payload))), async () => {
+    const run = async (name, args = {}) => (await (await call("tools/call", { name, arguments: args })).json()).result.structuredContent;
+    const recent = await run("recent");
+    assert.equal(recent.count, 15);
+    assert.equal(Array.from(recent.entries[0].summary).length, 500);
+    assert.ok(recent.entries[0].summary.endsWith("…"));
+    assert.equal((await run("recent", { limit: 60 })).count, 60);
+    const reader = await run("feedseek_reader_open");
+    assert.equal(reader.count, 50);
+    assert.equal(reader.entries[0].summary, payload.items[0].summary);
+    const api = await recentEntries({ limit: 1 });
+    assert.equal(api.entries[0].summary, payload.items[0].summary);
+    assert.ok(!Object.hasOwn(api.entries[0], "image"));
+  });
+});
+
+test("catalog defaults to ten sources; explicit pagination remains available", async () => {
+  const catalog = {
+    format: "feedseek-model-feed-catalog", version: 1,
+    feeds: Array.from({ length: 25 }, (_, i) => ({
+      key: `source-${i}`, title: `Source ${i}`, description: "", source_url: "https://example.com/",
+      feed_url: `https://rss.bartek.lol/source-${i}.xml`,
+      model_feed_url: `https://rss.bartek.lol/source-${i}.json`, entry_count: 2, updated_at: null,
+    })),
+  };
+  await withFetch(() => Promise.resolve(new Response(JSON.stringify(catalog))), async () => {
+    const run = async (args = {}) => (await (await call("tools/call", { name: "list_feeds", arguments: args })).json()).result.structuredContent;
+    const first = await run();
+    assert.equal(first.feeds.length, 10);
+    assert.equal(first.count, 25);
+    assert.equal(first.next_offset, 10);
+    const rest = await run({ limit: 20, offset: first.next_offset });
+    assert.equal(rest.feeds[0].key, "source-10");
+    assert.equal(rest.feeds.length, 15);
+    assert.equal(rest.next_offset, null);
   });
 });

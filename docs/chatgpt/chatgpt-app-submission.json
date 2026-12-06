@@ -67,6 +67,18 @@
         "open_world_justification": "Returns public source metadata and URLs without modifying external state.",
         "destructive_justification": "Cannot delete, overwrite or modify data."
       }
+    },
+    "feedseek_skill": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Reads one bundled public skill.",
+        "open_world_justification": "No network requests or external mutations.",
+        "destructive_justification": "Cannot modify data."
+      }
     }
   },
   "test_cases": [

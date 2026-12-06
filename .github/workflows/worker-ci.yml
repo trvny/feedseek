@@ -8,12 +8,14 @@ on:
     paths:
       - "feeds-proxy/**"
       - "!feeds-proxy/**/*.md"
+      - "plugins/feedseek/skills/feedseek-discovery/**"
       - ".github/workflows/worker-ci.yml"
   pull_request:
     branches: [main]
     paths:
       - "feeds-proxy/**"
       - "!feeds-proxy/**/*.md"
+      - "plugins/feedseek/skills/feedseek-discovery/**"
       - ".github/workflows/worker-ci.yml"
   workflow_dispatch:
 
@@ -34,6 +36,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             feeds-proxy
+            plugins/feedseek/skills/feedseek-discovery
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:

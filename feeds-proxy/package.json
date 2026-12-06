@@ -8,11 +8,15 @@
     "deploy": "wrangler deploy",
     "test": "node --test",
     "typecheck": "tsc --noEmit",
-    "check": "npm test && npm run typecheck && wrangler deploy --dry-run"
+    "check": "npm test && npm run typecheck && wrangler deploy --dry-run",
+    "build:skill": "node build-skill.mjs",
+    "pretest": "npm run build:skill",
+    "pretypecheck": "npm run build:skill"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261129.1",
     "typescript": "^7.0.2",
-    "wrangler": "^4.169.1"
+    "wrangler": "^4.169.1",
+    "js-yaml": "5.5.0"
   }
 }
