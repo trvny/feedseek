@@ -197,6 +197,22 @@ class SectionDiscoveryTests(unittest.TestCase):
             discover.main(["https://example.com/", "--sections", "0"])
         self.assertFalse(fetch.called)
 
+    def test_subscribe_feed_link_kept_and_encoded_article_dropped(self):
+        """Feed link with subscribe text kept; percent-encoded dated article dropped."""
+        page = """
+        <a href="/news/feed.xml">Subscribe</a>
+        <a href="/news/%32%30%32%36/launch">News</a>
+        <a href="/subscribe">Subscribe</a>
+        <a href="/subscribe/rss">RSS</a>
+        <a href="/sitemap.xml">Privacy</a>
+        <a href="/news/feed-back">Subscribe</a>
+        """
+        found = urls(page, "https://example.com/")
+        self.assertIn("https://example.com/news/feed.xml", found)
+        self.assertIn("https://example.com/subscribe/rss", found)
+        for dropped in ("news/%32%30%32%36/launch", "subscribe", "sitemap.xml", "news/feed-back"):
+            self.assertNotIn("https://example.com/" + dropped, found)
+
     def test_discover_target_value_error_falls_through(self):
         """A finder ValueError is logged and the next source is tried."""
         with (
