@@ -19,11 +19,16 @@ standard request metadata headers. Clients on 2025-03-26 through 2025-11-25 use
 | `search` | Standard connector/deep-research search over the recent Feedseek index. |
 | `fetch` | Standard connector fetch for the full entry behind a search result id. |
 | `recent` | Bulk digest input with optional time, topic and source filters. |
-| `feedseek_reader_open` | App-only sidebar/thread reader, using the same read-only recent filters. |
+| `feedseek_reader_open` | App-only sidebar/thread reader; original summary and image fields. |
+| `feedseek_skill` | Read the canonical discovery skill on legacy hosts. |
 
 `search` and `fetch` intentionally follow OpenAI's standard read-only connector contract.
 `recent` exists so a 24/72-hour digest can retrieve compact summaries in one call instead
-of fetching every candidate separately.
+of fetching every candidate separately. Defaults: `recent` 15 entries (max 100), summaries capped at 500 characters; `list_feeds` 10 sources (max 50). Reader retains its original 50-entry default and full indexed summaries.
+
+## Skills over MCP
+
+Canonical `plugins/feedseek/skills/feedseek-discovery/SKILL.md`. Build embeds only this explicit public file, exact bytes and SHA-256 digest. Native `skills/list`, `skills/get`, `resources/read`; legacy `feedseek_skill`. Plugin optional. No runtime source fetch.
 
 ## Reader panel
 
@@ -166,7 +171,7 @@ Before submission:
    the initial Feedseek submission in the release notes.
 
 The Reader resource allows media from `https://feeds.bartek.lol` and
-declares no connect domains. All five tools explicitly declare
+declares no connect domains. All six tools explicitly declare
 `readOnlyHint: true`, `openWorldHint: false`, and `destructiveHint: false`, and each tool
 declares an `outputSchema`.
 
