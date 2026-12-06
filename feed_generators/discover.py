@@ -37,6 +37,7 @@ SEEKER_MAX_RESULTS = 15
 
 
 def discover_local(url: str):
+    """Crawl locally with feedsearch-crawler; None when unavailable or failed."""
     try:
         from feedsearch_crawler import search_with_info
     except ImportError:
@@ -54,6 +55,7 @@ def discover_local(url: str):
 
 
 def discover_hosted(url: str):
+    """Ask the hosted feedsearch.dev API."""
     resp = requests.get(
         "https://feedsearch.dev/api/v1/search",
         params={"url": url, "info": "true"},
@@ -97,6 +99,7 @@ def discover_seeker(url: str):
 
 
 def discover_target(url: str):
+    """Return (feeds, source): local crawl, then Feed Seeker, then hosted API."""
     for source, finder in (("local", discover_local), ("seeker", discover_seeker)):
         try:
             if feeds := finder(url):
@@ -107,12 +110,14 @@ def discover_target(url: str):
 
 
 def feed_value(feed, name: str, default=""):
+    """Read a field from a dict or object feed record."""
     if isinstance(feed, dict):
         return feed.get(name, default)
     return getattr(feed, name, default)
 
 
 def merge_feeds(found: dict[str, tuple[object, str]], feeds, source: str) -> None:
+    """Add feeds not yet in found, keyed by URL."""
     for feed in feeds:
         url = str(feed_value(feed, "url")).strip()
         if url and url not in found:
@@ -120,6 +125,7 @@ def merge_feeds(found: dict[str, tuple[object, str]], feeds, source: str) -> Non
 
 
 def llms_candidates(url: str):
+    """llms.txt candidates; empty on fetch or parse errors."""
     try:
         return discover_llms_candidates(url, limit=MAX_LLMS_PROBES)
     except (requests.RequestException, UnicodeError, ValueError) as exc:

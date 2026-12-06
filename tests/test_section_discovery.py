@@ -1,3 +1,5 @@
+"""Tests for section_discovery and discover.py nearby probing."""
+
 import io
 import sys
 import unittest
