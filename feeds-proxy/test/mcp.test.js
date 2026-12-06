@@ -3,7 +3,7 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-import { htmlToText, legacyTextToText, mcpResponse, parseWhen } from "../src/mcp.js";
+import { htmlToText, legacyTextToText, mcpResponse, parseWhen, recentEntries } from "../src/mcp.js";
 
 const call = (method, params = {}, id = 1, protocol = "2026-07-28", headers = {}) =>
   mcpResponse(
@@ -655,5 +655,30 @@ test("lean digest defaults and summary cap do not change Reader output", async (
     const reader = await run("feedseek_reader_open");
     assert.equal(reader.count, 50);
     assert.equal(reader.entries[0].summary, payload.items[0].summary);
+    const api = await recentEntries({ limit: 1 });
+    assert.equal(api.entries[0].summary, payload.items[0].summary);
+    assert.ok(!Object.hasOwn(api.entries[0], "image"));
+  });
+});
+
+test("catalog defaults to ten sources; explicit pagination remains available", async () => {
+  const catalog = {
+    format: "feedseek-model-feed-catalog", version: 1,
+    feeds: Array.from({ length: 25 }, (_, i) => ({
+      key: `source-${i}`, title: `Source ${i}`, description: "", source_url: "https://example.com/",
+      feed_url: `https://rss.bartek.lol/source-${i}.xml`,
+      model_feed_url: `https://rss.bartek.lol/source-${i}.json`, entry_count: 2, updated_at: null,
+    })),
+  };
+  await withFetch(() => Promise.resolve(new Response(JSON.stringify(catalog))), async () => {
+    const run = async (args = {}) => (await (await call("tools/call", { name: "list_feeds", arguments: args })).json()).result.structuredContent;
+    const first = await run();
+    assert.equal(first.feeds.length, 10);
+    assert.equal(first.count, 25);
+    assert.equal(first.next_offset, 10);
+    const rest = await run({ limit: 20, offset: first.next_offset });
+    assert.equal(rest.feeds[0].key, "source-10");
+    assert.equal(rest.feeds.length, 15);
+    assert.equal(rest.next_offset, null);
   });
 });

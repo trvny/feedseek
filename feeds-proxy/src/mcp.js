@@ -561,14 +561,14 @@ function compactSummary(summary) {
   return chars.length <= 500 ? summary : `${chars.slice(0, 499).join("")}…`;
 }
 
-/** @param {JsonObject} args @param {boolean} [includeImage] */
-async function recentEntries(args = {}, includeImage = false) {
+/** @param {JsonObject} args @param {boolean} [includeImage] @param {boolean} [compact] */
+async function recentEntries(args = {}, includeImage = false, compact = false) {
   const data = await loadJson(INDEX_URL);
   const matches = filterIndex(data, {
     query: typeof args.query === "string" ? args.query : "",
     since: typeof args.since === "string" ? args.since : null,
     sources: Array.isArray(args.sources) ? args.sources : [],
-    limit: clampLimit(args.limit, includeImage ? 50 : DEFAULT_RECENT_RESULTS, MAX_RECENT_RESULTS),
+    limit: clampLimit(args.limit, compact ? DEFAULT_RECENT_RESULTS : 50, MAX_RECENT_RESULTS),
   });
   const skipped = Array.isArray(data.skipped_feeds) ? data.skipped_feeds : [];
   return {
@@ -582,7 +582,7 @@ async function recentEntries(args = {}, includeImage = false) {
       id: item.id,
       title: item.title,
       url: item.url,
-      summary: includeImage ? item.summary || "" : compactSummary(item.summary || ""),
+      summary: compact ? compactSummary(item.summary || "") : item.summary || "",
       source: item.source,
       source_key: item.source_key,
       text_kind: typeof item.text_kind === "string" ? item.text_kind : null,
@@ -956,7 +956,7 @@ async function callTool(name, rawArgs, protocol) {
     if (name === "search") return completeToolResult(await searchEntries(args), protocol);
     if (name === "fetch") return completeToolResult(await fetchEntry(args), protocol);
     if (name === "recent" || name === "feedseek_reader_open") {
-      return completeToolResult(await recentEntries(args, name === "feedseek_reader_open"), protocol);
+      return completeToolResult(await recentEntries(args, name === "feedseek_reader_open", name === "recent"), protocol);
     }
     return null;
   } catch (error) {

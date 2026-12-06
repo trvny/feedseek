@@ -5,6 +5,7 @@ import { load, JSON_SCHEMA } from "js-yaml";
 
 // Explicit public source. No directory discovery or arbitrary path input.
 const path = fileURLToPath(new URL("../plugins/feedseek/skills/feedseek-discovery/SKILL.md", import.meta.url));
+/** Bounded read of the explicit public skill; reject size changes. */
 function readSkill() {
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
