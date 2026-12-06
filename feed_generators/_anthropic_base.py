@@ -8,6 +8,7 @@ Covers Anthropic's core article streams:
     - Anthropic Research      https://www.anthropic.com/research
     - Anthropic Engineering   https://www.anthropic.com/engineering
     - Alignment research      https://www.anthropic.com/research/team/alignment
+    - Anthropic Science       https://www.anthropic.com/science
 
 The listing pages render article cards in static HTML (no JS), so a plain
 ``requests`` fetch is enough. Titles and summaries are read from each article's
@@ -40,12 +41,27 @@ DEFAULT_FEED_NAME = "anthropic"
 BLOG_URL = "https://www.anthropic.com/"
 
 # (source label, listing URL, site base, href prefix)
+ANTHROPIC_BASE = "https://www.anthropic.com"
 SOURCES = [
-    ("Anthropic Newsroom", "https://www.anthropic.com/news", "https://www.anthropic.com", "/news/"),
-    ("Anthropic Research", "https://www.anthropic.com/research", "https://www.anthropic.com", "/research/"),
-    ("Anthropic Engineering", "https://www.anthropic.com/engineering", "https://www.anthropic.com", "/engineering/"),
-    ("Anthropic Alignment Research", "https://www.anthropic.com/research/team/alignment", "https://www.anthropic.com", "/research/"),
+    ("Anthropic Newsroom", "https://www.anthropic.com/news", ANTHROPIC_BASE, "/news/"),
+    ("Anthropic Research", "https://www.anthropic.com/research", ANTHROPIC_BASE, "/research/"),
+    (
+        "Anthropic Engineering",
+        "https://www.anthropic.com/engineering",
+        ANTHROPIC_BASE,
+        "/engineering/",
+    ),
+    (
+        "Anthropic Alignment Research",
+        "https://www.anthropic.com/research/team/alignment",
+        ANTHROPIC_BASE,
+        "/research/",
+    ),
+    ("Anthropic Science", "https://www.anthropic.com/science", ANTHROPIC_BASE, "/research/"),
 ]
+
+# Listings whose rows keep the date beside the article link, not inside it.
+PARENT_DATE_LABELS = {"Anthropic Alignment Research", "Anthropic Science"}
 
 # The research listing also links team/index pages, which are not articles.
 RESEARCH_SKIP = re.compile(r"^/research/(team/|$)")
@@ -134,7 +150,7 @@ def scrape_source(label, listing_url, base, prefix, known_links):
             continue
         text = a.get_text(" ", strip=True)
         m = DATE_RE.search(text)
-        if not m and label == "Anthropic Alignment Research":
+        if not m and label in PARENT_DATE_LABELS:
             # Team publication rows can keep the date beside the article link.
             for parent in list(a.parents)[:4]:
                 if parent.name in {"main", "body", "html"}:
@@ -174,8 +190,8 @@ def scrape_source(label, listing_url, base, prefix, known_links):
             "image": meta.get("image"),
         })
         logger.info("  [%s] %s", label, title)
-    if label == "Anthropic Alignment Research" and not recognized:
-        logger.warning("Alignment team index yielded no dated article links: %s", listing_url)
+    if label in PARENT_DATE_LABELS and not recognized:
+        logger.warning("%s index yielded no dated article links: %s", label, listing_url)
     return entries
 
 

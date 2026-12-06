@@ -19,9 +19,94 @@ class NewAnthropicClaudeSourcesTests(unittest.TestCase):
         self.assertEqual(
             anthology.count("https://www.anthropic.com/research/team/alignment"), 1
         )
+        self.assertEqual(anthology.count("https://www.anthropic.com/science"), 1)
+        rss = [url for _, url in claude.RSS_SOURCES]
+        for url in (
+            "https://claude.dev/rss.xml",
+            "https://claude.com/docs/cowork/changelog/rss.xml",
+            "https://claude.com/docs/claude-science/changelog/rss.xml",
+            "https://claude.com/docs/third-party/claude-desktop/configuration-changelog/rss.xml",
+        ):
+            self.assertEqual(rss.count(url), 1, url)
+
+    def test_science_listing_uses_nearby_date(self):
+        """Science cards keep the date beside the link; undated featured cards are skipped."""
+        html = """
+        <main>
+          <div><a href="/research/featured-post">Featured</a></div>
+          <div><span>Nov 9, 2026</span><a href="/research/claude-electronics-design">Electronics</a></div>
+        </main>
+        """
+        with (
+            patch.object(base, "fetch_page", return_value=html),
+            patch.object(base, "fetch_article_meta", return_value={"title": "T", "summary": "S"}),
+        ):
+            posts = base.scrape_source(
+                "Anthropic Science",
+                "https://www.anthropic.com/science",
+                "https://www.anthropic.com",
+                "/research/",
+                set(),
+            )
+        self.assertEqual([p["link"] for p in posts],
+                         ["https://www.anthropic.com/research/claude-electronics-design"])
+        self.assertEqual(posts[0]["date"].isoformat()[:10], "2026-11-09")
+
+    def test_claude_changelog_articles(self):
+        """Each changelog <article> yields title, link, date and summary."""
+        html = """
+        <article><div><span>Dec 4, 2026</span>
+          <h2><a href="/changelog/inference-hooks">Inference hooks can check files</a></h2>
+          <p>File checks are in beta.</p></div></article>
+        <article><a href="/blog/other">not changelog</a></article>
+        """
+        with patch.object(claude, "fetch_page", return_value=html):
+            posts = claude.scrape_claude_changelog(set())
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(posts[0]["link"], "https://claude.com/changelog/inference-hooks")
+        self.assertEqual(posts[0]["title"], "Inference hooks can check files")
+        self.assertEqual(posts[0]["description"], "File checks are in beta.")
+        self.assertEqual(posts[0]["date"].isoformat()[:10], "2026-12-04")
+
+    def test_version_titles_only_dedupe_within_source(self):
+        """Version titles dedupe by link only; ordinary titles still dedupe across sources."""
+        entries = [
+            {"title": "v18.1", "link": "https://a/1", "date": None, "source": "Claude Cowork"},
+            {"title": "v18.1", "link": "https://b/1", "date": None,
+             "source": "Claude Desktop configuration"},
+            {"title": "v18.1", "link": "https://a/2", "date": None, "source": "Claude Cowork"},
+            {"title": "Post", "link": "https://c/1", "date": None, "source": "Claude Blog"},
+            {"title": "Post", "link": "https://d/1", "date": None, "source": "Claude Developer"},
+            {"title": "Post", "link": "https://e/1", "date": None, "source": "Claude Cowork"},
+            {"title": "Claude Code v18.1", "link": "https://f/1", "date": None,
+             "source": "Claude Blog"},
+        ]
+        kept = claude.dedupe_by_link_and_title(entries)
         self.assertEqual(
-            [url for _, url in claude.RSS_SOURCES].count("https://claude.dev/rss.xml"), 1
+            [e["link"] for e in kept],
+            ["https://a/1", "https://b/1", "https://a/2", "https://c/1", "https://f/1"],
         )
+        self.assertFalse([e for e in kept if claude._TITLE_KEY in e])
+
+    def test_changelog_cached_page_is_not_empty(self):
+        """All-cached page logs no empty-page warning."""
+        html = '<article><span>Dec 4, 2026</span><h2><a href="/changelog/x">X</a></h2></article>'
+        with (
+            patch.object(claude, "fetch_page", return_value=html),
+            self.assertNoLogs(claude.logger, level="WARNING"),
+        ):
+            self.assertEqual(claude.scrape_claude_changelog({"https://claude.com/changelog/x"}), [])
+
+    def test_rss_body_falls_back_to_content_encoded(self):
+        """Mintlify feeds without <description> use content:encoded."""
+        xml = """<?xml version="1.0"?><rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+        <item><title>0.1.76</title><link>https://claude.com/docs/x#0-1-76</link>
+        <pubDate>Tue, 01 Dec 2026 23:06:27 GMT</pubDate>
+        <content:encoded><![CDATA[<p>Windows fix.</p>]]></content:encoded></item>
+        </channel></rss>"""
+        with patch.object(claude, "fetch_page", return_value=xml):
+            posts = claude.scrape_rss("Claude Science", "https://claude.com/x.xml", set())
+        self.assertEqual(posts[0]["description"], "Windows fix.")
 
     def test_alignment_team_uses_nearby_date_and_ignores_team_links(self):
         html = """

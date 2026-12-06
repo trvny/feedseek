@@ -49,12 +49,17 @@ provides a narrower view that can expose older papers absent from the current
 Research listing. These are **not** separate versions of the articles: the
 collectors share seen article URLs within each run, so overlapping publications
 are fetched and published once, preferring the broad Research source label.
-The existing `alignment.anthropic.com` research blog remains independent.
+The existing `alignment.anthropic.com` research blog remains independent. The [Science](https://www.anthropic.com/science) index links the same
+`/research/` posts; it dates rows from the text beside each link, as the Alignment index does,
+and skips the undated featured cards.
 
 The `claude` aggregate includes the official
 [claude.dev developer blog](https://claude.dev/) via its native
 [`rss.xml`](https://claude.dev/rss.xml), alongside Claude product, Code and
-Platform updates. Already-seen article URLs are ignored via the existing
+Platform updates, the [product changelog](https://claude.com/changelog) (HTML) and the
+Cowork, Claude Science and Claude Desktop configuration changelog RSS feeds. The Mintlify
+changelog feeds carry entry bodies only in `content:encoded`, which the collector reads
+when `<description>` is missing. Already-seen article URLs are ignored via the existing
 rolling cache and normal feed deduplication.
 
 ## About the AccuWeather News feed

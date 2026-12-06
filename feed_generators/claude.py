@@ -6,6 +6,8 @@ Aggregates the various Claude product update sources into one **Atom** feed
 written to ``feeds/feed_claude.xml``:
 
     - Claude Blog                 https://claude.com/blog
+    - Claude Changelog            https://claude.com/changelog              (HTML)
+    - Claude Cowork / Science / Desktop configuration changelogs            (native RSS)
     - Claude Developer            https://claude.dev/rss.xml                 (native RSS)
     - Claude Code                  https://code.claude.com/docs/en/whats-new/rss.xml   (native RSS)
                                    https://code.claude.com/docs/en/changelog/rss.xml   (native RSS)
@@ -60,6 +62,8 @@ FEED_NAME = "claude"
 BLOG_URL = "https://claude.com/blog"
 
 CLAUDE_BLOG_LISTING = "https://claude.com/blog"
+CLAUDE_CHANGELOG = "https://claude.com/changelog"
+CHANGELOG_LABEL = "Claude Changelog"
 CLAUDE_BLOG_BASE = "https://claude.com"
 
 # Both Claude Code RSS sources fold under one "Claude Code" category. Each item
@@ -70,6 +74,11 @@ RSS_SOURCES = [
     ("Claude Code", "https://code.claude.com/docs/en/whats-new/rss.xml"),
     ("Claude Code", "https://code.claude.com/docs/en/changelog/rss.xml"),
     ("Claude Cowork", "https://claude.com/docs/cowork/changelog/rss.xml"),
+    (
+        "Claude Desktop configuration",
+        "https://claude.com/docs/third-party/claude-desktop/configuration-changelog/rss.xml",
+    ),
+    ("Claude Science", "https://claude.com/docs/claude-science/changelog/rss.xml"),
     (
         "Claude Platform",
         "https://platform.claude.com/docs/en/release-notes/feed.xml",
@@ -197,6 +206,54 @@ def scrape_claude_blog(known_links):
 
 
 # --------------------------------------------------------------------------- #
+# Claude product changelog (static HTML; one <article> per post)
+# --------------------------------------------------------------------------- #
+
+
+def scrape_claude_changelog(known_links):
+    """Each <article> carries a date, an <h2> title linking /changelog/<slug> and a summary."""
+    entries = []
+    try:
+        soup = BeautifulSoup(fetch_page(CLAUDE_CHANGELOG), "html.parser")
+    except Exception as e:
+        logger.warning("Could not fetch %s: %s", CLAUDE_CHANGELOG, e)
+        return entries
+
+    seen = set()
+    for article in soup.find_all("article"):
+        a = article.find("a", href=re.compile(r"^/changelog/[^/?#]+"))
+        if not a:
+            continue
+        link = CLAUDE_BLOG_BASE + a["href"]
+        if link in seen:
+            continue
+        seen.add(link)
+        if link in known_links:
+            continue
+        heading = article.find(["h2", "h3"])
+        title = sanitize_xml((heading or a).get_text(" ", strip=True))
+        title = title or title_from_slug(a["href"])
+        text = article.get_text(" ", strip=True)
+        m = DATE_RE.search(text)
+        date_obj = parse_date(m.group(1)) if m else None
+        summary = ""
+        para = article.find("p")
+        if para:
+            summary = sanitize_xml(para.get_text(" ", strip=True))[:500]
+        entries.append({
+            "title": title,
+            "link": link,
+            "date": date_obj,
+            "description": summary or title,
+            "source": CHANGELOG_LABEL,
+        })
+        logger.info("  [%s] %s", CHANGELOG_LABEL, title)
+    if not seen:
+        logger.warning("Claude changelog yielded no posts: %s", CLAUDE_CHANGELOG)
+    return entries
+
+
+# --------------------------------------------------------------------------- #
 # Native RSS feeds (What's new, Changelog)
 # --------------------------------------------------------------------------- #
 
@@ -222,7 +279,8 @@ def scrape_rss(label, rss_url, known_links):
         title = sanitize_xml(title_el.get_text(strip=True)) if title_el else label
         pub_el = item.find("pubDate")
         date_obj = parse_date(pub_el.get_text(strip=True)) if pub_el else None
-        desc_el = item.find("description")
+        # Mintlify changelog feeds carry the body only in content:encoded.
+        desc_el = item.find("description") or item.find("encoded")
         if desc_el:
             desc = BeautifulSoup(desc_el.get_text(), "html.parser").get_text(" ", strip=True)
             desc = sanitize_xml(desc)[:500]
@@ -394,6 +452,8 @@ def scrape_all(known_links):
     new_entries = []
     logger.info("Scraping Claude Blog ...")
     new_entries += scrape_claude_blog(known_links)
+    logger.info("Scraping %s ...", CHANGELOG_LABEL)
+    new_entries += scrape_claude_changelog(known_links)
     for label, url in RSS_SOURCES:
         logger.info("Scraping %s ...", label)
         new_entries += scrape_rss(label, url, known_links)
@@ -406,14 +466,40 @@ def scrape_all(known_links):
     return new_entries
 
 
+# Release-note sources reuse bare version titles ("v18.35363.2", "0.1.76",
+# "Week 22"), and the same version can ship in several products. Those titles
+# dedupe by link only; every other title still dedupes across sources.
+VERSIONED_SOURCES = {
+    "Claude Code",
+    "Claude Cowork",
+    "Claude Desktop configuration",
+    "Claude Science",
+}
+VERSION_TITLE_RE = re.compile(r"^(?:v?\d+(?:\.\d+)+\S*|week\s+\d+)$", re.IGNORECASE)
+_TITLE_KEY = "_feedseek_title_key"
+
+
+def dedupe_by_link_and_title(entries):
+    """Dedupe by link and title; bare version titles of release-note sources by link only."""
+    for entry in entries:
+        title = (entry.get("title") or "").strip()
+        versioned = entry.get("source") in VERSIONED_SOURCES and VERSION_TITLE_RE.match(title)
+        entry[_TITLE_KEY] = "" if versioned else title
+    result = dedupe_entries(entries, id_field="link", title_field=_TITLE_KEY, date_field="date")
+    for entry in entries + result:
+        entry.pop(_TITLE_KEY, None)
+    return result
+
+
 def generate_atom_feed(articles, feed_name=FEED_NAME):
     fg = FeedGenerator()
     fg.id(f"https://claude.com/{feed_name}")
     fg.title("Claude")
     fg.subtitle(
-        "Claude product updates: Claude Blog and claude.dev, Claude Code "
-        "(what's-new and changelog), Claude Apps release notes, Claude Platform release "
-        "notes and system prompts, and the Claude status incident history."
+        "Claude product updates: Claude Blog, product changelog and claude.dev, Claude Code "
+        "(what's-new and changelog), Cowork, Claude Science and Claude Desktop configuration "
+        "changelogs, Claude Apps release notes, Claude Platform release notes and system "
+        "prompts, and the Claude status incident history."
     )
     setup_feed_links(fg, BLOG_URL, feed_name)
     setup_feed_extensions(fg)
@@ -484,7 +570,7 @@ def main(full=False):
     merged = merge_entries(
         new_articles, merge_cache, id_field="link", date_field="date"
     )
-    merged = dedupe_entries(merged, id_field="link", title_field="title", date_field="date")
+    merged = dedupe_by_link_and_title(merged)
     merged = sort_posts_for_feed(merged, date_field="date")
 
     # Keep full (deduplicated) history in the cache so already-seen links are
