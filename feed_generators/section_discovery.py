@@ -31,6 +31,10 @@ _NOISE = re.compile(
 _DATE_PATH = re.compile(r"/(?:19|20)\d{2}/")
 _LONG_NUMBER = re.compile(r"\d{4,}")
 _FEED_PATH = re.compile(r"(?:^|[._/-])(?:rss|atom|feed)(?:[._/-]|$)|\.(?:rss|atom|xml)$")
+# Narrower: last segment names a feed (feed.xml, rss, blog-atom.xml, index.rss), not sitemap.xml.
+_FEED_ENDPOINT = re.compile(
+    r"(?:^|/)(?:[\w.-]*[._-])?(?:rss|atom|feed)(?:\.(?:xml|rss|atom|json))?/?$|\.(?:rss|atom)$"
+)
 
 
 def site_root(hostname: str) -> str:
@@ -114,8 +118,9 @@ def section_candidates(
             continue
         title = " ".join(anchor.get_text(" ", strip=True).split())[:300] or parsed.path
         decoded = unquote(parsed.path)
-        # Direct feed links stay even with "Subscribe" text.
-        if _NOISE.search(decoded) or (_NOISE.search(title) and not _FEED_PATH.search(decoded.lower())):
+        # Direct feed endpoints stay even under /subscribe/ or "Subscribe" text.
+        is_feed = _FEED_ENDPOINT.search(decoded.lower())
+        if not is_feed and (_NOISE.search(decoded) or _NOISE.search(title)):
             continue
         subdomain = _subdomain(host, root) if host != page_host else ""
         score = candidate_score(title, target, subdomain or None, None)

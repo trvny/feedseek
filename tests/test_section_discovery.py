@@ -203,10 +203,15 @@ class SectionDiscoveryTests(unittest.TestCase):
         <a href="/news/feed.xml">Subscribe</a>
         <a href="/news/%32%30%32%36/launch">News</a>
         <a href="/subscribe">Subscribe</a>
+        <a href="/subscribe/rss">RSS</a>
+        <a href="/sitemap.xml">Privacy</a>
+        <a href="/news/feed-back">Subscribe</a>
         """
         found = urls(page, "https://example.com/")
         self.assertIn("https://example.com/news/feed.xml", found)
-        self.assertFalse([url for url in found if "launch" in url or url.endswith("/subscribe")])
+        self.assertIn("https://example.com/subscribe/rss", found)
+        for dropped in ("news/%32%30%32%36/launch", "subscribe", "sitemap.xml", "news/feed-back"):
+            self.assertNotIn("https://example.com/" + dropped, found)
 
     def test_discover_target_value_error_falls_through(self):
         """A finder ValueError is logged and the next source is tried."""
