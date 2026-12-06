@@ -69,7 +69,7 @@ class NewAnthropicClaudeSourcesTests(unittest.TestCase):
         self.assertEqual(posts[0]["date"].isoformat()[:10], "2026-12-04")
 
     def test_version_titles_only_dedupe_within_source(self):
-        """Same version in two products stays; same title twice in one source collapses."""
+        """Version titles dedupe by link only; ordinary titles still dedupe across sources."""
         entries = [
             {"title": "v18.1", "link": "https://a/1", "date": None, "source": "Claude Cowork"},
             {"title": "v18.1", "link": "https://b/1", "date": None,
@@ -77,9 +77,15 @@ class NewAnthropicClaudeSourcesTests(unittest.TestCase):
             {"title": "v18.1", "link": "https://a/2", "date": None, "source": "Claude Cowork"},
             {"title": "Post", "link": "https://c/1", "date": None, "source": "Claude Blog"},
             {"title": "Post", "link": "https://d/1", "date": None, "source": "Claude Developer"},
+            {"title": "Post", "link": "https://e/1", "date": None, "source": "Claude Cowork"},
+            {"title": "Claude Code v18.1", "link": "https://f/1", "date": None,
+             "source": "Claude Blog"},
         ]
         kept = claude.dedupe_by_link_and_title(entries)
-        self.assertEqual([e["link"] for e in kept], ["https://a/1", "https://b/1", "https://c/1"])
+        self.assertEqual(
+            [e["link"] for e in kept],
+            ["https://a/1", "https://b/1", "https://a/2", "https://c/1", "https://f/1"],
+        )
         self.assertFalse([e for e in kept if claude._TITLE_KEY in e])
 
     def test_changelog_cached_page_is_not_empty(self):

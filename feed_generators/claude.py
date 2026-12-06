@@ -466,24 +466,25 @@ def scrape_all(known_links):
     return new_entries
 
 
-# Release-note sources reuse bare version titles ("v18.35363.2", "0.1.76"), and
-# the same version can ship in several products; their titles only dedupe
-# within one source.
+# Release-note sources reuse bare version titles ("v18.35363.2", "0.1.76",
+# "Week 22"), and the same version can ship in several products. Those titles
+# dedupe by link only; every other title still dedupes across sources.
 VERSIONED_SOURCES = {
     "Claude Code",
     "Claude Cowork",
     "Claude Desktop configuration",
     "Claude Science",
 }
+VERSION_TITLE_RE = re.compile(r"^(?:v?\d+(?:\.\d+)+\S*|week\s+\d+)$", re.IGNORECASE)
 _TITLE_KEY = "_feedseek_title_key"
 
 
 def dedupe_by_link_and_title(entries):
-    """Dedupe by link and title; version titles only collide within their own source."""
+    """Dedupe by link and title; bare version titles of release-note sources by link only."""
     for entry in entries:
-        title = entry.get("title") or ""
-        source = entry.get("source")
-        entry[_TITLE_KEY] = f"{source} {title}" if source in VERSIONED_SOURCES else title
+        title = (entry.get("title") or "").strip()
+        versioned = entry.get("source") in VERSIONED_SOURCES and VERSION_TITLE_RE.match(title)
+        entry[_TITLE_KEY] = "" if versioned else title
     result = dedupe_entries(entries, id_field="link", title_field=_TITLE_KEY, date_field="date")
     for entry in entries + result:
         entry.pop(_TITLE_KEY, None)
