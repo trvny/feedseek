@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
 import requests
 
@@ -48,6 +48,7 @@ def _llms_urls_for(value: str) -> list[str]:
 
 
 def safe_web_url(value: str, base: str) -> str | None:
+    """Resolve ``value`` against ``base``; http(s) without credentials, fragment dropped."""
     try:
         parsed = urlsplit(urljoin(base, value))
     except ValueError:
@@ -57,12 +58,15 @@ def safe_web_url(value: str, base: str) -> str | None:
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", parsed.query, ""))
 
 
-def candidate_score(title: str, url: str, section: str | None, description: str | None) -> int:
+def candidate_score(
+    title: str, url: str, section: str | None, description: str | None
+) -> int:
+    """Feed-relevance score from link text, context and decoded URL path; 0 = irrelevant."""
     title_text = title.lower()
     section_text = (section or "").lower()
     description_text = (description or "").lower()
     parsed = urlsplit(url)
-    path = parsed.path.lower()
+    path = unquote(parsed.path).lower()
     haystack = " ".join((title_text, section_text, description_text, path))
 
     score = 0
@@ -73,7 +77,8 @@ def candidate_score(title: str, url: str, section: str | None, description: str 
     if any(token in haystack for token in ("rss", "atom", "json feed", "syndication")):
         score += 110
     if any(token in haystack for token in (
-        "changelog", "release notes", "release-notes", "releases", "what's new", "whats new", "lista zmian",
+        "changelog", "release notes", "release-notes", "releases",
+        "what's new", "whats new", "lista zmian",
     )):
         score += 85
     if any(token in haystack for token in (

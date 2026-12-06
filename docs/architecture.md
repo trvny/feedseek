@@ -165,7 +165,7 @@ remain strict and surface its real generator exit status.
 
 ## Adding a feed
 
-0. Scout first: `discover.py <url>`. Native feeds for the site and its sections are upstream input (consume, normalize or combine via `multi_rss.py`); scraper candidates are sections that genuinely need a generator.
+0. Scout first: `uv run --locked feed_generators/discover.py <url>`. Native feeds for the site and its sections are upstream input (consume, normalize or combine via `multi_rss.py`); scraper candidates are sections that genuinely need a generator.
 1. Create `feed_generators/<name>.py` exposing `main(full: bool)` and publish through the shared writer, which maintains the XML + single Model Feed JSON publication pair.
 2. Register it in `feeds.yaml`.
 3. Reuse shared HTTP, normalization, cache and feed helpers instead of creating local copies.
@@ -205,5 +205,5 @@ For source-specific implementation notes see [feeds.md](feeds.md). For the gener
 
 - Headline-only RSS/Atom: feedparser-rs (Linux), Python feedparser on incomplete, unsupported input or unavailable native package. `FEEDSEEK_FEED_PARSER=python` forces legacy. Rich metadata / Model Feed projection unchanged.
 - Article image metadata: Selectolax first, BeautifulSoup fallback. `FEEDSEEK_HTML_PARSER=beautifulsoup` bypasses fast path. Article-marked pages only: rtrafilatura then Trafilatura on a missing declared image, using already-fetched HTML.
-- Manual discovery (`uv run --locked feed_generators/discover.py <url> [--sections N]`): feedsearch-crawler → Feed Seeker → hosted API, then nearby sources — ranked llms.txt links and same-site/subdomain section roots (blog, news, changelog, release notes, aktualności; default 6, `0` disables). Sections without a native feed print as scraper candidates. `uv sync --group discover-portable` installs Feed Seeker without uvloop. Signal-free crawl deadline, pinned public HTTP(S) transport, bounded requests and partial results on timeout.
+- Manual discovery (`uv run --locked feed_generators/discover.py <url> [--sections N]`): feedsearch-crawler → Feed Seeker → hosted API, then nearby sources — ranked llms.txt links and section links on the same registrable domain (blog, news, changelog, release notes, aktualności; article-like links skipped; default 6, `0` disables; 180 s shared probe budget). Sections without a native feed print as scraper candidates. `uv sync --group discover-portable` installs Feed Seeker without uvloop. Signal-free crawl deadline, pinned public HTTP(S) transport, bounded requests and partial results on timeout.
 - No new fetching in parsing/extraction backends. Existing request budgets, cache and source policies remain in force.

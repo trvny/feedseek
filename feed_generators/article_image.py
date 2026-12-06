@@ -434,18 +434,30 @@ def _fetch_public_html(url: str, deadline, cookies, *, impersonate: bool = False
     return None
 
 
-def fetch_public_text(url: str, deadline: float, *, max_bytes: int) -> str:
-    """Complete public HTTP(S) response only; pinned DNS, total timeout, bounded body."""
+def fetch_public_page(
+    url: str, deadline: float, *, max_bytes: int, allow_partial: bool = False
+) -> tuple[str, str] | None:
+    """Public HTTP(S) 200 as (final URL after redirects, text); pinned DNS, total timeout.
+
+    ``allow_partial`` keeps a body prefix cut at ``max_bytes`` (link scouting);
+    otherwise only complete responses count.
+    """
     result = _fetch_public_html(
         url, deadline, CookieJar(), max_bytes=max_bytes,
         headers={**HEADERS, "Accept": "*/*"},
     )
     if result is None:
-        return ""
-    _, status, headers, body, complete = result
-    if status != 200 or not complete:
-        return ""
-    return _decode_html_prefix(body, headers)
+        return None
+    final_url, status, headers, body, complete = result
+    if status != 200 or not (complete or (allow_partial and body)):
+        return None
+    return final_url, _decode_html_prefix(body, headers)
+
+
+def fetch_public_text(url: str, deadline: float, *, max_bytes: int) -> str:
+    """Complete public HTTP(S) response only; pinned DNS, total timeout, bounded body."""
+    page = fetch_public_page(url, deadline, max_bytes=max_bytes)
+    return page[1] if page else ""
 
 
 def article_image(url: str, _session=None) -> tuple[str | None, int | None, int | None, bool]:

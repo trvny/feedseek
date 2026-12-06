@@ -21,13 +21,14 @@ import sys
 import time
 
 import requests
-from article_image import fetch_public_text
+from article_image import fetch_public_page, fetch_public_text
 from llms_discovery import discover_llms_candidates
 from section_discovery import DEFAULT_SECTION_LIMIT, section_candidates
 
 MAX_LLMS_PROBES = 6
 SECTION_PAGE_SECONDS = 10
-SECTION_PAGE_BYTES = 1024 * 1024
+SECTION_PAGE_BYTES = 1024 * 1024  # nav links sit near the top; a cut prefix is enough
+NEARBY_PROBE_SECONDS = 180  # shared budget for all llms.txt + section probes
 SEEKER_SECONDS = 12
 SEEKER_REQUEST_SECONDS = 4
 SEEKER_MAX_BYTES = 512 * 1024
@@ -127,24 +128,38 @@ def llms_candidates(url: str):
 
 
 def page_section_candidates(url: str, limit: int, skip: set[str]):
+    """Ranked section links from the page itself, resolved against its final URL."""
     if limit <= 0:
         return []
     try:
-        html = fetch_public_text(url, time.monotonic() + SECTION_PAGE_SECONDS, max_bytes=SECTION_PAGE_BYTES)
+        page = fetch_public_page(
+            url,
+            time.monotonic() + SECTION_PAGE_SECONDS,
+            max_bytes=SECTION_PAGE_BYTES,
+            allow_partial=True,
+        )
     except (TimeoutError, requests.RequestException, ValueError) as exc:
         print(f"section discovery skipped: {exc}", file=sys.stderr)
         return []
-    if not html:
+    if not page:
         print("section discovery skipped: page not fetched", file=sys.stderr)
         return []
-    return [item for item in section_candidates(html, url, limit + len(skip)) if item.url not in skip][:limit]
+    final_url, html = page
+    ranked = section_candidates(html, final_url, limit + len(skip))
+    return [item for item in ranked if item.url not in skip][:limit]
 
 
-def probe_candidates(found, candidates, label: str, kind: str) -> list:
-    """Probe nearby candidates; return those without a native feed."""
+def probe_candidates(found, candidates, label: str, kind: str, deadline: float) -> list:
+    """Probe nearby candidates until ``deadline``; return those without a native feed."""
     without_feed = []
     for candidate in candidates:
-        print(f"{kind} candidate: score={candidate.score} {candidate.title} -> {candidate.url}", file=sys.stderr)
+        if time.monotonic() >= deadline:
+            print(f"probe budget spent, skipped: {candidate.url}", file=sys.stderr)
+            continue
+        print(
+            f"{kind} candidate: score={candidate.score} {candidate.title} -> {candidate.url}",
+            file=sys.stderr,
+        )
         try:
             candidate_feeds, candidate_source = discover_target(candidate.url)
         except requests.RequestException as exc:
@@ -158,7 +173,10 @@ def probe_candidates(found, candidates, label: str, kind: str) -> list:
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Find native feeds and nearby feed-worthy sections for a site.")
+    """CLI: native feeds on stdout; nearby candidates and scraper candidates on stderr."""
+    parser = argparse.ArgumentParser(
+        description="Find native feeds and nearby feed-worthy sections for a site."
+    )
     parser.add_argument("url")
     parser.add_argument(
         "--sections", type=int, default=DEFAULT_SECTION_LIMIT,
@@ -175,13 +193,17 @@ def main(argv=None):
     sections = page_section_candidates(
         url, args.sections, {url, *found, *(candidate.url for candidate in llms)}
     )
+    deadline = time.monotonic() + NEARBY_PROBE_SECONDS
     without_feed = (
-        probe_candidates(found, llms, "llms", "llms.txt")
-        + probe_candidates(found, sections, "section", "section")
+        probe_candidates(found, llms, "llms", "llms.txt", deadline)
+        + probe_candidates(found, sections, "section", "section", deadline)
     )
 
     for candidate in without_feed:
-        print(f"scraper candidate (no native feed): {candidate.title} -> {candidate.url}", file=sys.stderr)
+        print(
+            f"scraper candidate (no native feed): {candidate.title} -> {candidate.url}",
+            file=sys.stderr,
+        )
 
     if not found:
         print("no native feeds found" if without_feed else "no feeds found", file=sys.stderr)
