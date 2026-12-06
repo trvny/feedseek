@@ -36,5 +36,6 @@ mkdirSync(dir, { recursive: true });
 const temp = new URL(`skill-${randomUUID()}.tmp`, dir);
 try {
   writeFileSync(temp, `export const SKILL_ENTRY = ${JSON.stringify(entry)};\nexport const SKILL_FILE = ${JSON.stringify(file)};\n`, { flag: "wx" });
+  if (!readSkill().equals(bytes)) throw new Error("Skill changed during build");
   renameSync(temp, new URL("skill.js", dir));
 } finally { rmSync(temp, { force: true }); }

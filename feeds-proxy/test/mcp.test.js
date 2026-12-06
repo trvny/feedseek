@@ -624,11 +624,18 @@ test("native skill and fallback serve exact canonical bytes; Reader remains list
   assert.equal(list.skills.length, 1);
   const entry = list.skills[0];
   assert.equal(entry.uri, uri);
+  assert.equal(entry.frontmatter.name, "feedseek-discovery");
+  assert.ok(entry.frontmatter.description);
+  const legacyList = (await (await call("skills/list", {}, 1, "2025-11-25")).json()).result;
+  assert.deepEqual(legacyList, { skills: [entry] });
+  const legacyGet = (await (await call("skills/get", { uri }, 1, "2025-11-25")).json()).result;
+  assert.deepEqual(legacyGet, { skill: entry });
   const bytes = readFileSync(new URL("../../plugins/feedseek/skills/feedseek-discovery/SKILL.md", import.meta.url));
   assert.deepEqual(entry.resources, [{ uri, digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`, size: bytes.length }]);
   assert.deepEqual((await (await call("skills/get", { uri })).json()).result.skill, entry);
   const listed = (await (await call("resources/list")).json()).result.resources;
   assert.deepEqual(listed.map(r => r.uri), ["ui://feedseek/reader/v1", uri]);
+  assert.equal(listed[1].description, entry.frontmatter.description);
   const resource = (await (await call("resources/read", { uri })).json()).result.contents[0];
   assert.deepEqual(Buffer.from(resource.text), bytes);
   const legacy = (await (await call("resources/read", { uri }, 1, "2025-11-25")).json()).result;

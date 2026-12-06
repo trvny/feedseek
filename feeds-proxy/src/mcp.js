@@ -1094,7 +1094,7 @@ export async function mcpResponse(request) {
       return rpcError(message.id, -32602, "Invalid skill parameters", protocol);
     }
     const result = message.method === "skills/list" ? { skills: [SKILL_ENTRY] } : { skill: SKILL_ENTRY };
-    return rpcResult(message.id, { resultType: "complete", ttlMs: CACHE_TTL_MS, cacheScope: "public", ...result }, protocol);
+    return rpcResult(message.id, { ...cacheMetadata(protocol), ...result }, protocol);
   }
   if (message.method === "resources/templates/list") return rpcResult(message.id, {
     ...cacheMetadata(protocol),
@@ -1103,7 +1103,7 @@ export async function mcpResponse(request) {
   if (message.method === "resources/list") return rpcResult(message.id, {
     ...cacheMetadata(protocol),
     resources: [{ uri: READER_URI, name: "feedseek-reader", title: "Feedseek Reader", mimeType: "text/html;profile=mcp-app" },
-      { uri: SKILL_FILE.uri, name: "feedseek-discovery", mimeType: SKILL_FILE.mimeType }],
+      { uri: SKILL_FILE.uri, name: SKILL_ENTRY.frontmatter.name, description: SKILL_ENTRY.frontmatter.description, mimeType: SKILL_FILE.mimeType }],
   }, protocol);
   if (message.method === "resources/read") {
     if (message.params?.uri === SKILL_FILE.uri) return rpcResult(message.id, { ...cacheMetadata(protocol), contents: [SKILL_FILE] }, protocol);
