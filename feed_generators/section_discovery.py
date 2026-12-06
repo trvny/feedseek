@@ -13,6 +13,14 @@ MIN_SECTION_SCORE = 70  # blog/news-level signal; docs/api-only links stay out
 MAX_ANCHORS = 2000
 # Two-letter ccTLDs whose second level is a public suffix (example.co.uk, example.com.pl).
 _SECOND_LEVEL = {"co", "com", "org", "net", "gov", "edu", "ac", "or", "ne", "go"}
+# Multi-tenant hosts: each subdomain is its own site (alice.github.io != bob.github.io).
+_SHARED_HOSTS = {
+    "github.io", "gitlab.io", "pages.dev", "workers.dev", "netlify.app", "vercel.app",
+    "web.app", "firebaseapp.com", "herokuapp.com", "blogspot.com", "wordpress.com",
+    "substack.com", "medium.com", "tumblr.com", "wixsite.com",
+}
+# Query keys that only page or track; other keys (?section=news) identify a section.
+_IGNORED_QUERY = re.compile(r"^(?:page|p|paged|start|offset|sort|ref|fbclid|gclid|utm_\w+)$", re.IGNORECASE)
 _NOISE = re.compile(
     r"newsletter|subscribe|\bsign[-_ ]?(?:up|in)\b|\blog[-_ ]?in\b"
     r"|account|privacy|terms|cookie|careers|jobs",
@@ -27,21 +35,25 @@ def site_root(hostname: str) -> str:
     """Approximate registrable domain: ``docs.example.com`` -> ``example.com``.
 
     Heuristic, no public-suffix list: handles ``example.co.uk``-style ccTLD
-    second levels. IP literals and two-label hosts are returned as-is.
+    second levels and keeps tenants of multi-tenant hosts (``*.github.io``)
+    apart. IP literals and two-label hosts are returned as-is.
     """
     labels = hostname.lower().rstrip(".").removeprefix("www.").split(".")
     if len(labels) <= 2 or labels[-1].isdigit():
         return ".".join(labels)
-    keep = 3 if len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL else 2
+    shared = ".".join(labels[-2:]) in _SHARED_HOSTS
+    keep = 3 if shared or (len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL) else 2
     return ".".join(labels[-keep:])
 
 
 def _subdomain(hostname: str, root: str) -> str:
+    """Labels left of ``root`` (``blog`` for blog.example.com), ``www`` ignored."""
     prefix = hostname.removesuffix(root).rstrip(".")
     return "" if prefix == "www" else prefix.removeprefix("www.")
 
 
 def _looks_like_article(path: str) -> bool:
+    """Dated path, long slug or numeric id; feed URLs never count."""
     if _FEED_PATH.search(path.lower()):
         return False  # direct feed links are always worth probing
     last = path.rstrip("/").rsplit("/", 1)[-1]
@@ -51,6 +63,7 @@ def _looks_like_article(path: str) -> bool:
 
 
 def _base_url(soup: BeautifulSoup, page_url: str) -> str:
+    """Effective link base: ``<base href>`` when valid, else the page URL."""
     base = soup.find("base", href=True)
     href = base.get("href") if base else None
     if not isinstance(href, str):
@@ -58,7 +71,15 @@ def _base_url(soup: BeautifulSoup, page_url: str) -> str:
     return safe_web_url(href, page_url) or page_url
 
 
+def _section_key(host: str, path: str, query: str) -> tuple[str, str, str]:
+    """Same section regardless of ``www.``, pagination or tracking params."""
+    parts = (part for part in query.split("&") if part)
+    kept = "&".join(sorted(part for part in parts if not _IGNORED_QUERY.match(part.split("=")[0])))
+    return host.removeprefix("www."), path, kept
+
+
 def _depth(url: str) -> int:
+    """Path depth, for ranking section roots before nested sections."""
     return urlsplit(url).path.rstrip("/").count("/")
 
 
@@ -76,7 +97,7 @@ def section_candidates(
     root = site_root(page_host)
     soup = BeautifulSoup(html, "html.parser")
     base = _base_url(soup, page_url)
-    best: dict[tuple[str, str], LlmsCandidate] = {}
+    best: dict[tuple[str, str, str], LlmsCandidate] = {}
     for anchor in soup.find_all("a", href=True, limit=MAX_ANCHORS):
         href = anchor.get("href")
         target = safe_web_url(href, base) if isinstance(href, str) else None
@@ -98,7 +119,7 @@ def section_candidates(
             continue
         if _looks_like_article(parsed.path):
             continue
-        key = (host, path)
+        key = _section_key(host, path, parsed.query)
         current = best.get(key)
         # Same section via ?page=2 / tracking params: higher score, then the bare URL.
         rank = (score, not parsed.query)

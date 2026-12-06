@@ -29,6 +29,7 @@ from article_image import (  # noqa: E402
     _resolve_public_addresses,
     article_image,
     backfill_images,
+    fetch_public_page,
     page_image,
 )
 
@@ -752,6 +753,26 @@ class BackfillTests(unittest.TestCase):
         backfill_images(entries, lookup=hangs, max_seconds=0.05, workers=1)
         charged = [e for e in entries if e.get("image_attempts")]
         self.assertEqual(len(charged), 1, "only the one that started may be charged")
+
+
+class FetchPublicPageTests(unittest.TestCase):
+    def fetch(self, result, **kwargs):
+        with patch("article_image._fetch_public_html", return_value=result):
+            return fetch_public_page(BASE, time.monotonic() + 5, max_bytes=8, **kwargs)
+
+    def test_returns_final_url_after_redirect(self):
+        result = ("https://example.com/en/", 200, {"content-type": "text/html"}, b"<a>", True)
+        self.assertEqual(self.fetch(result), ("https://example.com/en/", "<a>"))
+
+    def test_capped_body_only_with_allow_partial(self):
+        result = (BASE, 200, {}, b"<nav>cut", False)
+        self.assertIsNone(self.fetch(result))
+        self.assertEqual(self.fetch(result, allow_partial=True), (BASE, "<nav>cut"))
+
+    def test_non_200_and_failed_fetch_are_none(self):
+        self.assertIsNone(self.fetch((BASE, 404, {}, b"<nav>", False), allow_partial=True))
+        self.assertIsNone(self.fetch(None, allow_partial=True))
+
 
 if __name__ == "__main__":
     unittest.main()

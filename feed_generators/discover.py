@@ -28,7 +28,7 @@ from section_discovery import DEFAULT_SECTION_LIMIT, section_candidates
 MAX_LLMS_PROBES = 6
 SECTION_PAGE_SECONDS = 10
 SECTION_PAGE_BYTES = 1024 * 1024  # nav links sit near the top; a cut prefix is enough
-NEARBY_PROBE_SECONDS = 180  # shared budget for all llms.txt + section probes
+NEARBY_PROBE_SECONDS = 180  # soft shared budget: no new probe starts after it
 SEEKER_SECONDS = 12
 SEEKER_REQUEST_SECONDS = 4
 SEEKER_MAX_BYTES = 512 * 1024
@@ -150,7 +150,10 @@ def page_section_candidates(url: str, limit: int, skip: set[str]):
 
 
 def probe_candidates(found, candidates, label: str, kind: str, deadline: float) -> list:
-    """Probe nearby candidates until ``deadline``; return those without a native feed."""
+    """Probe nearby candidates; return those without a native feed.
+
+    ``deadline`` is soft: checked before each probe, a running probe keeps its own timeouts.
+    """
     without_feed = []
     for candidate in candidates:
         if time.monotonic() >= deadline:

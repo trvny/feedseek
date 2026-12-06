@@ -89,8 +89,21 @@ class SectionDiscoveryTests(unittest.TestCase):
             {"https://docs.example.com:443/en/news/", "https://example.com/blog"},
         )
 
+    def test_query_sections_www_and_multi_tenant_hosts(self):
+        page = (
+            '<a href="/index.php?section=news">News</a><a href="/index.php?section=blog">Blog</a>'
+            '<a href="/index.php?section=blog&page=2&utm_source=x">Blog</a>'
+            '<a href="https://www.example.com/updates">Updates</a><a href="https://example.com/updates">Updates</a>'
+        )
+        found = urls(page, "https://example.com/")
+        self.assertEqual(len(found), 3)
+        self.assertIn("https://example.com/index.php?section=blog", found)
+        tenant = '<a href="https://bob.github.io/news">News</a><a href="https://alice.github.io/blog">Blog</a>'
+        self.assertEqual(urls(tenant, "https://alice.github.io/"), ["https://alice.github.io/blog"])
+
     def test_site_root(self):
         self.assertEqual(site_root("docs.example.com"), "example.com")
+        self.assertEqual(site_root("alice.github.io"), "alice.github.io")
         self.assertEqual(site_root("news.bbc.co.uk"), "bbc.co.uk")
         self.assertEqual(site_root("www.gov.pl"), "gov.pl")
         self.assertEqual(site_root("127.0.0.1"), "127.0.0.1")
