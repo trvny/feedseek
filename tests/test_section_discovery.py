@@ -83,7 +83,10 @@ class SectionDiscoveryTests(unittest.TestCase):
             self.assertNotIn(rejected, found)
 
     def test_sibling_subdomains_ports_and_base_href(self):
-        page = '<base href="/en/"><a href="news/">News</a><a href="https://example.com/blog">Blog</a>'
+        page = (
+            '<base href="/en/"><a href="news/">News</a>'
+            '<a href="https://example.com/blog">Blog</a>'
+        )
         self.assertEqual(
             set(urls(page, "https://docs.example.com:443/start")),
             {"https://docs.example.com:443/en/news/", "https://example.com/blog"},
@@ -93,12 +96,16 @@ class SectionDiscoveryTests(unittest.TestCase):
         page = (
             '<a href="/index.php?section=news">News</a><a href="/index.php?section=blog">Blog</a>'
             '<a href="/index.php?section=blog&page=2&utm_source=x">Blog</a>'
-            '<a href="https://www.example.com/updates">Updates</a><a href="https://example.com/updates">Updates</a>'
+            '<a href="https://www.example.com/updates">Updates</a>'
+            '<a href="https://example.com/updates">Updates</a>'
         )
         found = urls(page, "https://example.com/")
         self.assertEqual(len(found), 3)
         self.assertIn("https://example.com/index.php?section=blog", found)
-        tenant = '<a href="https://bob.github.io/news">News</a><a href="https://alice.github.io/blog">Blog</a>'
+        tenant = (
+            '<a href="https://bob.github.io/news">News</a>'
+            '<a href="https://alice.github.io/blog">Blog</a>'
+        )
         self.assertEqual(urls(tenant, "https://alice.github.io/"), ["https://alice.github.io/blog"])
 
     def test_site_root(self):

@@ -20,7 +20,9 @@ _SHARED_HOSTS = {
     "substack.com", "medium.com", "tumblr.com", "wixsite.com",
 }
 # Query keys that only page or track; other keys (?section=news) identify a section.
-_IGNORED_QUERY = re.compile(r"^(?:page|p|paged|start|offset|sort|ref|fbclid|gclid|utm_\w+)$", re.IGNORECASE)
+_IGNORED_QUERY = re.compile(
+    r"^(?:page|p|paged|start|offset|sort|ref|fbclid|gclid|utm_\w+)$", re.IGNORECASE
+)
 _NOISE = re.compile(
     r"newsletter|subscribe|\bsign[-_ ]?(?:up|in)\b|\blog[-_ ]?in\b"
     r"|account|privacy|terms|cookie|careers|jobs",
