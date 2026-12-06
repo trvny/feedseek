@@ -153,6 +153,7 @@ class LlmsDiscoveryTests(unittest.TestCase):
         with (
             patch.object(discover, "discover_target", side_effect=target),
             patch.object(discover, "llms_candidates", return_value=[candidate]),
+            patch.object(discover, "page_section_candidates", return_value=[]),
             patch.object(sys, "argv", ["discover.py", "https://example.com/"]),
             redirect_stdout(stdout),
             redirect_stderr(stderr),

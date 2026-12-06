@@ -6,23 +6,28 @@ when adding a new source to feeds.yaml, to find native feed URLs before
 reaching for a scraper.
 
 Usage:
-    uv run feed_generators/discover.py <url>
+    uv run feed_generators/discover.py <url> [--sections N]
 
 Tries the local feedsearch-crawler library first, then portable Feed Seeker,
-then the hosted feedsearch.dev API. It also checks the site's llms.txt, when present, and probes
-a bounded set of feed-, changelog-, blog-, and news-oriented links for extra
-native feeds. llms.txt failures never block ordinary discovery.
+then the hosted feedsearch.dev API. It then probes nearby sources: ranked
+feed-, changelog-, blog- and news-oriented links from the site's llms.txt and
+from the page itself (same site or subdomains, section roots only). Candidates
+without a native feed are listed as scraper candidates. Nearby-source failures
+never block ordinary discovery.
 """
 
+import argparse
 import sys
 import time
 
 import requests
-
 from article_image import fetch_public_text
 from llms_discovery import discover_llms_candidates
+from section_discovery import DEFAULT_SECTION_LIMIT, section_candidates
 
 MAX_LLMS_PROBES = 6
+SECTION_PAGE_SECONDS = 10
+SECTION_PAGE_BYTES = 1024 * 1024
 SEEKER_SECONDS = 12
 SEEKER_REQUEST_SECONDS = 4
 SEEKER_MAX_BYTES = 512 * 1024
@@ -121,34 +126,65 @@ def llms_candidates(url: str):
         return []
 
 
-def main():
-    if len(sys.argv) != 2:
-        print("usage: discover.py <url>", file=sys.stderr)
-        sys.exit(1)
-    url = sys.argv[1]
+def page_section_candidates(url: str, limit: int, skip: set[str]):
+    if limit <= 0:
+        return []
+    try:
+        html = fetch_public_text(url, time.monotonic() + SECTION_PAGE_SECONDS, max_bytes=SECTION_PAGE_BYTES)
+    except (TimeoutError, requests.RequestException, ValueError) as exc:
+        print(f"section discovery skipped: {exc}", file=sys.stderr)
+        return []
+    if not html:
+        print("section discovery skipped: page not fetched", file=sys.stderr)
+        return []
+    return [item for item in section_candidates(html, url, limit + len(skip)) if item.url not in skip][:limit]
 
-    feeds, source = discover_target(url)
-    found: dict[str, tuple[object, str]] = {}
-    merge_feeds(found, feeds, source)
 
-    candidates = llms_candidates(url)
+def probe_candidates(found, candidates, label: str, kind: str) -> list:
+    """Probe nearby candidates; return those without a native feed."""
+    without_feed = []
     for candidate in candidates:
-        print(
-            f"llms.txt candidate: score={candidate.score} {candidate.title} -> {candidate.url}",
-            file=sys.stderr,
-        )
+        print(f"{kind} candidate: score={candidate.score} {candidate.title} -> {candidate.url}", file=sys.stderr)
         try:
             candidate_feeds, candidate_source = discover_target(candidate.url)
         except requests.RequestException as exc:
             print(f"candidate probe failed: {candidate.url}: {exc}", file=sys.stderr)
             continue
-        merge_feeds(found, candidate_feeds, f"llms-{candidate_source}")
+        if candidate_feeds:
+            merge_feeds(found, candidate_feeds, f"{label}-{candidate_source}")
+        else:
+            without_feed.append(candidate)
+    return without_feed
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Find native feeds and nearby feed-worthy sections for a site.")
+    parser.add_argument("url")
+    parser.add_argument(
+        "--sections", type=int, default=DEFAULT_SECTION_LIMIT,
+        help=f"page section links to probe (default {DEFAULT_SECTION_LIMIT}; 0 disables)",
+    )
+    args = parser.parse_args(argv)
+    url = args.url
+
+    feeds, source = discover_target(url)
+    found: dict[str, tuple[object, str]] = {}
+    merge_feeds(found, feeds, source)
+
+    llms = llms_candidates(url)
+    sections = page_section_candidates(
+        url, args.sections, {url, *found, *(candidate.url for candidate in llms)}
+    )
+    without_feed = (
+        probe_candidates(found, llms, "llms", "llms.txt")
+        + probe_candidates(found, sections, "section", "section")
+    )
+
+    for candidate in without_feed:
+        print(f"scraper candidate (no native feed): {candidate.title} -> {candidate.url}", file=sys.stderr)
 
     if not found:
-        if candidates:
-            print("no native feeds found; llms.txt candidates above may be scraper sources", file=sys.stderr)
-        else:
-            print("no feeds found", file=sys.stderr)
+        print("no native feeds found" if without_feed else "no feeds found", file=sys.stderr)
         sys.exit(1)
 
     sources = ", ".join(dict.fromkeys(item[1] for item in found.values()))

@@ -47,7 +47,7 @@ def _llms_urls_for(value: str) -> list[str]:
     return [specific] if specific == origin else [specific, origin]
 
 
-def _safe_web_url(value: str, base: str) -> str | None:
+def safe_web_url(value: str, base: str) -> str | None:
     try:
         parsed = urlsplit(urljoin(base, value))
     except ValueError:
@@ -57,7 +57,7 @@ def _safe_web_url(value: str, base: str) -> str | None:
     return urlunsplit((parsed.scheme, parsed.netloc, parsed.path or "/", parsed.query, ""))
 
 
-def _candidate_score(title: str, url: str, section: str | None, description: str | None) -> int:
+def candidate_score(title: str, url: str, section: str | None, description: str | None) -> int:
     title_text = title.lower()
     section_text = (section or "").lower()
     description_text = (description or "").lower()
@@ -72,9 +72,14 @@ def _candidate_score(title: str, url: str, section: str | None, description: str
         score += 130
     if any(token in haystack for token in ("rss", "atom", "json feed", "syndication")):
         score += 110
-    if any(token in haystack for token in ("changelog", "release notes", "releases", "what's new", "whats new")):
+    if any(token in haystack for token in (
+        "changelog", "release notes", "release-notes", "releases", "what's new", "whats new", "lista zmian",
+    )):
         score += 85
-    if any(token in haystack for token in ("blog", "newsroom", "news", "announcements", "updates")):
+    if any(token in haystack for token in (
+        "blog", "newsroom", "news", "announcements", "updates",
+        "aktualnosci", "aktualności", "wiadomosci", "wiadomości", "komunikaty",
+    )):
         score += 70
     if any(token in haystack for token in ("developer", "docs", "documentation", "api")):
         score += 20
@@ -97,13 +102,13 @@ def parse_llms_candidates(content: str, source_url: str, limit: int = DEFAULT_CA
         match = _LINK_RE.match(line)
         if not match:
             continue
-        target = _safe_web_url(match.group(2), source_url)
+        target = safe_web_url(match.group(2), source_url)
         if not target or target in seen:
             continue
         seen.add(target)
         title = match.group(1).strip()
         description = (match.group(3) or "").strip() or None
-        score = _candidate_score(title, target, section, description)
+        score = candidate_score(title, target, section, description)
         if score <= 0:
             continue
         candidates.append(LlmsCandidate(title, target, section, description, score))
