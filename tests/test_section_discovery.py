@@ -63,6 +63,7 @@ def no_feeds(_url):
 
 class SectionDiscoveryTests(unittest.TestCase):
     """Section link ranking and discover.py nearby probing."""
+
     def test_ranks_sections_and_skips_noise_articles_and_offsite(self):
         """Sections kept; noise, articles, pagination and off-site links dropped."""
         found = urls(PAGE, "https://www.example.com/")
@@ -193,6 +194,16 @@ class SectionDiscoveryTests(unittest.TestCase):
         ):
             discover.main(["https://example.com/", "--sections", "0"])
         self.assertFalse(fetch.called)
+
+    def test_discover_target_value_error_falls_through(self):
+        """A finder ValueError is logged and the next source is tried."""
+        with (
+            patch.object(discover, "discover_local", side_effect=ValueError("bad url")),
+            patch.object(discover, "discover_seeker", return_value=[EXAMPLE_FEED]),
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
+            self.assertEqual(discover.discover_target("https://example.com/"), ([EXAMPLE_FEED], "seeker"))
+        self.assertIn("local discovery failed: bad url", stderr.getvalue())
 
 
 if __name__ == "__main__":
