@@ -101,7 +101,7 @@ def discover_target(url: str):
         try:
             if feeds := finder(url):
                 return list(feeds), source
-        except (ImportError, TimeoutError, requests.RequestException) as exc:
+        except (ImportError, TimeoutError, requests.RequestException, ValueError) as exc:
             print(f"{source} discovery failed: {exc}", file=sys.stderr)
     return list(discover_hosted(url) or []), "hosted"
 

@@ -756,22 +756,27 @@ class BackfillTests(unittest.TestCase):
 
 
 def fetch_with(result, **kwargs):
+    """fetch_public_page with a stubbed transport result."""
     with patch("article_image._fetch_public_html", return_value=result):
         return fetch_public_page(BASE, time.monotonic() + 5, max_bytes=8, **kwargs)
 
 
 class FetchPublicPageTests(unittest.TestCase):
+    """fetch_public_page final URL and partial-body handling."""
 
     def test_returns_final_url_after_redirect(self):
+        """Final URL after redirects is returned."""
         result = ("https://example.com/en/", 200, {"content-type": "text/html"}, b"<a>", True)
         self.assertEqual(fetch_with(result), ("https://example.com/en/", "<a>"))
 
     def test_capped_body_only_with_allow_partial(self):
+        """Capped body is kept only with allow_partial."""
         result = (BASE, 200, {}, b"<nav>cut", False)
         self.assertIsNone(fetch_with(result))
         self.assertEqual(fetch_with(result, allow_partial=True), (BASE, "<nav>cut"))
 
     def test_non_200_and_failed_fetch_are_none(self):
+        """Non-200 or failed fetch yields None."""
         self.assertIsNone(fetch_with((BASE, 404, {}, b"<nav>", False), allow_partial=True))
         self.assertIsNone(fetch_with(None, allow_partial=True))
 

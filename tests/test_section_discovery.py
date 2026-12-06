@@ -35,10 +35,12 @@ EXAMPLE_FEED = {"url": "https://example.com/feed.xml", "version": "rss20"}
 
 
 def urls(html, page_url, limit=20):
+    """Section candidate URLs for a page."""
     return [item.url for item in section_candidates(html, page_url, limit=limit)]
 
 
 def run_main(argv, target, page=("https://example.com/", PAGE)):
+    """Run discover.main with stubbed probes; return stdout, stderr, probed URLs."""
     stdout, stderr = io.StringIO(), io.StringIO()
     with (
         patch.object(discover, "discover_target", side_effect=target) as probe,
@@ -55,11 +57,14 @@ def run_main(argv, target, page=("https://example.com/", PAGE)):
 
 
 def no_feeds(_url):
+    """Probe stub: never finds a feed."""
     return [], "hosted"
 
 
 class SectionDiscoveryTests(unittest.TestCase):
+    """Section link ranking and discover.py nearby probing."""
     def test_ranks_sections_and_skips_noise_articles_and_offsite(self):
+        """Sections kept; noise, articles, pagination and off-site links dropped."""
         found = urls(PAGE, "https://www.example.com/")
         self.assertEqual(found[0], "https://www.example.com/feed.xml")
         for expected in (
@@ -83,6 +88,7 @@ class SectionDiscoveryTests(unittest.TestCase):
             self.assertNotIn(rejected, found)
 
     def test_sibling_subdomains_ports_and_base_href(self):
+        """Sibling subdomains, explicit ports and <base href> resolve correctly."""
         page = (
             '<base href="/en/"><a href="news/">News</a>'
             '<a href="https://example.com/blog">Blog</a>'
@@ -93,6 +99,7 @@ class SectionDiscoveryTests(unittest.TestCase):
         )
 
     def test_query_sections_www_and_multi_tenant_hosts(self):
+        """Query sections stay distinct; www collapses; tenants stay apart."""
         page = (
             '<a href="/index.php?section=news">News</a><a href="/index.php?section=blog">Blog</a>'
             '<a href="/index.php?section=blog&page=2&utm_source=x">Blog</a>'
@@ -109,6 +116,7 @@ class SectionDiscoveryTests(unittest.TestCase):
         self.assertEqual(urls(tenant, "https://alice.github.io/"), ["https://alice.github.io/blog"])
 
     def test_site_root(self):
+        """Approximate registrable domain."""
         self.assertEqual(site_root("docs.example.com"), "example.com")
         self.assertEqual(site_root("alice.github.io"), "alice.github.io")
         self.assertEqual(site_root("news.bbc.co.uk"), "bbc.co.uk")
@@ -116,12 +124,15 @@ class SectionDiscoveryTests(unittest.TestCase):
         self.assertEqual(site_root("127.0.0.1"), "127.0.0.1")
 
     def test_limit(self):
+        """Limit caps the candidate list."""
         self.assertEqual(len(section_candidates(PAGE, "https://www.example.com/", limit=2)), 2)
 
     def test_main_respects_limit_and_lists_only_feedless_sections(self):
+        """--sections caps probes; only feedless sections are scraper candidates."""
         changelog = "https://example.com/changelog"
 
         def target(url):
+            """Probe stub."""
             if url == changelog:
                 return [{"url": changelog + ".atom", "version": "atom10"}], "local"
             if url == EXAMPLE_FEED["url"]:
@@ -137,6 +148,7 @@ class SectionDiscoveryTests(unittest.TestCase):
         self.assertFalse([line for line in scraper if "changelog" in line or "feed.xml" in line])
 
     def test_links_resolve_against_final_url(self):
+        """Relative links resolve against the post-redirect URL."""
         _, _, probed = run_main(
             ["https://example.com/start", "--sections", "2"],
             no_feeds,
@@ -145,7 +157,9 @@ class SectionDiscoveryTests(unittest.TestCase):
         self.assertIn("https://example.com/en/news/", probed)
 
     def test_page_and_probe_failures_keep_root_feeds(self):
+        """Page or probe failures never drop root feeds."""
         def target(url):
+            """Probe stub."""
             if url == "https://example.com/":
                 return [EXAMPLE_FEED], "local"
             if url.endswith("/blog/"):
@@ -162,12 +176,14 @@ class SectionDiscoveryTests(unittest.TestCase):
         self.assertEqual(probed, ["https://example.com/"])
 
     def test_probe_budget_stops_probing(self):
+        """Spent budget stops nearby probes."""
         with patch.object(discover, "NEARBY_PROBE_SECONDS", 0):
             _, stderr, probed = run_main(["https://example.com/"], no_feeds)
         self.assertEqual(probed, ["https://example.com/"])
         self.assertIn("probe budget spent", stderr)
 
     def test_sections_zero_skips_page_fetch(self):
+        """--sections 0 skips the page fetch."""
         with (
             patch.object(discover, "discover_target", return_value=([EXAMPLE_FEED], "local")),
             patch.object(discover, "llms_candidates", return_value=[]),
