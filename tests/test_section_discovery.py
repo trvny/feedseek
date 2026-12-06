@@ -148,6 +148,8 @@ class SectionDiscoveryTests(unittest.TestCase):
         def target(url):
             if url == "https://example.com/":
                 return [EXAMPLE_FEED], "local"
+            if url.endswith("/blog/"):
+                raise ValueError("bad JSON")
             raise requests.ConnectionError("down")
 
         stdout, stderr, _ = run_main(["https://example.com/"], target)

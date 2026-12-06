@@ -165,7 +165,7 @@ def probe_candidates(found, candidates, label: str, kind: str, deadline: float) 
         )
         try:
             candidate_feeds, candidate_source = discover_target(candidate.url)
-        except requests.RequestException as exc:
+        except (requests.RequestException, ValueError) as exc:
             print(f"candidate probe failed: {candidate.url}: {exc}", file=sys.stderr)
             continue
         if candidate_feeds:
