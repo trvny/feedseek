@@ -176,7 +176,7 @@ class SectionDiscoveryTests(unittest.TestCase):
             redirect_stderr(io.StringIO()),
         ):
             discover.main(["https://example.com/", "--sections", "0"])
-        fetch.assert_not_called()
+        self.assertFalse(fetch.called)
 
 
 if __name__ == "__main__":
