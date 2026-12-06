@@ -225,11 +225,14 @@ def scrape_claude_changelog(known_links):
         if not a:
             continue
         link = CLAUDE_BLOG_BASE + a["href"]
-        if link in seen or link in known_links:
+        if link in seen:
             continue
         seen.add(link)
+        if link in known_links:
+            continue
         heading = article.find(["h2", "h3"])
-        title = sanitize_xml((heading or a).get_text(" ", strip=True)) or title_from_slug(a["href"])
+        title = sanitize_xml((heading or a).get_text(" ", strip=True))
+        title = title or title_from_slug(a["href"])
         text = article.get_text(" ", strip=True)
         m = DATE_RE.search(text)
         date_obj = parse_date(m.group(1)) if m else None
@@ -463,14 +466,39 @@ def scrape_all(known_links):
     return new_entries
 
 
+# Release-note sources reuse bare version titles ("v18.35363.2", "0.1.76"), and
+# the same version can ship in several products; their titles only dedupe
+# within one source.
+VERSIONED_SOURCES = {
+    "Claude Code",
+    "Claude Cowork",
+    "Claude Desktop configuration",
+    "Claude Science",
+}
+_TITLE_KEY = "_feedseek_title_key"
+
+
+def dedupe_by_link_and_title(entries):
+    """Dedupe by link and title; version titles only collide within their own source."""
+    for entry in entries:
+        title = entry.get("title") or ""
+        source = entry.get("source")
+        entry[_TITLE_KEY] = f"{source} {title}" if source in VERSIONED_SOURCES else title
+    result = dedupe_entries(entries, id_field="link", title_field=_TITLE_KEY, date_field="date")
+    for entry in entries + result:
+        entry.pop(_TITLE_KEY, None)
+    return result
+
+
 def generate_atom_feed(articles, feed_name=FEED_NAME):
     fg = FeedGenerator()
     fg.id(f"https://claude.com/{feed_name}")
     fg.title("Claude")
     fg.subtitle(
-        "Claude product updates: Claude Blog and claude.dev, Claude Code "
-        "(what's-new and changelog), Claude Apps release notes, Claude Platform release "
-        "notes and system prompts, and the Claude status incident history."
+        "Claude product updates: Claude Blog, product changelog and claude.dev, Claude Code "
+        "(what's-new and changelog), Cowork, Claude Science and Claude Desktop configuration "
+        "changelogs, Claude Apps release notes, Claude Platform release notes and system "
+        "prompts, and the Claude status incident history."
     )
     setup_feed_links(fg, BLOG_URL, feed_name)
     setup_feed_extensions(fg)
@@ -541,7 +569,7 @@ def main(full=False):
     merged = merge_entries(
         new_articles, merge_cache, id_field="link", date_field="date"
     )
-    merged = dedupe_entries(merged, id_field="link", title_field="title", date_field="date")
+    merged = dedupe_by_link_and_title(merged)
     merged = sort_posts_for_feed(merged, date_field="date")
 
     # Keep full (deduplicated) history in the cache so already-seen links are

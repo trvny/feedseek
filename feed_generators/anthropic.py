@@ -347,7 +347,8 @@ def main(full=False):
     save_cache(FEED_NAME, merged)
     fg = anthropic_base.generate_atom_feed([_feed_entry(entry) for entry in feed_items])
     fg.subtitle(
-        "Anthropic Newsroom, Research, Engineering, Red, Alignment Science, and Interpretability posts in one feed."
+        "Anthropic Newsroom, Research, Engineering, Science, Red, Alignment Science, "
+        "and Interpretability posts in one feed."
     )
     save_atom_feed(fg, FEED_NAME)
     return True

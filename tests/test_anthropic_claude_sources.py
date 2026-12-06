@@ -50,7 +50,7 @@ class NewAnthropicClaudeSourcesTests(unittest.TestCase):
             )
         self.assertEqual([p["link"] for p in posts],
                          ["https://www.anthropic.com/research/claude-electronics-design"])
-        self.assertEqual(posts[0]["date"].day, 9)
+        self.assertEqual(posts[0]["date"].isoformat()[:10], "2026-11-09")
 
     def test_claude_changelog_articles(self):
         """Each changelog <article> yields title, link, date and summary."""
@@ -67,6 +67,29 @@ class NewAnthropicClaudeSourcesTests(unittest.TestCase):
         self.assertEqual(posts[0]["title"], "Inference hooks can check files")
         self.assertEqual(posts[0]["description"], "File checks are in beta.")
         self.assertEqual(posts[0]["date"].isoformat()[:10], "2026-12-04")
+
+    def test_version_titles_only_dedupe_within_source(self):
+        """Same version in two products stays; same title twice in one source collapses."""
+        entries = [
+            {"title": "v18.1", "link": "https://a/1", "date": None, "source": "Claude Cowork"},
+            {"title": "v18.1", "link": "https://b/1", "date": None,
+             "source": "Claude Desktop configuration"},
+            {"title": "v18.1", "link": "https://a/2", "date": None, "source": "Claude Cowork"},
+            {"title": "Post", "link": "https://c/1", "date": None, "source": "Claude Blog"},
+            {"title": "Post", "link": "https://d/1", "date": None, "source": "Claude Developer"},
+        ]
+        kept = claude.dedupe_by_link_and_title(entries)
+        self.assertEqual([e["link"] for e in kept], ["https://a/1", "https://b/1", "https://c/1"])
+        self.assertFalse([e for e in kept if claude._TITLE_KEY in e])
+
+    def test_changelog_cached_page_is_not_empty(self):
+        """All-cached page logs no empty-page warning."""
+        html = '<article><span>Dec 4, 2026</span><h2><a href="/changelog/x">X</a></h2></article>'
+        with (
+            patch.object(claude, "fetch_page", return_value=html),
+            self.assertNoLogs(claude.logger, level="WARNING"),
+        ):
+            self.assertEqual(claude.scrape_claude_changelog({"https://claude.com/changelog/x"}), [])
 
     def test_rss_body_falls_back_to_content_encoded(self):
         """Mintlify feeds without <description> use content:encoded."""
