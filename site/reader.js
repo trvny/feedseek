@@ -362,7 +362,8 @@ async function run(){
     const merged=window.FeedseekReaderUtils.mergeRefreshResults(feeds,results,ITEMS);
     const nextItems=merged.items, nextFailed=merged.failed;
     const seen=new Set();
-    const deduped=nextItems.filter(i=>{
+    const eligible=window.FeedseekReaderCache.omitFutureEntries?.(nextItems) ?? nextItems;
+    const deduped=eligible.filter(i=>{
       const key=JSON.stringify([i.feedUrl||i.source,i.source,i.id?'id':'url',i.id||i.url]);
       if(seen.has(key)) return false;
       seen.add(key); return true;

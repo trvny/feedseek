@@ -47,27 +47,44 @@
     });
   }
 
-  function isLocalGovplFeed(item) {
-    if (!item.feedUrl && item.source === "Gov.pl") {
-      return /^https:\/\/www\.gov\.pl\/web\//.test(String(item.url || item.id || ""));
-    }
+  /** Legacy weather used target dates instead of publication clocks. */
+  function legacyWeatherProvider(feedUrl) {
     try {
-      const current = new URL("../", globalThis.location?.href);
-      const official = ["https://rss.bartek.lol/", "https://trvny.github.io/feedseek/"].includes(current.href);
-      const root = official ? new URL("https://rss.bartek.lol/") : current;
-      const url = new URL(canonicalFeedUrl(item.feedUrl));
-      return url.origin === root.origin
-        && (url.pathname === root.pathname + "govpl.xml"
-          || url.pathname === root.pathname + "govpl_news.xml"
-          || url.pathname === root.pathname + "feed_govpl_news.xml");
-    } catch { return false; }
+      const url = new URL(canonicalFeedUrl(feedUrl));
+      const roots = [
+        new URL("../", globalThis.location.href),
+        new URL("https://rss.bartek.lol/"),
+        new URL("https://trvny.github.io/feedseek/"),
+      ];
+      const root = roots.find(candidate =>
+        url.origin === candidate.origin && url.pathname.startsWith(candidate.pathname));
+      if (!root) return null;
+      const match = url.pathname.slice(root.pathname.length).match(
+        /^(?:feed_)?(open_meteo|openweather|visualcrossing)\.(?:xml|json)$/
+      );
+      return match?.[1] ?? null;
+    } catch { return null; }
   }
 
-  function omitFutureGovplNews(items) {
+  const LEGACY_WEATHER_IDS = {
+    open_meteo: /^urn:open-meteo:[^:]+:day:\d{4}-\d{2}-\d{2}$/,
+    openweather: /^urn:openweather:[^:]+:\d{4}-\d{2}-\d{2}$/,
+    visualcrossing: /^urn:visualcrossing:[^:]+:(?:\d{4}-\d{2}-\d{2}|alert:[a-f0-9]+)$/,
+  };
+
+  /** Permit only known target-date entry types, including advance alerts. */
+  function isLegacyForecast(item) {
+    const pattern = LEGACY_WEATHER_IDS[legacyWeatherProvider(item.feedUrl)];
+    return typeof item.id === "string" && Boolean(pattern?.test(item.id));
+  }
+
+  /** Match the index's 24-hour publication window, except legacy weather target dates. */
+  function omitFutureEntries(items) {
     const cutoff = Date.now() + 86400000;
-    return items.filter(item => !isLocalGovplFeed(item) || !(Number(item.ts) > cutoff));
+    return items.filter(item => !(Number(item.ts) > cutoff) || isLegacyForecast(item));
   }
 
+  /** Newest first; undated last. */
   function byDate(a, b) {
     return (Number(b.ts) || 0) - (Number(a.ts) || 0);
   }
@@ -181,11 +198,9 @@
     }
   }
 
+  /** Filter on restore; never replace storage from a stale read. */
   async function load() {
-    const migrated = migrateItems(await loadRaw());
-    const items = omitFutureGovplNews(migrated);
-    if (items.length !== migrated.length) await save(items);
-    return items;
+    return omitFutureEntries(migrateItems(await loadRaw()));
   }
 
   async function persist(items) {
@@ -203,16 +218,18 @@
     return false;
   }
 
+  /** Serialize writes without poisoning the queue on failure. */
   function save(items) {
-    const snapshot = omitFutureGovplNews([...items]);
+    const snapshot = omitFutureEntries([...items]);
     const next = writeTail.then(() => persist(snapshot), () => persist(snapshot));
-    writeTail = next.then(() => {}, () => {});
+    writeTail = next.then(() => undefined, () => undefined);
     return next;
   }
 
+  /** Keep eligible subscribed history; fresh identity wins. */
   function mergeHistory(feeds, fresh, previous) {
-    fresh = omitFutureGovplNews(fresh);
-    previous = omitFutureGovplNews(previous);
+    fresh = omitFutureEntries(fresh);
+    previous = omitFutureEntries(previous);
     const active = new Set(feeds.map(feed => JSON.stringify([feed.xmlUrl, feed.title])));
     const seen = new Set(fresh.map(entryKey));
     const history = [];
@@ -228,5 +245,5 @@
     return [...fresh, ...history.slice(0, slots)].sort(byDate);
   }
 
-  window.FeedseekReaderCache = { load, save, mergeHistory, canonicalFeedUrl };
+  window.FeedseekReaderCache = { load, save, mergeHistory, canonicalFeedUrl, omitFutureEntries };
 })();
