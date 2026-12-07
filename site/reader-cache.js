@@ -47,25 +47,10 @@
     });
   }
 
-  function isLocalGovplFeed(item) {
-    if (!item.feedUrl && item.source === "Gov.pl") {
-      return /^https:\/\/www\.gov\.pl\/web\//.test(String(item.url || item.id || ""));
-    }
-    try {
-      const current = new URL("../", globalThis.location?.href);
-      const official = ["https://rss.bartek.lol/", "https://trvny.github.io/feedseek/"].includes(current.href);
-      const root = official ? new URL("https://rss.bartek.lol/") : current;
-      const url = new URL(canonicalFeedUrl(item.feedUrl));
-      return url.origin === root.origin
-        && (url.pathname === root.pathname + "govpl.xml"
-          || url.pathname === root.pathname + "govpl_news.xml"
-          || url.pathname === root.pathname + "feed_govpl_news.xml");
-    } catch { return false; }
-  }
-
-  function omitFutureGovplNews(items) {
+  // Match the search index's 24-hour publication window.
+  function omitFutureEntries(items) {
     const cutoff = Date.now() + 86400000;
-    return items.filter(item => !isLocalGovplFeed(item) || !(Number(item.ts) > cutoff));
+    return items.filter(item => !(Number(item.ts) > cutoff));
   }
 
   function byDate(a, b) {
@@ -183,7 +168,7 @@
 
   async function load() {
     const migrated = migrateItems(await loadRaw());
-    const items = omitFutureGovplNews(migrated);
+    const items = omitFutureEntries(migrated);
     if (items.length !== migrated.length) await save(items);
     return items;
   }
@@ -204,15 +189,15 @@
   }
 
   function save(items) {
-    const snapshot = omitFutureGovplNews([...items]);
+    const snapshot = omitFutureEntries([...items]);
     const next = writeTail.then(() => persist(snapshot), () => persist(snapshot));
     writeTail = next.then(() => {}, () => {});
     return next;
   }
 
   function mergeHistory(feeds, fresh, previous) {
-    fresh = omitFutureGovplNews(fresh);
-    previous = omitFutureGovplNews(previous);
+    fresh = omitFutureEntries(fresh);
+    previous = omitFutureEntries(previous);
     const active = new Set(feeds.map(feed => JSON.stringify([feed.xmlUrl, feed.title])));
     const seen = new Set(fresh.map(entryKey));
     const history = [];

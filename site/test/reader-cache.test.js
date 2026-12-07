@@ -123,7 +123,7 @@ test("legacy same-origin feed_ URLs migrate to short names", async () => {
   assert.equal(canon("https://trvny.github.io/other/feed_news.xml"), "https://trvny.github.io/other/feed_news.xml");
 });
 
-test("future gov.pl news is scrubbed from storage, refreshed history, and legacy snapshots", async () => {
+test("future entries from all feeds are scrubbed; near-future entries remain", async () => {
   const now = Date.now();
   const govUrl = "https://trvny.github.io/feedseek/govpl_news.xml";
   const future = { ...entry("future", now + 3 * 86400000, "Gov.pl"), feedUrl: govUrl };
@@ -143,18 +143,18 @@ test("future gov.pl news is scrubbed from storage, refreshed history, and legacy
   })]]);
   const { cache } = makeCache(storage);
   const loaded = await cache.load();
-  assert.deepEqual(Array.from(loaded, item => item.id), ["past", "near", "forecast", "lookalike"]);
+  assert.deepEqual(Array.from(loaded, item => item.id), ["past", "near"]);
   assert.deepEqual(JSON.parse(storage.get("fs:snap")).items.map(item => item.id),
-    ["past", "near", "forecast", "lookalike"]);
+    ["past", "near"]);
   const feeds = [{ xmlUrl: govUrl, title: "Gov.pl" },
     { xmlUrl: forecast.feedUrl, title: "Forecast" },
     { xmlUrl: lookalike.feedUrl, title: "Elsewhere" }];
   const merged = cache.mergeHistory(feeds, [future, forecast, lookalike], [oldHistory, past, near]);
   assert.deepEqual(Array.from(merged, item => item.id),
-    ["forecast", "lookalike", "near", "past"]);
+    ["near", "past"]);
   await cache.save([future, past, near, forecast, lookalike]);
   assert.deepEqual(JSON.parse(storage.get("fs:snap")).items.map(item => item.id),
-    ["past", "near", "forecast", "lookalike"]);
+    ["past", "near"]);
 });
 
 test("canonicalizes saved Pages URLs without touching third-party feeds", () => {
@@ -167,7 +167,7 @@ test("canonicalizes saved Pages URLs without touching third-party feeds", () => 
     "https://elsewhere.test/feed_jbzd.xml");
 });
 
-test("IndexedDB also drops quarantined Gov.pl articles during load", async () => {
+test("IndexedDB also drops quarantined future articles during load", async () => {
   const db = memoryIndexedDB();
   const now = Date.now();
   const govUrl = "https://trvny.github.io/feedseek/govpl_news.xml";
@@ -196,4 +196,15 @@ test("canonical public names migrate stored URLs without changing external URLs"
   assert.equal(cache.canonicalFeedUrl(root + "reuters.xml"), publicRoot + "reuters.xml");
   assert.equal(cache.canonicalFeedUrl("https://elsewhere.test/meta_newsroom.xml"),
                "https://elsewhere.test/meta_newsroom.xml");
+});
+
+test("24-hour tolerance also applies to external feeds and undated entries", () => {
+  const { cache } = makeCache();
+  const feeds = [{ xmlUrl: "https://example.test/feed", title: "Source" }];
+  const now = Date.now();
+  const near = entry("holiday", now + 23 * 3600000);
+  const far = entry("future", now + 25 * 3600000);
+  const undated = entry("undated", 0);
+  assert.deepEqual(Array.from(cache.mergeHistory(feeds, [far, near, undated], []), item => item.id),
+    ["holiday", "undated"]);
 });
