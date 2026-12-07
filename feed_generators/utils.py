@@ -936,10 +936,14 @@ def merge_forecast_entries(new_entries: list[dict], cached: list[dict]) -> list[
     for entry in cached:
         # Legacy cache only records the last known observation.
         published = entry.get("published") or entry.get("updated")
-        by_guid[entry["guid"]] = {
+        restored = {
             **entry, "published": published,
             "updated": entry.get("updated") or published,
         }
+        if not restored["updated"]:
+            # Required Atom clock; keep it separate from unknown historical publication.
+            restored["fallback_updated"] = entry.get("fallback_updated") or datetime.now(UTC)
+        by_guid[entry["guid"]] = restored
     for entry in new_entries:
         old = by_guid.get(entry["guid"])
         entry["published"] = (old or {}).get("published") or entry["updated"]
