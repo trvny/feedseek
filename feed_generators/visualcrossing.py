@@ -403,7 +403,9 @@ def generate_atom_feed(entries: list[dict], data: dict | None = None,
         published = entry.get("published") or entry.get("updated")
         if published:
             fe.published(published)
-        fe.updated(entry.get("updated") or published or entry.get("fallback_updated") or datetime.now(UTC))
+        fe.updated(
+            entry.get("updated") or published or entry.get("fallback_updated") or datetime.now(UTC)
+        )
 
     logger.info("Generated Atom feed")
     return fg
