@@ -2,16 +2,16 @@
 
 import sys
 import unittest
-import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
-import open_meteo
-import openweather
-import visualcrossing
+import open_meteo  # noqa: E402
+import openweather  # noqa: E402
+import visualcrossing  # noqa: E402
+from safe_feed_xml import parse_feed_xml  # noqa: E402
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 NOW = datetime(2026, 12, 7, 9, tzinfo=UTC)
@@ -51,12 +51,12 @@ class ForecastDateTests(unittest.TestCase):
                 raw = {k: v.isoformat() if isinstance(v, datetime) else v for k, v in changed.items()}
                 restored = module._deserialize([raw])[0]
                 self.assertEqual(restored["published"], NOW)
-                root = ET.fromstring(module.generate_atom_feed([restored]).atom_str())
+                root = parse_feed_xml(module.generate_atom_feed([restored]).atom_str()).getroot()
                 atom = root.find(f"{ATOM}entry")
                 self.assertIsNotNone(atom)
                 for key, expected in (("published", NOW), ("updated", later)):
                     stamp = atom.findtext(f"{ATOM}{key}")
-                    self.assertEqual(datetime.fromisoformat(stamp.replace("Z", "+00:00")), expected)
+                    self.assertEqual(datetime.fromisoformat(stamp), expected)
                 unchanged = merge([{**entry, "updated": later}], [first])[0]
                 self.assertEqual(unchanged["updated"], NOW)
                 legacy = merge([], [entry])[0]
