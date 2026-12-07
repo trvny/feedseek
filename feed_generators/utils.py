@@ -938,12 +938,12 @@ def merge_forecast_entries(new_entries: list[dict], cached: list[dict]) -> list[
         published = entry.get("published") or entry.get("updated")
         by_guid[entry["guid"]] = {
             **entry, "published": published,
-            "updated": entry.get("updated") or published or datetime.now(UTC),
+            "updated": entry.get("updated") or published,
         }
     for entry in new_entries:
         old = by_guid.get(entry["guid"])
         entry["published"] = (old or {}).get("published") or entry["updated"]
-        if old and old.get("summary_hash") == entry["summary_hash"]:
+        if old and old.get("summary_hash") and old["summary_hash"] == entry.get("summary_hash"):
             entry["updated"] = old.get("updated") or entry["updated"]
         by_guid[entry["guid"]] = entry
     return sort_posts_for_feed(list(by_guid.values()), date_field="date")
