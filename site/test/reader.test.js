@@ -252,9 +252,9 @@ test("future duplicate cannot suppress an eligible article", async () => {
   items[0].id = items[1].id;
   items[0].ts = Date.now() + 3 * 86400000;
   items[1].ts = Date.now() - 1000;
-  const r = await makeReader(feeds, entries);
-  assert.equal(vm.runInContext("ITEMS.length", r.context), 1);
-  assert.equal(vm.runInContext("ITEMS[0].ts", r.context), items[1].ts);
+  const reader = await makeReader(feeds, entries);
+  assert.equal(vm.runInContext("ITEMS.length", reader.context), 1);
+  assert.equal(vm.runInContext("ITEMS[0].ts", reader.context), items[1].ts);
 });
 
 test("subscription aliases and explicit IDs remain distinct from URL fallbacks", async () => {
