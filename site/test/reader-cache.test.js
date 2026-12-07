@@ -143,10 +143,11 @@ test("future entries from all feeds are scrubbed; near-future entries remain", a
     _v: 1, t: now, items: [future, oldFuture, noFeedUrl, past, near, forecast, lookalike],
   })]]);
   const { cache } = makeCache(storage);
+  const original = storage.get("fs:snap");
   const loaded = await cache.load();
   assert.deepEqual(Array.from(loaded, item => item.id), ["past", "near"]);
   // Restore filters in memory without rewriting a potentially stale snapshot.
-  assert.equal(JSON.parse(storage.get("fs:snap")).items.length, 7);
+  assert.equal(storage.get("fs:snap"), original);
   const feeds = [{ xmlUrl: govUrl, title: "Gov.pl" },
     { xmlUrl: forecast.feedUrl, title: "Forecast" },
     { xmlUrl: lookalike.feedUrl, title: "Elsewhere" }];
@@ -181,8 +182,9 @@ test("IndexedDB filters future articles on load without rewriting storage", asyn
   db.records.set(JSON.stringify([future.feedUrl, future.source, "id", future.id]),
     { key: JSON.stringify([future.feedUrl, future.source, "id", future.id]), ts: future.ts, item: future });
   assert.ok(db.records.size >= 2);
+  const original = structuredClone([...db.records]);
   assert.deepEqual(Array.from(await cache.load(), item => item.id), ["safe"]);
-  assert.equal(db.records.size, 2);
+  assert.deepEqual([...db.records], original);
   await cache.save(await cache.load());
   assert.deepEqual([...db.records.values()].map(row => row.item.id), ["safe"]);
 });
