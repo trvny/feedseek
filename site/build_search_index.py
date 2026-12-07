@@ -344,7 +344,7 @@ def build_index(
         for key in sorted(missing_feed_keys or [])
     ]
     feed_count = 0
-    future_dates: dict[tuple[str, str], list[datetime]] = {}
+    future_dates: dict[tuple[str, str], tuple[int, int, datetime]] = {}
 
     for path in sorted(feed_paths):
         key = feed_key(path)
@@ -368,6 +368,13 @@ def build_index(
             original_id = item.get("id")
             title = compact_text(item.get("title"), 300)
             url = canonical_url(item)
+            date = item_date(item)
+            if date is not None and date > now:
+                domain = urlparse(url).hostname or "unknown"
+                count, beyond, latest = future_dates.get((key, domain), (0, 0, date))
+                future_dates[(key, domain)] = (
+                    count + 1, beyond + int(date > now + timedelta(days=1)), max(latest, date)
+                )
             if (
                 not isinstance(original_id, str)
                 or not original_id
@@ -376,10 +383,6 @@ def build_index(
             ):
                 continue
 
-            date = item_date(item)
-            if date is not None and date > now:
-                domain = urlparse(url).hostname or "unknown"
-                future_dates.setdefault((key, domain), []).append(date)
             if date is None:
                 if undated >= MAX_UNDATED_PER_FEED:
                     continue
@@ -438,11 +441,11 @@ def build_index(
             {
                 "source_key": key,
                 "domain": domain,
-                "future_count": len(dates),
-                "beyond_tolerance_count": sum(date > now + timedelta(days=1) for date in dates),
-                "latest_at": max(dates).isoformat().replace("+00:00", "Z"),
+                "future_count": count,
+                "beyond_tolerance_count": beyond,
+                "latest_at": latest.isoformat().replace("+00:00", "Z"),
             }
-            for (key, domain), dates in sorted(future_dates.items())
+            for (key, domain), (count, beyond, latest) in sorted(future_dates.items())
         ],
         "feed_count": feed_count,
         "skipped_feeds": skipped_feeds,
@@ -470,10 +473,15 @@ def main() -> None:
         revision=revision,
         missing_feed_keys=missing,
     )
+    report = payload.pop("future_date_sources")
     OUT_PATH.write_text(serialize_index(payload), encoding="utf-8")
-    for source in payload["future_date_sources"]:
+    OUT_PATH.with_name("future-date-report.json").write_text(
+        json.dumps({"generated_at": payload["generated_at"], "sources": report},
+                   ensure_ascii=True, indent=2) + "\n", encoding="utf-8"
+    )
+    for source in report:
         print(
-            f"  ! future dates {source['source_key']} / {source['domain']}: "
+            f"  ! future dates {source['source_key']} / {source['domain']!a}: "
             f"{source['future_count']} entries, {source['beyond_tolerance_count']} beyond 24h; "
             f"latest {source['latest_at']}"
         )
