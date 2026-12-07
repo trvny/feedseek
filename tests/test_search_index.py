@@ -29,6 +29,30 @@ class SearchIndexTests(unittest.TestCase):
         )
         return path
 
+    def test_future_date_report_preserves_tolerance_and_groups_domains(self):
+        def item(key, domain, stamp):
+            return {
+                "id": key, "title": key, "url": f"https://{domain}/{key}",
+                "date_published": stamp,
+            }
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = self.write_feed(tmp, "combined", [
+                item("near", "one.test", "2026-09-08T11:00:00Z"),
+                item("far", "one.test", "2027-03-31T00:00:00Z"),
+                item("past", "two.test", "2026-09-07T10:00:00Z"),
+                item("other", "two.test", "2026-09-09T12:00:00Z"),
+            ])
+            payload = MODULE.build_index([path], NOW, REVISION)
+
+        self.assertEqual([entry["title"] for entry in payload["items"]], ["near", "past"])
+        self.assertEqual(payload["future_date_sources"], [
+            {"source_key": "combined", "domain": "one.test", "future_count": 2,
+             "beyond_tolerance_count": 1, "latest_at": "2027-03-31T00:00:00Z"},
+            {"source_key": "combined", "domain": "two.test", "future_count": 1,
+             "beyond_tolerance_count": 1, "latest_at": "2026-09-09T12:00:00Z"},
+        ])
+
     def test_enabled_feed_paths_uses_validated_registry(self):
         with tempfile.TemporaryDirectory() as tmp:
             feed_dir = Path(tmp)
