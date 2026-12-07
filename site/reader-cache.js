@@ -55,7 +55,7 @@
     );
     if (!match) return false;
     const provider = match[1] === "open_meteo" ? "open-meteo" : match[1];
-    return typeof item.id === "string" && item.id.startsWith("urn:" + provider + ":");
+    return typeof item.id === "string" && item.id.startsWith(`urn:${provider}:`);
   }
 
   /** Match the index's 24-hour publication window, except legacy weather target dates. */
