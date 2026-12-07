@@ -75,3 +75,25 @@ class ForecastDateTests(unittest.TestCase):
         self.assertLess(entry["description"].index("Provider warning"),
                         entry["description"].index("2027-01-02"))
         self.assertEqual(entry["date"].utcoffset(), timedelta(hours=2))
+
+    def test_incomplete_legacy_clocks_and_hashes(self):
+        """Do not invent first publication or assume unknown hashes match."""
+        legacy = {"guid": "urn:test:legacy", "date": NOW}
+        cached = open_meteo.merge_in_place([], [legacy])[0]
+        self.assertIsNone(cached["published"])
+        self.assertIsNone(cached["updated"])
+        later = NOW + timedelta(hours=1)
+        revised = open_meteo.merge_in_place(
+            [{**legacy, "updated": later, "summary_hash": None}],
+            [{**legacy, "updated": NOW, "summary_hash": None}],
+        )[0]
+        self.assertEqual(revised["published"], NOW)
+        self.assertEqual(revised["updated"], later)
+
+    def test_alert_without_body_retains_event_name(self):
+        """Onset supplements rather than replaces the event."""
+        entries = visualcrossing.build_alert_entries({
+            "alerts": [{"event": "Storm", "onset": "2027-01-02T10:00:00+02:00"}],
+        })
+        self.assertIn("Storm", entries[0]["description"])
+        self.assertIn("2027-01-02", entries[0]["description"])

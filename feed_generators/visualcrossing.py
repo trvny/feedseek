@@ -336,10 +336,12 @@ def build_alert_entries(data: dict) -> list[dict]:
             parts.append(f"<p><strong>{sanitize_xml(headline)}</strong></p>")
         if body:
             parts.append(f"<p>{sanitize_xml(body)}</p>")
+        if not parts:
+            parts.append(sanitize_xml(event))
         if onset_time:
             label = "Początek ostrzeżenia" if LANG == "pl" else "Alert onset"
             parts.append(f"<p>{label}: {onset_time.isoformat()}</p>")
-        description_html = "\n".join(parts) or sanitize_xml(event)
+        description_html = "\n".join(parts)
 
         entries.append(
             {
