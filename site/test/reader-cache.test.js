@@ -48,10 +48,11 @@ function memoryIndexedDB() {
   };
 }
 
-function makeCache(storage = new Map(), indexedDB = undefined, aliases = {}) {
+function makeCache(storage = new Map(), indexedDB = undefined, aliases = {},
+  href = "https://trvny.github.io/feedseek/reader/") {
   const context = vm.createContext({
     window: { indexedDB },
-    console, URL, FeedseekPublicNames: aliases, location: { href: "https://trvny.github.io/feedseek/reader/" },
+    console, URL, FeedseekPublicNames: aliases, location: { href },
     localStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -123,7 +124,7 @@ test("legacy same-origin feed_ URLs migrate to short names", async () => {
   assert.equal(canon("https://trvny.github.io/other/feed_news.xml"), "https://trvny.github.io/other/feed_news.xml");
 });
 
-test("future gov.pl news is scrubbed from storage, refreshed history, and legacy snapshots", async () => {
+test("future entries from all feeds are scrubbed; near-future entries remain", async () => {
   const now = Date.now();
   const govUrl = "https://trvny.github.io/feedseek/govpl_news.xml";
   const future = { ...entry("future", now + 3 * 86400000, "Gov.pl"), feedUrl: govUrl };
@@ -142,19 +143,20 @@ test("future gov.pl news is scrubbed from storage, refreshed history, and legacy
     _v: 1, t: now, items: [future, oldFuture, noFeedUrl, past, near, forecast, lookalike],
   })]]);
   const { cache } = makeCache(storage);
+  const original = storage.get("fs:snap");
   const loaded = await cache.load();
-  assert.deepEqual(Array.from(loaded, item => item.id), ["past", "near", "forecast", "lookalike"]);
-  assert.deepEqual(JSON.parse(storage.get("fs:snap")).items.map(item => item.id),
-    ["past", "near", "forecast", "lookalike"]);
+  assert.deepEqual(Array.from(loaded, item => item.id), ["past", "near"]);
+  // Restore filters in memory without rewriting a potentially stale snapshot.
+  assert.equal(storage.get("fs:snap"), original);
   const feeds = [{ xmlUrl: govUrl, title: "Gov.pl" },
     { xmlUrl: forecast.feedUrl, title: "Forecast" },
     { xmlUrl: lookalike.feedUrl, title: "Elsewhere" }];
   const merged = cache.mergeHistory(feeds, [future, forecast, lookalike], [oldHistory, past, near]);
   assert.deepEqual(Array.from(merged, item => item.id),
-    ["forecast", "lookalike", "near", "past"]);
+    ["near", "past"]);
   await cache.save([future, past, near, forecast, lookalike]);
   assert.deepEqual(JSON.parse(storage.get("fs:snap")).items.map(item => item.id),
-    ["past", "near", "forecast", "lookalike"]);
+    ["past", "near"]);
 });
 
 test("canonicalizes saved Pages URLs without touching third-party feeds", () => {
@@ -167,7 +169,7 @@ test("canonicalizes saved Pages URLs without touching third-party feeds", () => 
     "https://elsewhere.test/feed_jbzd.xml");
 });
 
-test("IndexedDB also drops quarantined Gov.pl articles during load", async () => {
+test("IndexedDB filters future articles on load without rewriting storage", async () => {
   const db = memoryIndexedDB();
   const now = Date.now();
   const govUrl = "https://trvny.github.io/feedseek/govpl_news.xml";
@@ -180,7 +182,10 @@ test("IndexedDB also drops quarantined Gov.pl articles during load", async () =>
   db.records.set(JSON.stringify([future.feedUrl, future.source, "id", future.id]),
     { key: JSON.stringify([future.feedUrl, future.source, "id", future.id]), ts: future.ts, item: future });
   assert.ok(db.records.size >= 2);
+  const original = structuredClone([...db.records]);
   assert.deepEqual(Array.from(await cache.load(), item => item.id), ["safe"]);
+  assert.deepEqual([...db.records], original);
+  await cache.save(await cache.load());
   assert.deepEqual([...db.records.values()].map(row => row.item.id), ["safe"]);
 });
 
@@ -196,4 +201,55 @@ test("canonical public names migrate stored URLs without changing external URLs"
   assert.equal(cache.canonicalFeedUrl(root + "reuters.xml"), publicRoot + "reuters.xml");
   assert.equal(cache.canonicalFeedUrl("https://elsewhere.test/meta_newsroom.xml"),
                "https://elsewhere.test/meta_newsroom.xml");
+});
+
+test("24-hour tolerance also applies to external feeds and undated entries", () => {
+  const { cache } = makeCache();
+  const feeds = [{ xmlUrl: "https://example.test/feed", title: "Source" }];
+  const now = Date.now();
+  const near = entry("holiday", now + 23 * 3600000);
+  const far = entry("future", now + 25 * 3600000);
+  const undated = entry("undated", 0);
+  assert.deepEqual(Array.from(cache.mergeHistory(feeds, [far, near, undated], []), item => item.id),
+    ["holiday", "undated"]);
+});
+
+test("only trusted legacy weather entries survive the future-date guard", () => {
+  const { cache } = makeCache();
+  const future = Date.now() + 3 * 86400000;
+  const forecast = {
+    ...entry("urn:open-meteo:region:day:2027-01-02", future, "Open-Meteo"),
+    feedUrl: "https://rss.bartek.lol/open_meteo.xml",
+  };
+  const oldAlias = { ...forecast, feedUrl: "https://trvny.github.io/feedseek/feed_open_meteo.xml" };
+  const spoof = { ...forecast, feedUrl: "https://example.test/open_meteo.xml" };
+  const wrongId = { ...forecast, id: "ordinary-article" };
+  assert.deepEqual(Array.from(cache.omitFutureEntries([forecast, oldAlias, spoof, wrongId])),
+    [forecast, oldAlias]);
+});
+
+test("legacy weather exception respects deployment root and includes advance alerts", () => {
+  const { cache } = makeCache(new Map(), undefined, {}, "https://alice.github.io/feedseek/reader/");
+  const future = Date.now() + 3 * 86400000;
+  const forecast = {
+    ...entry("urn:visualcrossing:region:2027-01-02", future, "Visual Crossing"),
+    feedUrl: "https://alice.github.io/feedseek/feed_visualcrossing.xml",
+  };
+  const sibling = { ...forecast, feedUrl: "https://alice.github.io/other/visualcrossing.xml" };
+  const alert = { ...forecast, id: "urn:visualcrossing:region:alert:abc123" };
+  const official = { ...forecast, feedUrl: "https://rss.bartek.lol/visualcrossing.xml" };
+  assert.deepEqual(Array.from(cache.omitFutureEntries([forecast, sibling, alert, official])),
+    [forecast, alert, official]);
+});
+
+test("misdated current conditions and solar observations are not forecasts", () => {
+  const { cache } = makeCache();
+  const future = Date.now() + 3 * 86400000;
+  const forecast = {
+    ...entry("urn:open-meteo:region:day:2027-01-02", future, "Open-Meteo"),
+    feedUrl: "https://rss.bartek.lol/open_meteo.xml",
+  };
+  const current = { ...forecast, id: "urn:open-meteo:region:current:2027-01-02" };
+  const solar = { ...forecast, id: "urn:open-meteo:region:solar:2027-01-02" };
+  assert.deepEqual(Array.from(cache.omitFutureEntries([current, solar, forecast])), [forecast]);
 });

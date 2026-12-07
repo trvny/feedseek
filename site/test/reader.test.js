@@ -246,6 +246,17 @@ test("shared page URLs keep distinct entry IDs and independent source membership
   assert.equal(r.articles().length, 1);
 });
 
+test("future duplicate cannot suppress an eligible article", async () => {
+  const { feeds, entries } = fixture([2]);
+  const items = entries.get(feeds[0].xmlUrl);
+  items[0].id = items[1].id;
+  items[0].ts = Date.now() + 3 * 86400000;
+  items[1].ts = Date.now() - 1000;
+  const reader = await makeReader(feeds, entries);
+  assert.equal(vm.runInContext("ITEMS.length", reader.context), 1);
+  assert.equal(vm.runInContext("ITEMS[0].ts", reader.context), items[1].ts);
+});
+
 test("subscription aliases and explicit IDs remain distinct from URL fallbacks", async () => {
   const { feeds, entries } = fixture([3]);
   const items = entries.get(feeds[0].xmlUrl);
