@@ -34,6 +34,8 @@ DEFAULT_USER_AGENT = (
     "(KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"
 )
 DEFAULT_HEADERS = {"User-Agent": DEFAULT_USER_AGENT}
+# Required Atom updated value when the actual historical clock is unknown.
+UNKNOWN_FORECAST_UPDATED = datetime(1970, 1, 1, tzinfo=UTC)
 
 # Used to build the rel="self" link in each feed. In GitHub Actions,
 # GITHUB_REPOSITORY ("owner/repo") is set automatically, so the self link is
@@ -936,14 +938,10 @@ def merge_forecast_entries(new_entries: list[dict], cached: list[dict]) -> list[
     for entry in cached:
         # Legacy cache only records the last known observation.
         published = entry.get("published") or entry.get("updated")
-        restored = {
+        by_guid[entry["guid"]] = {
             **entry, "published": published,
             "updated": entry.get("updated") or published,
         }
-        if not restored["updated"]:
-            # Required Atom clock; keep it separate from unknown historical publication.
-            restored["fallback_updated"] = entry.get("fallback_updated") or datetime.now(UTC)
-        by_guid[entry["guid"]] = restored
     for entry in new_entries:
         old = by_guid.get(entry["guid"])
         entry["published"] = (old or {}).get("published") or entry["updated"]

@@ -86,12 +86,6 @@ class ForecastDateTests(unittest.TestCase):
         cached = open_meteo.merge_in_place([], [legacy])[0]
         self.assertIsNone(cached["published"])
         self.assertIsNone(cached["updated"])
-        fallback = cached["fallback_updated"]
-        raw = {**cached, "fallback_updated": fallback.isoformat()}
-        restored = open_meteo._deserialize([raw])[0]
-        retained = open_meteo.merge_in_place([], [restored])[0]
-        self.assertEqual(retained["fallback_updated"], fallback)
-        self.assertIsNone(retained["published"])
         later = NOW + timedelta(hours=1)
         revised = open_meteo.merge_in_place(
             [{**legacy, "updated": later, "summary_hash": None}],
@@ -107,3 +101,22 @@ class ForecastDateTests(unittest.TestCase):
         })
         self.assertIn("Storm", entries[0]["description"])
         self.assertIn("2027-01-02", entries[0]["description"])
+
+    def test_unknown_legacy_clock_does_not_create_freshness(self):
+        """Atom requires updated; use an old sentinel without inventing publication."""
+        legacy = {
+            "guid": "urn:test:legacy",
+            "date": NOW + timedelta(days=4),
+            "title": "Forecast",
+            "link": "https://example.test/",
+            "description": "Historical forecast",
+        }
+        for module in (open_meteo, openweather, visualcrossing):
+            with self.subTest(module=module.__name__):
+                root = parse_feed_xml(module.generate_atom_feed([legacy]).atom_str()).getroot()
+                atom = root.find(f"{ATOM}entry")
+                self.assertIsNone(atom.findtext(f"{ATOM}published"))
+                self.assertEqual(
+                    datetime.fromisoformat(atom.findtext(f"{ATOM}updated")),
+                    datetime(1970, 1, 1, tzinfo=UTC),
+                )
