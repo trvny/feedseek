@@ -208,3 +208,17 @@ test("24-hour tolerance also applies to external feeds and undated entries", () 
   assert.deepEqual(Array.from(cache.mergeHistory(feeds, [far, near, undated], []), item => item.id),
     ["holiday", "undated"]);
 });
+
+test("only trusted legacy weather entries survive the future-date guard", () => {
+  const { cache } = makeCache();
+  const future = Date.now() + 3 * 86400000;
+  const forecast = {
+    ...entry("urn:open-meteo:region:day:2027-01-02", future, "Open-Meteo"),
+    feedUrl: "https://rss.bartek.lol/open_meteo.xml",
+  };
+  const oldAlias = { ...forecast, feedUrl: "https://trvny.github.io/feedseek/feed_open_meteo.xml" };
+  const spoof = { ...forecast, feedUrl: "https://example.test/open_meteo.xml" };
+  const wrongId = { ...forecast, id: "ordinary-article" };
+  assert.deepEqual(Array.from(cache.omitFutureEntries([forecast, oldAlias, spoof, wrongId])),
+    [forecast, oldAlias]);
+});

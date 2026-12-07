@@ -47,10 +47,21 @@
     });
   }
 
-  // Match the search index's 24-hour publication window.
+  /** Legacy forecasts used the target day as publication time. Trust only our own feeds. */
+  function isLegacyForecast(item) {
+    const url = canonicalFeedUrl(item.feedUrl);
+    const match = typeof url === "string" && url.match(
+      /^https:\/\/(?:rss\.bartek\.lol\/|trvny\.github\.io\/feedseek\/)(?:feed_)?(open_meteo|openweather|visualcrossing)\.(?:xml|json)(?:[?#]|$)/
+    );
+    if (!match) return false;
+    const provider = match[1] === "open_meteo" ? "open-meteo" : match[1];
+    return typeof item.id === "string" && item.id.startsWith("urn:" + provider + ":");
+  }
+
+  /** Match the index's 24-hour publication window, except legacy weather target dates. */
   function omitFutureEntries(items) {
     const cutoff = Date.now() + 86400000;
-    return items.filter(item => !(Number(item.ts) > cutoff));
+    return items.filter(item => !(Number(item.ts) > cutoff) || isLegacyForecast(item));
   }
 
   /** Newest first; undated last. */
