@@ -40,9 +40,9 @@ from zoneinfo import ZoneInfo
 
 from feedgen.feed import FeedGenerator
 from utils import (
-    merge_forecast_entries,
     fetch_page,
     load_cache,
+    merge_forecast_entries,
     localize_wall_time,
     sanitize_xml,
     save_atom_feed,
@@ -402,10 +402,12 @@ def solar_entries() -> list[dict]:
 
 
 def merge_in_place(new_entries: list[dict], cached: list[dict]) -> list[dict]:
+    """Preserve first observation and update clocks."""
     return merge_forecast_entries(new_entries, cached)
 
 
 def _deserialize(cached: list[dict]) -> list[dict]:
+    """Restore cached forecast timestamps."""
     out = []
     for entry in cached:
         e = entry.copy()
