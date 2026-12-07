@@ -930,6 +930,23 @@ def set_entry_source(fe, source: str | None) -> None:
     fe.dc.dc_creator(source)
 
 
+def merge_forecast_entries(new_entries: list[dict], cached: list[dict]) -> list[dict]:
+    """Keep target dates for forecast ordering, observation dates for publication."""
+    by_guid = {}
+    for entry in cached:
+        # Legacy cache only records the last known observation.
+        by_guid[entry["guid"]] = {
+            **entry, "published": entry.get("published") or entry.get("updated"),
+        }
+    for entry in new_entries:
+        old = by_guid.get(entry["guid"])
+        entry["published"] = (old or {}).get("published") or entry["updated"]
+        if old and old.get("summary_hash") == entry["summary_hash"]:
+            entry["updated"] = old.get("updated") or entry["updated"]
+        by_guid[entry["guid"]] = entry
+    return sort_posts_for_feed(list(by_guid.values()), date_field="date")
+
+
 def sort_posts_for_feed(posts: list[dict[str, Any]], date_field: str = "date") -> list[dict[str, Any]]:
     """Sort newest-last (ascending). feedgen reverses on write, so the final
     feed is newest-first. Dateless posts are placed at the end."""

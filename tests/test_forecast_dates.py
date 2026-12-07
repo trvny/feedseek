@@ -1,0 +1,59 @@
+"""Publication clocks must describe observation, not forecast target dates."""
+
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
+
+import open_meteo
+import openweather
+import visualcrossing
+
+ATOM = "{http://www.w3.org/2005/Atom}"
+NOW = datetime(2026, 12, 7, 9, tzinfo=UTC)
+
+
+class ForecastDateTests(unittest.TestCase):
+    def test_forecast_publication_stays_stable_across_revisions(self):
+        for module, merge in (
+            (open_meteo, open_meteo.merge_in_place),
+            (openweather, openweather.merge_forecast),
+            (visualcrossing, visualcrossing.merge_forecast),
+        ):
+            with self.subTest(module=module.__name__):
+                target = NOW + timedelta(days=4)
+                entry = {
+                    "guid": "urn:test:forecast",
+                    "date": target,
+                    "updated": NOW,
+                    "summary_hash": "first",
+                    "title": "Forecast",
+                    "link": "https://example.test/",
+                    "description": "Forecast for the target day",
+                }
+                first = merge([entry.copy()], [])[0]
+                self.assertEqual(first["published"], NOW)
+                later = NOW + timedelta(hours=3)
+                changed = merge(
+                    [{**entry, "updated": later, "summary_hash": "second"}],
+                    [first],
+                )[0]
+                self.assertEqual(changed["published"], NOW)
+                self.assertEqual(changed["updated"], later)
+                self.assertEqual(changed["date"], target)
+                raw = {k: v.isoformat() if isinstance(v, datetime) else v for k, v in changed.items()}
+                restored = module._deserialize([raw])[0]
+                self.assertEqual(restored["published"], NOW)
+                root = ET.fromstring(module.generate_atom_feed([restored]).atom_str())
+                atom = root.find(f"{ATOM}entry")
+                self.assertIsNotNone(atom)
+                for key, expected in (("published", NOW), ("updated", later)):
+                    stamp = atom.findtext(f"{ATOM}{key}")
+                    self.assertEqual(datetime.fromisoformat(stamp.replace("Z", "+00:00")), expected)
+                unchanged = merge([{**entry, "updated": later}], [first])[0]
+                self.assertEqual(unchanged["updated"], NOW)
+                legacy = merge([], [entry])[0]
+                self.assertEqual(legacy["published"], NOW)

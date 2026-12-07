@@ -36,6 +36,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from feedgen.feed import FeedGenerator
 from utils import (
+    merge_forecast_entries,
     fetch_page,
     load_cache,
     sanitize_xml,
@@ -43,7 +44,6 @@ from utils import (
     save_cache,
     setup_feed_links,
     setup_logging,
-    sort_posts_for_feed,
 )
 
 logger = setup_logging()
@@ -350,20 +350,14 @@ def build_alert_entries(data: dict) -> list[dict]:
 
 def merge_forecast(new_entries: list[dict], cached: list[dict]) -> list[dict]:
     """Refresh entries in place by guid; preserve `updated` when unchanged."""
-    by_guid = {e["guid"]: e for e in cached}
-    for entry in new_entries:
-        old = by_guid.get(entry["guid"])
-        if old and old.get("summary_hash") == entry["summary_hash"]:
-            entry["updated"] = old.get("updated", entry["updated"])
-        by_guid[entry["guid"]] = entry
-    return sort_posts_for_feed(list(by_guid.values()), date_field="date")
+    return merge_forecast_entries(new_entries, cached)
 
 
 def _deserialize(cached: list[dict]) -> list[dict]:
     out = []
     for entry in cached:
         e = _redact_cached_location(entry)
-        for field in ("date", "updated"):
+        for field in ("date", "updated", "published"):
             if isinstance(e.get(field), str):
                 try:
                     e[field] = datetime.fromisoformat(e[field])
@@ -395,9 +389,11 @@ def generate_atom_feed(entries: list[dict], data: dict | None = None,
         fe.link(href=entry["link"])
         fe.content(entry["description"], type="html")
         fe.category(term="alert" if entry.get("kind") == "alert" else "weather")
-        if entry.get("date"):
-            fe.published(entry["date"])
-        fe.updated(entry.get("updated") or entry.get("date"))
+        published = entry.get("published") or entry.get("updated")
+        if published:
+            fe.published(published)
+        if entry.get("updated"):
+            fe.updated(entry["updated"])
 
     logger.info("Generated Atom feed")
     return fg
