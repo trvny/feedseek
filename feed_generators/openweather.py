@@ -32,6 +32,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from feedgen.feed import FeedGenerator
 from utils import (
+    merge_forecast_entries,
     fetch_page,
     load_cache,
     sanitize_xml,
@@ -39,7 +40,6 @@ from utils import (
     save_cache,
     setup_feed_links,
     setup_logging,
-    sort_posts_for_feed,
 )
 
 logger = setup_logging()
@@ -176,7 +176,7 @@ def aggregate_daily(data: dict) -> list[dict]:
                 "title": f"{place}: {title}",
                 "link": link,
                 "description": description_html,
-                "date": local_date,  # day midnight, used for ordering + published
+                "date": local_date,  # forecast target day, used for ordering
                 "updated": datetime.now(UTC),
                 "summary_hash": hashlib.sha1(
                     (title + description_html).encode("utf-8")
@@ -193,21 +193,15 @@ def merge_forecast(new_entries: list[dict], cached: list[dict]) -> list[dict]:
     is unchanged, the original ``updated`` timestamp is preserved so the feed
     doesn't churn; otherwise ``updated`` reflects the latest revision.
     """
-    by_guid = {e["guid"]: e for e in cached}
-    for entry in new_entries:
-        old = by_guid.get(entry["guid"])
-        if old and old.get("summary_hash") == entry["summary_hash"]:
-            entry["updated"] = old.get("updated", entry["updated"])
-        by_guid[entry["guid"]] = entry
-    return sort_posts_for_feed(list(by_guid.values()), date_field="date")
+    return merge_forecast_entries(new_entries, cached)
 
 
 def _deserialize(cached: list[dict]) -> list[dict]:
-    """Restore datetime fields (date, updated) from ISO strings in the cache."""
+    """Restore forecast and publication datetime fields from ISO strings in the cache."""
     out = []
     for entry in cached:
         e = entry.copy()
-        for field in ("date", "updated"):
+        for field in ("date", "updated", "published"):
             if isinstance(e.get(field), str):
                 try:
                     e[field] = datetime.fromisoformat(e[field])
@@ -234,12 +228,11 @@ def generate_atom_feed(entries: list[dict], feed_name: str = FEED_NAME) -> FeedG
         fe.link(href=entry["link"])
         fe.content(entry["description"], type="html")
         fe.category(term="weather")
-        if entry.get("date"):
-            fe.published(entry["date"])
+        published = entry.get("published") or entry.get("updated")
+        if published:
+            fe.published(published)
         if entry.get("updated"):
             fe.updated(entry["updated"])
-        elif entry.get("date"):
-            fe.updated(entry["date"])
 
     logger.info("Generated Atom feed")
     return fg
