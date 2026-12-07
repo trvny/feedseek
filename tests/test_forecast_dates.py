@@ -5,6 +5,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
@@ -63,10 +64,14 @@ class ForecastDateTests(unittest.TestCase):
 
     def test_alert_onset_is_visible_and_preserves_provider_offset(self):
         """Keep onset distinct from the observation clock."""
-        entries = visualcrossing.build_alert_entries({
-            "tzoffset": 1,
-            "alerts": [{"event": "Storm", "onset": "2027-01-02T10:00:00+02:00"}],
-        })
+        with patch.object(visualcrossing, "LANG", "pl"):
+            entries = visualcrossing.build_alert_entries({
+                "tzoffset": 1,
+                "alerts": [{"event": "Storm", "onset": "2027-01-02T10:00:00+02:00",
+                            "description": "Provider warning"}],
+            })
         entry = entries[0]
-        self.assertIn("2027-01-02T10:00:00+02:00", entry["description"])
+        self.assertIn("Początek ostrzeżenia: 2027-01-02T10:00:00+02:00", entry["description"])
+        self.assertLess(entry["description"].index("Provider warning"),
+                        entry["description"].index("2027-01-02"))
         self.assertEqual(entry["date"].utcoffset(), timedelta(hours=2))

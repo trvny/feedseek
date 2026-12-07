@@ -935,8 +935,10 @@ def merge_forecast_entries(new_entries: list[dict], cached: list[dict]) -> list[
     by_guid = {}
     for entry in cached:
         # Legacy cache only records the last known observation.
+        published = entry.get("published") or entry.get("updated")
         by_guid[entry["guid"]] = {
-            **entry, "published": entry.get("published") or entry.get("updated"),
+            **entry, "published": published,
+            "updated": entry.get("updated") or published or datetime.now(UTC),
         }
     for entry in new_entries:
         old = by_guid.get(entry["guid"])

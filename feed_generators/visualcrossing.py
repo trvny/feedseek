@@ -334,11 +334,11 @@ def build_alert_entries(data: dict) -> list[dict]:
         parts = []
         if headline:
             parts.append(f"<p><strong>{sanitize_xml(headline)}</strong></p>")
-        if onset_time:
-            label = "Pocz?tek ostrze?enia" if LANG == "pl" else "Alert onset"
-            parts.append(f"<p>{label}: {onset_time.isoformat()}</p>")
         if body:
             parts.append(f"<p>{sanitize_xml(body)}</p>")
+        if onset_time:
+            label = "Początek ostrzeżenia" if LANG == "pl" else "Alert onset"
+            parts.append(f"<p>{label}: {onset_time.isoformat()}</p>")
         description_html = "\n".join(parts) or sanitize_xml(event)
 
         entries.append(
@@ -401,8 +401,7 @@ def generate_atom_feed(entries: list[dict], data: dict | None = None,
         published = entry.get("published") or entry.get("updated")
         if published:
             fe.published(published)
-        if entry.get("updated"):
-            fe.updated(entry["updated"])
+        fe.updated(entry.get("updated") or published or datetime.now(UTC))
 
     logger.info("Generated Atom feed")
     return fg
