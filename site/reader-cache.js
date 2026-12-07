@@ -66,15 +66,16 @@
     } catch { return null; }
   }
 
+  const LEGACY_WEATHER_IDS = {
+    open_meteo: /^urn:open-meteo:[^:]+:day:\d{4}-\d{2}-\d{2}$/,
+    openweather: /^urn:openweather:[^:]+:\d{4}-\d{2}-\d{2}$/,
+    visualcrossing: /^urn:visualcrossing:[^:]+:(?:\d{4}-\d{2}-\d{2}|alert:[a-f0-9]+)$/,
+  };
+
   /** Permit only known target-date entry types, including advance alerts. */
   function isLegacyForecast(item) {
-    const provider = legacyWeatherProvider(item.feedUrl);
-    const id = item.id;
-    if (typeof id !== "string") return false;
-    if (provider === "open_meteo") return /^urn:open-meteo:[^:]+:day:\d{4}-\d{2}-\d{2}$/.test(id);
-    if (provider === "openweather") return /^urn:openweather:[^:]+:\d{4}-\d{2}-\d{2}$/.test(id);
-    if (provider === "visualcrossing") return /^urn:visualcrossing:[^:]+:(?:\d{4}-\d{2}-\d{2}|alert:[a-f0-9]+)$/.test(id);
-    return false;
+    const pattern = LEGACY_WEATHER_IDS[legacyWeatherProvider(item.feedUrl)];
+    return typeof item.id === "string" && Boolean(pattern?.test(item.id));
   }
 
   /** Match the index's 24-hour publication window, except legacy weather target dates. */
