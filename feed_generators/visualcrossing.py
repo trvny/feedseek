@@ -36,6 +36,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from feedgen.feed import FeedGenerator
 from utils import (
+    UNKNOWN_FORECAST_UPDATED,
     fetch_page,
     load_cache,
     merge_forecast_entries,
@@ -368,7 +369,7 @@ def _deserialize(cached: list[dict]) -> list[dict]:
     out = []
     for entry in cached:
         e = _redact_cached_location(entry)
-        for field in ("date", "updated", "published", "fallback_updated"):
+        for field in ("date", "updated", "published"):
             if isinstance(e.get(field), str):
                 try:
                     e[field] = datetime.fromisoformat(e[field])
@@ -403,9 +404,7 @@ def generate_atom_feed(entries: list[dict], data: dict | None = None,
         published = entry.get("published") or entry.get("updated")
         if published:
             fe.published(published)
-        fe.updated(
-            entry.get("updated") or published or entry.get("fallback_updated") or datetime.now(UTC)
-        )
+        fe.updated(entry.get("updated") or published or UNKNOWN_FORECAST_UPDATED)
 
     logger.info("Generated Atom feed")
     return fg
