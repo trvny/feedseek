@@ -145,8 +145,8 @@ test("future entries from all feeds are scrubbed; near-future entries remain", a
   const { cache } = makeCache(storage);
   const loaded = await cache.load();
   assert.deepEqual(Array.from(loaded, item => item.id), ["past", "near"]);
-  assert.deepEqual(JSON.parse(storage.get("fs:snap")).items.map(item => item.id),
-    ["past", "near"]);
+  // Restore filters in memory without rewriting a potentially stale snapshot.
+  assert.equal(JSON.parse(storage.get("fs:snap")).items.length, 7);
   const feeds = [{ xmlUrl: govUrl, title: "Gov.pl" },
     { xmlUrl: forecast.feedUrl, title: "Forecast" },
     { xmlUrl: lookalike.feedUrl, title: "Elsewhere" }];
@@ -168,7 +168,7 @@ test("canonicalizes saved Pages URLs without touching third-party feeds", () => 
     "https://elsewhere.test/feed_jbzd.xml");
 });
 
-test("IndexedDB also drops quarantined future articles during load", async () => {
+test("IndexedDB filters future articles on load without rewriting storage", async () => {
   const db = memoryIndexedDB();
   const now = Date.now();
   const govUrl = "https://trvny.github.io/feedseek/govpl_news.xml";
@@ -182,6 +182,8 @@ test("IndexedDB also drops quarantined future articles during load", async () =>
     { key: JSON.stringify([future.feedUrl, future.source, "id", future.id]), ts: future.ts, item: future });
   assert.ok(db.records.size >= 2);
   assert.deepEqual(Array.from(await cache.load(), item => item.id), ["safe"]);
+  assert.equal(db.records.size, 2);
+  await cache.save(await cache.load());
   assert.deepEqual([...db.records.values()].map(row => row.item.id), ["safe"]);
 });
 
@@ -224,7 +226,7 @@ test("only trusted legacy weather entries survive the future-date guard", () => 
     [forecast, oldAlias]);
 });
 
-test("legacy forecast exception respects deployment root and excludes alerts", () => {
+test("legacy weather exception respects deployment root and includes advance alerts", () => {
   const { cache } = makeCache(new Map(), undefined, {}, "https://alice.github.io/feedseek/reader/");
   const future = Date.now() + 3 * 86400000;
   const forecast = {
@@ -232,8 +234,20 @@ test("legacy forecast exception respects deployment root and excludes alerts", (
     feedUrl: "https://alice.github.io/feedseek/feed_visualcrossing.xml",
   };
   const sibling = { ...forecast, feedUrl: "https://alice.github.io/other/visualcrossing.xml" };
-  const alert = { ...forecast, id: "urn:visualcrossing:region:alert:hash" };
+  const alert = { ...forecast, id: "urn:visualcrossing:region:alert:abc123" };
   const official = { ...forecast, feedUrl: "https://rss.bartek.lol/visualcrossing.xml" };
   assert.deepEqual(Array.from(cache.omitFutureEntries([forecast, sibling, alert, official])),
-    [forecast, official]);
+    [forecast, alert, official]);
+});
+
+test("misdated current conditions and solar observations are not forecasts", () => {
+  const { cache } = makeCache();
+  const future = Date.now() + 3 * 86400000;
+  const forecast = {
+    ...entry("urn:open-meteo:region:day:2027-01-02", future, "Open-Meteo"),
+    feedUrl: "https://rss.bartek.lol/open_meteo.xml",
+  };
+  const current = { ...forecast, id: "urn:open-meteo:region:current:2027-01-02" };
+  const solar = { ...forecast, id: "urn:open-meteo:region:solar:2027-01-02" };
+  assert.deepEqual(Array.from(cache.omitFutureEntries([current, solar, forecast])), [forecast]);
 });

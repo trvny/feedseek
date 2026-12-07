@@ -47,26 +47,33 @@
     });
   }
 
-  /** Legacy forecasts used the target day as publication time. Trust only local or official feeds. */
-  function isLegacyForecast(item) {
+  /** Legacy weather used target dates instead of publication clocks. */
+  function legacyWeatherProvider(feedUrl) {
     try {
-      const url = new URL(canonicalFeedUrl(item.feedUrl));
+      const url = new URL(canonicalFeedUrl(feedUrl));
       const roots = [
         new URL("../", globalThis.location.href),
         new URL("https://rss.bartek.lol/"),
         new URL("https://trvny.github.io/feedseek/"),
       ];
-      for (const root of roots) {
-        if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) continue;
-        const match = url.pathname.slice(root.pathname.length).match(
-          /^(?:feed_)?(open_meteo|openweather|visualcrossing)\.(?:xml|json)$/
-        );
-        if (!match) continue;
-        const provider = match[1] === "open_meteo" ? "open-meteo" : match[1];
-        return typeof item.id === "string" && item.id.startsWith(`urn:${provider}:`)
-          && !item.id.includes(":alert:");
-      }
-    } catch { return false; }
+      const root = roots.find(candidate =>
+        url.origin === candidate.origin && url.pathname.startsWith(candidate.pathname));
+      if (!root) return null;
+      const match = url.pathname.slice(root.pathname.length).match(
+        /^(?:feed_)?(open_meteo|openweather|visualcrossing)\.(?:xml|json)$/
+      );
+      return match?.[1] ?? null;
+    } catch { return null; }
+  }
+
+  /** Permit only known target-date entry types, including advance alerts. */
+  function isLegacyForecast(item) {
+    const provider = legacyWeatherProvider(item.feedUrl);
+    const id = item.id;
+    if (typeof id !== "string") return false;
+    if (provider === "open_meteo") return /^urn:open-meteo:[^:]+:day:\d{4}-\d{2}-\d{2}$/.test(id);
+    if (provider === "openweather") return /^urn:openweather:[^:]+:\d{4}-\d{2}-\d{2}$/.test(id);
+    if (provider === "visualcrossing") return /^urn:visualcrossing:[^:]+:(?:\d{4}-\d{2}-\d{2}|alert:[a-f0-9]+)$/.test(id);
     return false;
   }
 
@@ -190,12 +197,9 @@
     }
   }
 
-  /** Restore and scrub stored entries. */
+  /** Filter on restore; never replace storage from a stale read. */
   async function load() {
-    const migrated = migrateItems(await loadRaw());
-    const items = omitFutureEntries(migrated);
-    if (items.length !== migrated.length) await save(items);
-    return items;
+    return omitFutureEntries(migrateItems(await loadRaw()));
   }
 
   async function persist(items) {
