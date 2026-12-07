@@ -64,6 +64,7 @@ class ForecastDateTests(unittest.TestCase):
 
     def test_alert_onset_is_visible_and_preserves_provider_offset(self):
         """Keep onset distinct from the observation clock."""
+        before = datetime.now(UTC)
         with patch.object(visualcrossing, "LANG", "pl"):
             entries = visualcrossing.build_alert_entries({
                 "tzoffset": 1,
@@ -75,6 +76,9 @@ class ForecastDateTests(unittest.TestCase):
         self.assertLess(entry["description"].index("Provider warning"),
                         entry["description"].index("2027-01-02"))
         self.assertEqual(entry["date"].utcoffset(), timedelta(hours=2))
+        self.assertEqual(entry["date"], datetime.fromisoformat("2027-01-02T10:00:00+02:00"))
+        self.assertLessEqual(before, entry["updated"])
+        self.assertLessEqual(entry["updated"], datetime.now(UTC))
 
     def test_incomplete_legacy_clocks_and_hashes(self):
         """Do not invent first publication or assume unknown hashes match."""
@@ -82,6 +86,12 @@ class ForecastDateTests(unittest.TestCase):
         cached = open_meteo.merge_in_place([], [legacy])[0]
         self.assertIsNone(cached["published"])
         self.assertIsNone(cached["updated"])
+        fallback = cached["fallback_updated"]
+        raw = {**cached, "fallback_updated": fallback.isoformat()}
+        restored = open_meteo._deserialize([raw])[0]
+        retained = open_meteo.merge_in_place([], [restored])[0]
+        self.assertEqual(retained["fallback_updated"], fallback)
+        self.assertIsNone(retained["published"])
         later = NOW + timedelta(hours=1)
         revised = open_meteo.merge_in_place(
             [{**legacy, "updated": later, "summary_hash": None}],

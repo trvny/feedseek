@@ -411,7 +411,7 @@ def _deserialize(cached: list[dict]) -> list[dict]:
     out = []
     for entry in cached:
         e = entry.copy()
-        for field in ("date", "updated", "published"):
+        for field in ("date", "updated", "published", "fallback_updated"):
             if isinstance(e.get(field), str):
                 try:
                     e[field] = datetime.fromisoformat(e[field])
@@ -443,7 +443,7 @@ def generate_atom_feed(entries: list[dict], feed_name: str = FEED_NAME) -> FeedG
         published = entry.get("published") or entry.get("updated")
         if published:
             fe.published(published)
-        fe.updated(entry.get("updated") or published or datetime.now(UTC))
+        fe.updated(entry.get("updated") or published or entry.get("fallback_updated") or datetime.now(UTC))
 
     logger.info("Generated Atom feed")
     return fg
