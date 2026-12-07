@@ -53,6 +53,7 @@
     return items.filter(item => !(Number(item.ts) > cutoff));
   }
 
+  /** Newest first; undated last. */
   function byDate(a, b) {
     return (Number(b.ts) || 0) - (Number(a.ts) || 0);
   }
@@ -166,6 +167,7 @@
     }
   }
 
+  /** Restore and scrub stored entries. */
   async function load() {
     const migrated = migrateItems(await loadRaw());
     const items = omitFutureEntries(migrated);
@@ -188,13 +190,15 @@
     return false;
   }
 
+  /** Serialize writes without poisoning the queue on failure. */
   function save(items) {
     const snapshot = omitFutureEntries([...items]);
     const next = writeTail.then(() => persist(snapshot), () => persist(snapshot));
-    writeTail = next.then(() => {}, () => {});
+    writeTail = next.then(() => undefined, () => undefined);
     return next;
   }
 
+  /** Keep eligible subscribed history; fresh identity wins. */
   function mergeHistory(feeds, fresh, previous) {
     fresh = omitFutureEntries(fresh);
     previous = omitFutureEntries(previous);
@@ -213,5 +217,5 @@
     return [...fresh, ...history.slice(0, slots)].sort(byDate);
   }
 
-  window.FeedseekReaderCache = { load, save, mergeHistory, canonicalFeedUrl };
+  window.FeedseekReaderCache = { load, save, mergeHistory, canonicalFeedUrl, omitFutureEntries };
 })();
