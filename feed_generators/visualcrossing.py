@@ -36,9 +36,9 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from feedgen.feed import FeedGenerator
 from utils import (
-    merge_forecast_entries,
     fetch_page,
     load_cache,
+    merge_forecast_entries,
     sanitize_xml,
     save_atom_feed,
     save_cache,
@@ -319,16 +319,24 @@ def build_alert_entries(data: dict) -> list[dict]:
         headline = (alert.get("headline") or "").strip()
         body = (alert.get("description") or "").strip()
         onset = alert.get("onset") or alert.get("date") or ""
+        onset_time = None
         try:
-            when = datetime.fromisoformat(onset).replace(tzinfo=tz) if onset else datetime.now(tz)
+            if onset:
+                onset_time = datetime.fromisoformat(onset)
+                if onset_time.tzinfo is None:
+                    onset_time = onset_time.replace(tzinfo=tz)
         except ValueError:
-            when = datetime.now(tz)
+            pass
+        when = onset_time or datetime.now(tz)
 
         raw = (event + headline + body + str(onset)).encode("utf-8")
         guid = f"urn:visualcrossing:{_loc_slug()}:alert:{hashlib.sha256(raw).hexdigest()[:16]}"
         parts = []
         if headline:
             parts.append(f"<p><strong>{sanitize_xml(headline)}</strong></p>")
+        if onset_time:
+            label = "Pocz?tek ostrze?enia" if LANG == "pl" else "Alert onset"
+            parts.append(f"<p>{label}: {onset_time.isoformat()}</p>")
         if body:
             parts.append(f"<p>{sanitize_xml(body)}</p>")
         description_html = "\n".join(parts) or sanitize_xml(event)
@@ -354,6 +362,7 @@ def merge_forecast(new_entries: list[dict], cached: list[dict]) -> list[dict]:
 
 
 def _deserialize(cached: list[dict]) -> list[dict]:
+    """Restore cached forecast timestamps."""
     out = []
     for entry in cached:
         e = _redact_cached_location(entry)

@@ -32,9 +32,9 @@ from datetime import UTC, datetime, timedelta, timezone
 
 from feedgen.feed import FeedGenerator
 from utils import (
-    merge_forecast_entries,
     fetch_page,
     load_cache,
+    merge_forecast_entries,
     sanitize_xml,
     save_atom_feed,
     save_cache,

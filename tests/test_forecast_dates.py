@@ -17,7 +17,10 @@ NOW = datetime(2026, 12, 7, 9, tzinfo=UTC)
 
 
 class ForecastDateTests(unittest.TestCase):
+    """Forecast and alert timestamp regressions."""
+
     def test_forecast_publication_stays_stable_across_revisions(self):
+        """Keep publication time stable across updates and cache reloads."""
         for module, merge in (
             (open_meteo, open_meteo.merge_in_place),
             (openweather, openweather.merge_forecast),
@@ -57,3 +60,13 @@ class ForecastDateTests(unittest.TestCase):
                 self.assertEqual(unchanged["updated"], NOW)
                 legacy = merge([], [entry])[0]
                 self.assertEqual(legacy["published"], NOW)
+
+    def test_alert_onset_is_visible_and_preserves_provider_offset(self):
+        """Keep onset distinct from the observation clock."""
+        entries = visualcrossing.build_alert_entries({
+            "tzoffset": 1,
+            "alerts": [{"event": "Storm", "onset": "2027-01-02T10:00:00+02:00"}],
+        })
+        entry = entries[0]
+        self.assertIn("2027-01-02T10:00:00+02:00", entry["description"])
+        self.assertEqual(entry["date"].utcoffset(), timedelta(hours=2))
