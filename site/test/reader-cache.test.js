@@ -48,10 +48,11 @@ function memoryIndexedDB() {
   };
 }
 
-function makeCache(storage = new Map(), indexedDB = undefined, aliases = {}) {
+function makeCache(storage = new Map(), indexedDB = undefined, aliases = {},
+  href = "https://trvny.github.io/feedseek/reader/") {
   const context = vm.createContext({
     window: { indexedDB },
-    console, URL, FeedseekPublicNames: aliases, location: { href: "https://trvny.github.io/feedseek/reader/" },
+    console, URL, FeedseekPublicNames: aliases, location: { href },
     localStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -221,4 +222,18 @@ test("only trusted legacy weather entries survive the future-date guard", () => 
   const wrongId = { ...forecast, id: "ordinary-article" };
   assert.deepEqual(Array.from(cache.omitFutureEntries([forecast, oldAlias, spoof, wrongId])),
     [forecast, oldAlias]);
+});
+
+test("legacy forecast exception respects deployment root and excludes alerts", () => {
+  const { cache } = makeCache(new Map(), undefined, {}, "https://alice.github.io/feedseek/reader/");
+  const future = Date.now() + 3 * 86400000;
+  const forecast = {
+    ...entry("urn:visualcrossing:region:2027-01-02", future, "Visual Crossing"),
+    feedUrl: "https://alice.github.io/feedseek/feed_visualcrossing.xml",
+  };
+  const sibling = { ...forecast, feedUrl: "https://alice.github.io/other/visualcrossing.xml" };
+  const alert = { ...forecast, id: "urn:visualcrossing:region:alert:hash" };
+  const official = { ...forecast, feedUrl: "https://rss.bartek.lol/visualcrossing.xml" };
+  assert.deepEqual(Array.from(cache.omitFutureEntries([forecast, sibling, alert, official])),
+    [forecast, official]);
 });

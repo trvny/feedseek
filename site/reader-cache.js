@@ -47,15 +47,27 @@
     });
   }
 
-  /** Legacy forecasts used the target day as publication time. Trust only our own feeds. */
+  /** Legacy forecasts used the target day as publication time. Trust only local or official feeds. */
   function isLegacyForecast(item) {
-    const url = canonicalFeedUrl(item.feedUrl);
-    const match = typeof url === "string" && url.match(
-      /^https:\/\/(?:rss\.bartek\.lol\/|trvny\.github\.io\/feedseek\/)(?:feed_)?(open_meteo|openweather|visualcrossing)\.(?:xml|json)(?:[?#]|$)/
-    );
-    if (!match) return false;
-    const provider = match[1] === "open_meteo" ? "open-meteo" : match[1];
-    return typeof item.id === "string" && item.id.startsWith(`urn:${provider}:`);
+    try {
+      const url = new URL(canonicalFeedUrl(item.feedUrl));
+      const roots = [
+        new URL("../", globalThis.location.href),
+        new URL("https://rss.bartek.lol/"),
+        new URL("https://trvny.github.io/feedseek/"),
+      ];
+      for (const root of roots) {
+        if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) continue;
+        const match = url.pathname.slice(root.pathname.length).match(
+          /^(?:feed_)?(open_meteo|openweather|visualcrossing)\.(?:xml|json)$/
+        );
+        if (!match) continue;
+        const provider = match[1] === "open_meteo" ? "open-meteo" : match[1];
+        return typeof item.id === "string" && item.id.startsWith(`urn:${provider}:`)
+          && !item.id.includes(":alert:");
+      }
+    } catch { return false; }
+    return false;
   }
 
   /** Match the index's 24-hour publication window, except legacy weather target dates. */
