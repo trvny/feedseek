@@ -344,6 +344,7 @@ def build_index(
         for key in sorted(missing_feed_keys or [])
     ]
     feed_count = 0
+    future_dates: dict[tuple[str, str], list[datetime]] = {}
 
     for path in sorted(feed_paths):
         key = feed_key(path)
@@ -376,6 +377,9 @@ def build_index(
                 continue
 
             date = item_date(item)
+            if date is not None and date > now:
+                domain = urlparse(url).hostname or "unknown"
+                future_dates.setdefault((key, domain), []).append(date)
             if date is None:
                 if undated >= MAX_UNDATED_PER_FEED:
                     continue
@@ -430,6 +434,16 @@ def build_index(
         "indexed_from": boundary.isoformat().replace("+00:00", "Z"),
         "truncated": truncated,
         "candidate_count": len(entries),
+        "future_date_sources": [
+            {
+                "source_key": key,
+                "domain": domain,
+                "future_count": len(dates),
+                "beyond_tolerance_count": sum(date > now + timedelta(days=1) for date in dates),
+                "latest_at": max(dates).isoformat().replace("+00:00", "Z"),
+            }
+            for (key, domain), dates in sorted(future_dates.items())
+        ],
         "feed_count": feed_count,
         "skipped_feeds": skipped_feeds,
         "item_count": len(items),
@@ -457,6 +471,12 @@ def main() -> None:
         missing_feed_keys=missing,
     )
     OUT_PATH.write_text(serialize_index(payload), encoding="utf-8")
+    for source in payload["future_date_sources"]:
+        print(
+            f"  ! future dates {source['source_key']} / {source['domain']}: "
+            f"{source['future_count']} entries, {source['beyond_tolerance_count']} beyond 24h; "
+            f"latest {source['latest_at']}"
+        )
     for skipped in payload["skipped_feeds"]:
         print(f"  ! skipped {skipped['source_key']}: {skipped['reason']}")
     print(
