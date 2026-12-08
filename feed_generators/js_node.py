@@ -4,7 +4,7 @@ no feed at all.
 
 Native feeds (multi_rss SOURCES): Node.js blog, pnpm blog, jsDelivr blog,
 Bun, Deno, NodeSource blog, Total.js blog, Vite blog, Next.js blog, the Vue
-Point (Vue.js blog), Svelte blog, React blog, unified and MDX, JavaScript Weekly, ReactLibs,
+Point (Vue.js blog), Svelte blog, unified and MDX, JavaScript Weekly, ReactLibs,
 Bootstrap blog, jQuery blog, V8. Two status feeds get their
 own low cap (they're incident logs, not editorial content): npm status and
 jsDelivr status.
@@ -51,7 +51,6 @@ SOURCES = [
     ("Next.js Blog", "https://nextjs.org/feed.xml", 40),
     ("Vue Point", "https://blog.vuejs.org/feed.rss", 40),
     ("Svelte Blog", "https://svelte.dev/blog/rss.xml", 40),
-    ("React Blog", "https://react.dev/rss.xml", 30),
     ("unified", "https://unifiedjs.com/rss.xml", 30),
     ("MDX", "https://mdxjs.com/rss.xml", 30),
     ("JavaScript Weekly", "https://javascriptweekly.com/rss/", 20),
@@ -153,12 +152,13 @@ def scrape_openjsf(known_links):
 
 
 def main(full=False):
+    """Publish the JS and Node ecosystem aggregate."""
     return run(
         feed_name=FEED_NAME,
         title="JS | Node",
         subtitle="Combined JS/Node.js runtime & tooling feed: Node.js, pnpm, "
                  "jsDelivr (blog + status), Bun, Deno, NodeSource, Total.js, "
-                 "Vite, Next.js, Vue, Svelte, React, unified, MDX, "
+                 "Vite, Next.js, Vue, Svelte, unified, MDX, "
                  "JavaScript Weekly, ReactLibs, Bootstrap, jQuery, V8, npm status, "
                  "npmx, and the OpenJS Foundation blog.",
         blog_url="https://nodejs.org/",
