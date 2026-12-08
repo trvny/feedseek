@@ -1,0 +1,171 @@
+"""KCH: Chrzanów county news, culture, public notices and police updates."""
+
+import argparse
+import re
+import sys
+from datetime import UTC, datetime
+from functools import partial
+from urllib.parse import urlencode, urljoin, urlsplit
+from zoneinfo import ZoneInfo
+
+from bs4 import BeautifulSoup
+from multi_rss import get_html, run, scrape_feed
+from utils import sanitize_xml, sort_posts_for_feed
+
+FEED_NAME = "kch"
+BLOG_URL = "https://przelom.pl/"
+POLICE_LOCAL_URL = "https://chrzanow.policja.gov.pl/kch/aktualnosci"
+POLICE = "Policja"
+MAX_ENTRIES = 160
+WARSAW = ZoneInfo("Europe/Warsaw")
+
+# Local native feeds; refresh cached metadata through the shared pipeline.
+SOURCES = [
+    ("Przełom", "https://przelom.pl/pl/rss.xml", 25),
+    ("MBP Chrzanów", "https://www.mbp.chrzanow.pl/feed/", 15),
+    ("MCKiS Chrzanów", "https://www.mckis.chrzanow.pl/feed/", 15),
+    ("ChTVL", "https://chtvl.chrzanow.pl/feed/", 15),
+    ("ChrzanowCity", "https://chrzanowcity.pl/feed/", 15),
+    ("BIP Powiat Chrzanowski", "https://bip.malopolska.pl/api/contexts/spchrzanow/rss", 15),
+]
+
+# The supplied Atom topic has an equivalent RSS endpoint with resolvable
+# Google News wrapper links. NaszeMiasto's direct RSS endpoint returns 403.
+GOOGLE_TOPIC_URL = (
+    "https://news.google.com/rss/topics/CAAqHAgKIhZDQklTQ2pvSWJHOWpZV3hmZGpJb0FBU"
+    "AE/sections/CAQiUENCSVNOam9JYkc5allXeGZkakpDRUd4dlkyRnNYM1l5WDNObFkzUnBiMjV5"
+    "Q3hJSkwyMHZNREl5WW5OdWVnc0tDUzl0THpBeU1tSnpiaWdBKjEIACotCAoiJ0NCSVNGem9JYkc5"
+    "allXeGZkako2Q3dvSkwyMHZNREl5WW5OdUtBQVABUAE?hl=pl&gl=PL&ceid=PL%3Apl&oc=11"
+)
+
+
+def google_search(query):
+    """Polish Google News RSS; scope by publisher and local geography."""
+    return "https://news.google.com/rss/search?" + urlencode({
+        "q": query, "hl": "pl", "gl": "PL", "ceid": "PL:pl",
+    })
+
+
+LOCAL_QUERY = "(Chrzanów OR Trzebinia OR Libiąż OR Alwernia OR Babice)"
+FILTERED_SOURCES = [
+    ("Kulturalny Chrzanów", "https://kulturalnychrzanow.pl/feed", 10),
+    ("NaszeMiasto", google_search("site:chrzanow.naszemiasto.pl when:30d"), 20),
+    ("Gazeta Krakowska", "https://gazetakrakowska.pl/rss/gazetakrakowska.xml", 15),
+    ("Gazeta Krakowska", google_search(f"site:gazetakrakowska.pl {LOCAL_QUERY} when:30d"), 20),
+    (POLICE, "https://malopolska.policja.gov.pl/dokumenty/rss/386-rss-157.rss", 15),
+    ("Google News", GOOGLE_TOPIC_URL, 20),
+]
+
+# Hard ceilings; the shared allocator deals slots round-robin. Google and
+# broad regional sources cannot displace the smaller local institutions.
+PER_SOURCE_CAP = {
+    "Przełom": 35,
+    "MBP Chrzanów": 18,
+    "MCKiS Chrzanów": 18,
+    "ChTVL": 15,
+    "ChrzanowCity": 8,
+    "BIP Powiat Chrzanowski": 18,
+    "Kulturalny Chrzanów": 8,
+    "NaszeMiasto": 18,
+    "Gazeta Krakowska": 15,
+    POLICE: 20,
+    "Google News": 15,
+}
+
+SOURCE_TAGS = {
+    "MBP Chrzanów": "official",
+    "MCKiS Chrzanów": "official",
+    "BIP Powiat Chrzanowski": "official",
+    POLICE: "official",
+}
+
+_LOCAL = re.compile(
+    r"\b(?:chrzan[oó]w\w*|trzebin\w*|libi[aą][zż]\w*|alwern\w*|"
+    r"babic\w*|balin\w*|bol[eę]cin\w*|m[lł]oszow\w*|"
+    r"kwacza[lł]\w*|p[lł]az[ayę]\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def is_local(entry):
+    """Filter broad streams by story text, not the Google publisher suffix."""
+    title = entry.get("title") or ""
+    if urlsplit(entry.get("link") or "").hostname == "news.google.com":
+        text = title.rsplit(" - ", 1)[0]
+    else:
+        text = f"{title} {entry.get('description') or ''}"
+    return bool(_LOCAL.search(text))
+
+
+def scrape_filtered(label, url, cap, known_links):
+    """Apply locality before the intake cap; keep a bounded upstream scan."""
+    entries = scrape_feed(label, url, set(), cap=100)
+    eligible = sort_posts_for_feed([entry for entry in entries if is_local(entry)])
+    return [entry for entry in eligible[-cap:] if entry["link"] not in known_links]
+
+
+def scrape_local_police(known_links):
+    """Official KPP listing; include local releases without place names."""
+    html = get_html(POLICE_LOCAL_URL)
+    if not html:
+        return []
+    entries = []
+    for card in BeautifulSoup(html, "html.parser").select("li.nnews")[:30]:
+        anchor = card.select_one("a[href]")
+        heading = card.select_one("h3")
+        stamp = card.select_one("time[datetime]")
+        if not anchor or not heading or not stamp:
+            continue
+        link = urljoin(POLICE_LOCAL_URL, anchor["href"])
+        if link in known_links:
+            continue
+        try:
+            date = datetime.strptime(stamp["datetime"], "%Y-%m-%d")
+        except ValueError:
+            continue
+        title = sanitize_xml(heading.get_text(" ", strip=True))
+        body = card.select_one("p")
+        description = sanitize_xml(body.get_text(" ", strip=True))[:500] if body else title
+        if not title:
+            continue
+        entry = {
+            "title": title,
+            "link": link,
+            "date": date.replace(tzinfo=WARSAW).astimezone(UTC),
+            "description": description or title,
+            "source": POLICE,
+        }
+        parts = urlsplit(link)
+        if parts.hostname == "chrzanow.policja.gov.pl" and parts.path.startswith("/kch/aktualnosci/"):
+            entries.append(entry)
+        elif parts.hostname == "malopolska.policja.gov.pl" and is_local(entry):
+            entries.append(entry)
+    return entries
+
+
+def main(full=False):
+    """Publish through the normal XML, cache and Model Feed pipeline."""
+    return run(
+        feed_name=FEED_NAME,
+        title="KCH",
+        subtitle="Chrzanów i powiat chrzanowski: wiadomości, kultura, BIP i policja.",
+        blog_url=BLOG_URL,
+        author="various",
+        sources=SOURCES,
+        source_workers=3,
+        extra_scrapers=(
+            scrape_local_police,
+            *(partial(scrape_filtered, label, url, cap) for label, url, cap in FILTERED_SOURCES),
+        ),
+        source_tags=SOURCE_TAGS,
+        max_entries=MAX_ENTRIES,
+        per_source_cap=PER_SOURCE_CAP,
+        language="pl",
+        full=full,
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Generate the KCH Atom feed")
+    parser.add_argument("--full", action="store_true", help="Ignore cache and rebuild from scratch")
+    sys.exit(0 if main(full=parser.parse_args().full) else 1)

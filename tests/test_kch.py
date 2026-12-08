@@ -1,0 +1,79 @@
+"""Locality, source caps and official KPP parsing."""
+
+import sys
+import unittest
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
+
+import kch  # noqa: E402
+from multi_rss import apply_per_source_cap  # noqa: E402
+
+NOW = datetime(2026, 12, 8, tzinfo=UTC)
+
+
+class KchTests(unittest.TestCase):
+    def test_local_inflections_and_google_publisher_suffix(self):
+        for title in (
+            "W Chrzanowie otwarto bibliotekę",
+            "Autobus z Trzebini",
+            "Górnicy z Libiążu",
+            "W powiecie chrzanowskim",
+            "W Alwerni",
+        ):
+            with self.subTest(title=title):
+                self.assertTrue(kch.is_local({"title": title}))
+        self.assertFalse(kch.is_local({
+            "title": "Przepis na makowiec - Chrzanów NaszeMiasto",
+            "description": "Chrzanów NaszeMiasto",
+            "link": "https://news.google.com/rss/articles/token",
+        }))
+        self.assertFalse(kch.is_local({"title": "Jubileusz w Jaworznie"}))
+
+    def test_filter_precedes_intake_cap_and_known_links(self):
+        entries = [
+            {"title": "Makowiec", "link": "a", "date": NOW + timedelta(hours=1)},
+            {"title": "Trzebinia", "link": "b", "date": NOW},
+            {"title": "Libiąż", "link": "c", "date": NOW - timedelta(hours=1)},
+        ]
+        with patch.object(kch, "scrape_feed", return_value=entries) as scrape:
+            self.assertEqual(kch.scrape_filtered("Gazeta", "url", 1, set()), [entries[1]])
+            self.assertEqual(kch.scrape_filtered("Gazeta", "url", 1, {"b"}), [])
+        scrape.assert_called_with("Gazeta", "url", set(), cap=100)
+
+    def test_police_listing_prefers_local_release_and_filters_regional_reposts(self):
+        html = """
+        <ul>
+          <li class="nnews"><a href="/kch/aktualnosci/1,Warning.html">
+            <h3>Ostrzeżenie</h3><p>Zachowaj ostrożność.</p>
+            <time datetime="2026-12-03">03.12.2026</time></a></li>
+          <li class="nnews"><a href="https://malopolska.policja.gov.pl/krk/2.html">
+            <h3>Kraków</h3><p>W Krakowie.</p>
+            <time datetime="2026-12-03">03.12.2026</time></a></li>
+          <li class="nnews"><a href="https://malopolska.policja.gov.pl/krk/3.html">
+            <h3>Policjanci z Chrzanowa</h3><p>Akcja.</p>
+            <time datetime="2026-12-03">03.12.2026</time></a></li>
+        </ul>
+        """
+        with patch.object(kch, "get_html", return_value=html):
+            entries = kch.scrape_local_police(set())
+        self.assertEqual([entry["title"] for entry in entries],
+                         ["Ostrzeżenie", "Policjanci z Chrzanowa"])
+        self.assertEqual(entries[0]["date"], datetime(2026, 12, 2, 23, tzinfo=UTC))
+        self.assertEqual(entries[0]["source"], kch.POLICE)
+
+    def test_caps_prevent_aggregator_starvation(self):
+        entries = [{"source": "MBP Chrzanów", "date": NOW - timedelta(days=30)}]
+        entries += [
+            {"source": "Google News", "date": NOW + timedelta(minutes=index)}
+            for index in range(200)
+        ]
+        selected = apply_per_source_cap(entries, kch.PER_SOURCE_CAP, kch.MAX_ENTRIES)
+        self.assertEqual(len(selected), 16)
+        self.assertIn(entries[0], selected)
+
+    def test_every_source_has_a_hard_cap(self):
+        labels = {source[0] for source in kch.SOURCES + kch.FILTERED_SOURCES}
+        self.assertEqual(labels, set(kch.PER_SOURCE_CAP))
