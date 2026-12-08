@@ -56,7 +56,7 @@ LIST_NAMES = ("SOURCES", "RSS_SOURCES", "NATIVE_FEEDS", "FEED_SOURCES")
 # fmt: off
 # grouping: feed_key order within each themed section
 GROUPS = [
-    ("Poland government and news", ["kch", "govpl_news", "pap", "tvp", "spidersweb", "wykop"]),
+    ("Poland government and news", ["govpl_news", "pap", "tvp", "spidersweb", "wykop"]),
     ("World news", ["reuters", "independent", "euronews", "europa", "geopolitics", "wsj", "newsify"]),
     ("AI and LLM", ["openai", "anthropic", "claude", "xai", "aibridge", "skillsllm", "huggingface", "molt"]),
     ("Development and open standards", ["development", "github", "github_personal", "gitlab", "opensource", "python", "js_node", "rssboard", "hackerone", "userscripts"]),
@@ -69,6 +69,7 @@ GROUPS = [
     ("Radio and music", ["trojka", "czworka", "radios", "spotify", "foobar2000", "audio", "audacity", "ffmpeg", "ra", "beatport_top100", "download-soundtracks"]),
     ("Entertainment streaming and memes", ["netflix", "youtube", "youtubs", "tiktok", "meta_newsroom", "cheezburger", "memedroid", "memy", "9gag", "jbzd", "4chan", "dwutygodnik", "unsplash", "rutracker"]),
     ("Social and community", ["lemmy", "medium", "v2ex"]),
+    ("Local news", ["kch"]),
     ("Classifieds", ["olx"]),
     ("Daily", ["daily_digest", "daily_quote", "theysaidso", "wotd", "datime"]),
 ]

@@ -15,7 +15,10 @@ NOW = datetime(2026, 12, 8, tzinfo=UTC)
 
 
 class KchTests(unittest.TestCase):
+    """KCH aggregation regressions."""
+
     def test_local_inflections_and_google_publisher_suffix(self):
+        """Locality matches Polish inflections, not publisher names."""
         for title in (
             "W Chrzanowie otwarto bibliotekę",
             "Autobus z Trzebini",
@@ -33,6 +36,7 @@ class KchTests(unittest.TestCase):
         self.assertFalse(kch.is_local({"title": "Jubileusz w Jaworznie"}))
 
     def test_filter_precedes_intake_cap_and_known_links(self):
+        """Filter unrelated stories before applying the intake window."""
         entries = [
             {"title": "Makowiec", "link": "a", "date": NOW + timedelta(hours=1)},
             {"title": "Trzebinia", "link": "b", "date": NOW},
@@ -44,6 +48,7 @@ class KchTests(unittest.TestCase):
         scrape.assert_called_with("Gazeta", "url", set(), cap=100)
 
     def test_police_listing_prefers_local_release_and_filters_regional_reposts(self):
+        """Retain local KPP releases and relevant regional reposts."""
         html = """
         <ul>
           <li class="nnews"><a href="/kch/aktualnosci/1,Warning.html">
@@ -65,6 +70,7 @@ class KchTests(unittest.TestCase):
         self.assertEqual(entries[0]["source"], kch.POLICE)
 
     def test_caps_prevent_aggregator_starvation(self):
+        """A busy aggregator cannot crowd out quiet institutions."""
         entries = [{"source": "MBP Chrzanów", "date": NOW - timedelta(days=30)}]
         entries += [
             {"source": "Google News", "date": NOW + timedelta(minutes=index)}
@@ -75,5 +81,6 @@ class KchTests(unittest.TestCase):
         self.assertIn(entries[0], selected)
 
     def test_every_source_has_a_hard_cap(self):
+        """All configured publishers have explicit ceilings."""
         labels = {source[0] for source in kch.SOURCES + kch.FILTERED_SOURCES}
         self.assertEqual(labels, set(kch.PER_SOURCE_CAP))
