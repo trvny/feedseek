@@ -148,6 +148,14 @@ class DevelopmentSourceTests(unittest.TestCase):
             sources["React Native Blog"], "https://reactnative.dev/blog/rss.xml"
         )
 
+    def test_react_and_tailwind_are_native_sources(self):
+        """Keep both official blogs in the shared RSS/Atom pipeline."""
+        self.assertIn(("React Blog", "https://react.dev/rss.xml", 30), development.SOURCES)
+        self.assertIn(
+            ("Tailwind CSS", "https://tailwindcss.com/feeds/atom.xml", 30),
+            development.SOURCES,
+        )
+
     def test_pubdev_atom_is_a_native_development_source(self):
         """Register pub.dev as native Atom, not an extra HTML scraper."""
         source = ("pub.dev packages", "https://pub.dev/feed.atom", 40)
