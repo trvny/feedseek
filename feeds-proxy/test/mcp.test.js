@@ -698,12 +698,12 @@ test("catalog defaults to ten sources; explicit pagination remains available", a
 test("composer mentions use bounded catalog search and dereference resources", async () => {
   const feed = { key: "openai", title: "OpenAI", description: "AI research", source_url: "https://example.com/", feed_url: "https://example.com/rss", model_feed_url: "https://example.com/json", entry_count: 2, updated_at: null };
   let requests = 0;
-  await withFetch(async url => {
+  await withFetch(url => {
     requests++;
-    if (String(url).endsWith("model-feeds.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed-catalog", version: 1, feeds: [feed] }));
-    if (String(url).endsWith("feedseek-search-index.json")) return new Response(JSON.stringify(indexPayload));
-    if (String(url).endsWith("openai.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: [{ id: "tag:example", title: "Example", text: "Article text", url: "https://example.com/a" }] }));
-    throw new Error("unexpected upstream " + url);
+    if (String(url).endsWith("model-feeds.json")) return Promise.resolve(new Response(JSON.stringify({ format: "feedseek-model-feed-catalog", version: 1, feeds: [feed] })));
+    if (String(url).endsWith("feedseek-search-index.json")) return Promise.resolve(new Response(JSON.stringify(indexPayload)));
+    if (String(url).endsWith("openai.json")) return Promise.resolve(new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: [{ id: "tag:example", title: "Example", text: "Article text", url: "https://example.com/a" }] })));
+    throw new Error(`unexpected upstream ${url}`);
   }, async () => {
     const run = async query => (await (await call("tools/call", { name: "feedseek_mentions", arguments: { query } })).json()).result;
     const tools = (await (await call("tools/list")).json()).result.tools;
@@ -715,7 +715,10 @@ test("composer mentions use bounded catalog search and dereference resources", a
     const resource = (await (await call("resources/read", { uri: source.uri })).json()).result.contents[0];
     assert.equal(JSON.parse(resource.text).key, "openai");
     const entry = (await run("article: coding")).structuredContent.items[0];
-    assert.equal(entry.uri, "feedseek://entry/" + encodeURIComponent(opaqueId));
+    assert.equal(entry.uri, `feedseek://entry/${encodeURIComponent(opaqueId)}`);
+    const cachedRequests = requests;
+    await run("article: coding");
+    assert.equal(requests, cachedRequests);
     const article = (await (await call("resources/read", { uri: entry.uri })).json()).result.contents[0];
     assert.equal(JSON.parse(article.text).text, "Article text");
     const before = requests;

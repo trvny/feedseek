@@ -20,6 +20,7 @@ standard request metadata headers. Clients on 2025-03-26 through 2025-11-25 use
 | `fetch` | Standard connector fetch for the full entry behind a search result id. |
 | `recent` | Bulk digest input with optional time, topic and source filters. |
 | `feedseek_reader_open` | App-only sidebar/thread reader; original summary and image fields. |
+| `feedseek_mentions` | App-only composer source and article references; `article:` requires 3 topic characters. |
 | `feedseek_skill` | Read the canonical discovery skill on legacy hosts. |
 
 `search` and `fetch` intentionally follow OpenAI's standard read-only connector contract.

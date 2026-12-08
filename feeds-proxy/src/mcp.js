@@ -282,6 +282,18 @@ TOOLS.push({
 const SOURCE_URI = "feedseek://source/";
 const ENTRY_URI = "feedseek://entry/";
 const MENTION_LIMIT = 12;
+const MENTION_ID_LIMIT = 4096;
+const MENTION_INDEX_TTL_MS = 30_000;
+/** @type {{data: JsonObject, expires: number} | null} */
+let mentionIndex = null;
+
+async function loadMentionIndex() {
+  if (mentionIndex && mentionIndex.expires > Date.now()) return mentionIndex.data;
+  const data = await loadJson(INDEX_URL);
+  // Cache completed reads only; Worker I/O promises cannot cross requests.
+  mentionIndex = { data, expires: Date.now() + MENTION_INDEX_TTL_MS };
+  return data;
+}
 
 TOOLS.push({
   name: "feedseek_mentions",
@@ -308,16 +320,18 @@ async function mentionSearch(query) {
     const topic = needle.slice(8).trim();
     // Avoid loading the large article index for empty/partial typeahead.
     if (topic.length < 3) return { items: [] };
-    const data = await loadJson(INDEX_URL);
+    const data = await loadMentionIndex();
     const matches = filterIndex(data, { query: topic, limit: MENTION_LIMIT });
     return { items: matches.flatMap(item => {
       try { decodeOpaqueId(item.id); } catch { return []; }
-      return [mentionLink(ENTRY_URI + encodeURIComponent(item.id), item.title, item.source)];
+      const encoded = encodeURIComponent(item.id);
+      if (encoded.length > MENTION_ID_LIMIT) return [];
+      return [mentionLink(`${ENTRY_URI}${encoded}`, item.title, item.source)];
     }) };
   }
   const { feeds } = await listFeeds({ query: needle, limit: MENTION_LIMIT });
-  return { items: feeds.filter(feed => /^[a-z0-9_-]+$/.test(feed.key)).map(feed =>
-    mentionLink(SOURCE_URI + feed.key, feed.title || feed.key, feed.key)) };
+  return { items: feeds.filter(feed => /^[a-z0-9_-]{1,128}$/.test(feed.key)).map(feed =>
+    mentionLink(`${SOURCE_URI}${feed.key}`, feed.title || feed.key, feed.key)) };
 }
 
 /** @param {string} uri */
@@ -329,14 +343,16 @@ async function readMention(uri) {
   }
   if (uri.startsWith(ENTRY_URI)) {
     const encoded = uri.slice(ENTRY_URI.length);
-    if (!encoded || encoded.length > 4096) return null;
-    let id;
+    if (!encoded || encoded.length > MENTION_ID_LIMIT) return null;
     try {
-      id = decodeURIComponent(encoded);
+      const id = decodeURIComponent(encoded);
       if (encodeURIComponent(id) !== encoded) return null;
       decodeOpaqueId(id);
-    } catch { return null; }
-    return await fetchEntry({ id });
+      return await fetchEntry({ id });
+    } catch (error) {
+      if (error instanceof URIError || error instanceof EntryNotFound || error instanceof InvalidEntryId) return null;
+      throw error;
+    }
   }
   return null;
 }
@@ -1163,8 +1179,8 @@ export async function mcpResponse(request) {
   if (message.method === "resources/templates/list") return rpcResult(message.id, {
     ...cacheMetadata(protocol),
     resourceTemplates: [
-      { uriTemplate: SOURCE_URI + "{key}", name: "Feed source", mimeType: "application/json" },
-      { uriTemplate: ENTRY_URI + "{id}", name: "Feed entry", mimeType: "application/json" },
+      { uriTemplate: `${SOURCE_URI}{key}`, name: "Feed source", mimeType: "application/json" },
+      { uriTemplate: `${ENTRY_URI}{id}`, name: "Feed entry", mimeType: "application/json" },
     ],
   }, protocol);
   if (message.method === "resources/list") return rpcResult(message.id, {
