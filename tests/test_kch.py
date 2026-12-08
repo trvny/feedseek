@@ -38,6 +38,9 @@ class KchTests(unittest.TestCase):
         self.assertFalse(kch.is_local({"title": "Wypadek w Starych Babicach"}))
         self.assertTrue(kch.is_local({"title": "Festyn w gminie Babice"}))
         self.assertTrue(kch.is_local({"title": "Spotkanie w Płazie"}))
+        self.assertTrue(kch.is_local({"title": "W Płazie otwarto bibliotekę"}))
+        self.assertTrue(kch.is_local({"title": "Festyn w Babicach"}, scoped=True))
+        self.assertFalse(kch.is_local({"title": "Wypadek w Starych Babicach"}, scoped=True))
 
     def test_filter_precedes_intake_cap_and_known_links(self):
         """Filter unrelated stories before applying the intake window."""
@@ -57,7 +60,7 @@ class KchTests(unittest.TestCase):
         <ul>
           <li class="nnews"><a href="https://[broken">
             <h3>Invalid link</h3><time datetime="2026-12-03"></time></a></li>
-          <li class="nnews"><a href="/kch/aktualnosci/1,Warning.html">
+          <li class="nnews"><a href="1,Warning.html">
             <h3>Ostrzeżenie</h3><p>Zachowaj ostrożność.</p>
             <time datetime="2026-12-03">03.12.2026</time></a></li>
           <li class="nnews"><a href="https://malopolska.policja.gov.pl/krk/2.html">
@@ -74,6 +77,28 @@ class KchTests(unittest.TestCase):
                          ["Ostrzeżenie", "Policjanci z Chrzanowa"])
         self.assertEqual(entries[0]["date"], datetime(2026, 12, 2, 23, tzinfo=UTC))
         self.assertEqual(entries[0]["source"], kch.POLICE)
+        self.assertTrue(entries[0]["link"].endswith("/kch/aktualnosci/1,Warning.html"))
+
+    def test_google_publisher_suffix_does_not_prevent_dedup(self):
+        """Strip the wrapper publisher suffix and retain publisher provenance."""
+        wrapper = {
+            "title": "W Chrzanowie otwarto bibliotekę - Gazeta Krakowska",
+            "link": "https://news.google.com/rss/articles/token",
+            "date": NOW,
+        }
+        with patch.object(kch, "scrape_feed", return_value=[wrapper]):
+            entries = kch.scrape_filtered("Gazeta Krakowska", "url", 1, set())
+        self.assertEqual(entries[0]["title"], "W Chrzanowie otwarto bibliotekę")
+        self.assertEqual(entries[0]["categories"], ["Gazeta Krakowska"])
+
+    def test_empty_police_listing_warns(self):
+        """Flag an upstream layout change without failing other sources."""
+        with (
+            patch.object(kch, "get_html", return_value="<html></html>"),
+            patch.object(kch.logger, "warning") as warning,
+        ):
+            self.assertEqual(kch.scrape_local_police(set()), [])
+        warning.assert_called_once()
 
     def test_caps_prevent_aggregator_starvation(self):
         """A busy aggregator cannot crowd out quiet institutions."""

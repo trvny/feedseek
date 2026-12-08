@@ -451,17 +451,24 @@ def _scrape_run_native_sources(
     return refresh_articles, add_only_articles
 
 
-def _scrape_run_extra_sources(extra_scrapers, known_links):
-    """Collect add-only custom sources while isolating scraper failures."""
-    articles = []
-    for scraper in extra_scrapers:
+def _scrape_run_extra_sources(extra_scrapers, known_links, *, workers=1):
+    """Collect add-only custom sources in order, isolating scraper failures."""
+    def scrape_one(scraper):
         try:
-            articles.extend(scraper(known_links))
+            return list(scraper(known_links))
         except Exception as exc:
             logger.warning(
                 "Scraper %s failed: %s", getattr(scraper, "__name__", scraper), exc
             )
-    return articles
+            return []
+
+    scrapers = tuple(extra_scrapers)
+    if workers > 1 and len(scrapers) > 1:
+        with ThreadPoolExecutor(max_workers=min(workers, len(scrapers))) as pool:
+            batches = list(pool.map(scrape_one, scrapers))
+    else:
+        batches = [scrape_one(scraper) for scraper in scrapers]
+    return [entry for batch in batches for entry in batch]
 
 
 def _merge_run_entries(
@@ -518,6 +525,7 @@ def run(
     source_workers=1,
     refresh_sources=None,
     extra_scrapers=(),
+    extra_workers=1,
     keep_html=False,
     max_entries=DEFAULT_MAX_ENTRIES,
     per_source_cap=None,
@@ -539,7 +547,8 @@ def run(
     Native RSS/Atom sources refresh cached metadata by default because their
     listing feed is already fetched on every run. Pass ``refresh_sources=()``
     to retain add-only behavior, or a label collection to refresh only those
-    native sources. Extra/custom scrapers remain cache-gated and add-only. Pass
+    native sources. Extra/custom scrapers remain cache-gated and add-only.
+    Set extra_workers for independent, thread-safe custom scrapers. Pass
     a mutable ``cache_state`` dict to round-trip non-entry top-level bookkeeping,
     such as resumable pagination cursors. Set ``dedupe_title_field=None`` for
     sources whose stable URL is the only identity. ``allocation_field`` can
@@ -565,7 +574,9 @@ def run(
         keep_html=keep_html,
         source_workers=source_workers,
     )
-    add_only_articles.extend(_scrape_run_extra_sources(extra_scrapers, known_links))
+    add_only_articles.extend(
+        _scrape_run_extra_sources(extra_scrapers, known_links, workers=extra_workers)
+    )
 
     if not refresh_articles and not add_only_articles and not cached:
         logger.warning("No articles collected; skipping write to avoid an empty feed")

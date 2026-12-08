@@ -8,10 +8,13 @@ entry's identity is left alone.
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
-from google_news import MAX_ATTEMPTS, entry_url, is_wrapper, resolve_entries  # noqa: E402
+from google_news import (  # noqa: E402
+    MAX_ATTEMPTS, entry_url, is_wrapper, resolve, resolve_entries,
+)
 
 WRAPPER = "https://news.google.com/rss/articles/CBMiabc123"
 ARTICLE = "https://www.reuters.com/world/a-story-2026-08-12/"
@@ -25,6 +28,28 @@ class WrapperDetectionTests(unittest.TestCase):
         for url in (ARTICLE, "https://news.google.com/", "", None):
             with self.subTest(url=url):
                 self.assertFalse(is_wrapper(url))
+
+
+    def test_rejects_spoofed_wrapper_hosts(self):
+        """Untrusted feed links cannot select the Google resolver transport."""
+        for url in (
+            "https://127.0.0.1/news.google.com/rss/articles/token",
+            "https://news.google.com.evil.example/rss/articles/token",
+            "https://news.google.com@127.0.0.1/rss/articles/token",
+            "https://news.google.com:444/rss/articles/token",
+            "http://news.google.com/rss/articles/token",
+            "https://[broken",
+        ):
+            self.assertFalse(is_wrapper(url), url)
+        self.assertTrue(is_wrapper(f"{WRAPPER}?oc=5"))
+
+    def test_does_not_follow_wrapper_redirects(self):
+        """Do not follow an upstream redirect to an arbitrary host."""
+        session = Mock()
+        session.get.return_value.status_code = 302
+        self.assertIsNone(resolve(WRAPPER, session))
+        self.assertFalse(session.get.call_args.kwargs["allow_redirects"])
+        session.post.assert_not_called()
 
 
 class ResolveEntriesTests(unittest.TestCase):

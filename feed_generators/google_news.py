@@ -26,6 +26,8 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import TimeoutError as FuturesTimeout
 
+from urllib.parse import urlsplit
+
 import requests
 from utils import setup_logging
 
@@ -79,7 +81,18 @@ _REQUEST_SHELL = [
 
 def is_wrapper(url: str) -> bool:
     """True for a Google News link that hides the real article behind it."""
-    return "news.google.com/rss/articles/" in (url or "")
+    try:
+        parts = urlsplit(url or "")
+        return (
+            parts.scheme == "https"
+            and parts.hostname == "news.google.com"
+            and parts.username is None
+            and parts.password is None
+            and parts.port in (None, 443)
+            and re.fullmatch(r"/rss/articles/[A-Za-z0-9_-]+", parts.path) is not None
+        )
+    except ValueError:
+        return False
 
 
 def _article_id(url: str) -> str:
@@ -92,7 +105,12 @@ def resolve(url: str, session=None) -> str | None:
         return url
     http = session or requests.Session()
     try:
-        page = http.get(url, headers=HEADERS, timeout=TIMEOUT, cookies=CONSENT_COOKIES)
+        page = http.get(
+            url, headers=HEADERS, timeout=TIMEOUT,
+            cookies=CONSENT_COOKIES, allow_redirects=False,
+        )
+        if page.status_code != 200:
+            return None
         signature = _SIGNATURE_RE.search(page.text)
         timestamp = _TIMESTAMP_RE.search(page.text)
         if not signature or not timestamp:

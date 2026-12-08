@@ -9,8 +9,11 @@ from urllib.parse import urlencode, urljoin, urlsplit
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
+from google_news import is_wrapper
 from multi_rss import get_html, run, scrape_feed
-from utils import sanitize_xml, sort_posts_for_feed
+from utils import sanitize_xml, setup_logging, sort_posts_for_feed
+
+logger = setup_logging()
 
 FEED_NAME = "kch"
 BLOG_URL = "https://przelom.pl/"
@@ -88,23 +91,39 @@ _LOCAL = re.compile(
 
 
 # Case-sensitive place-name forms; avoid the common noun "amphibians".
-_PLAZA = re.compile(r"\b(?:w|z|do|na)\s+P[łl]az(?:ie|y|ę|a)\b")
+_PLAZA = re.compile(r"\b(?i:w|z|do|na)\s+P[łl]az(?:ie|y|ę|a)\b")
+_BABICE = re.compile(r"\bbabic(?:e|ach|om|ami)?\b", re.IGNORECASE)
+_OTHER_BABICE = re.compile(r"\bstar(?:e|ych|ym)\s+babic\w*\b", re.IGNORECASE)
 
 
-def is_local(entry):
+def is_local(entry, *, scoped=False):
     """Filter broad streams by story text, not the Google publisher suffix."""
     title = entry.get("title") or ""
-    if (entry.get("link") or "").startswith("https://news.google.com/"):
+    if is_wrapper(entry.get("link")):
         text = title.rsplit(" - ", 1)[0]
     else:
         text = f"{title} {entry.get('description') or ''}"
-    return bool(_LOCAL.search(text) or _PLAZA.search(text))
+    return bool(
+        _LOCAL.search(text) or _PLAZA.search(text)
+        or (scoped and _BABICE.search(text) and not _OTHER_BABICE.search(text))
+    )
 
 
 def scrape_filtered(label, url, cap, known_links):
     """Select a fixed newest local window before skipping cached links."""
     entries = scrape_feed(label, url, set(), cap=None)
-    eligible = sort_posts_for_feed([entry for entry in entries if is_local(entry)])
+    scoped = label in {"Google News", "NaszeMiasto"}
+    eligible = []
+    for entry in entries:
+        if not is_local(entry, scoped=scoped):
+            continue
+        if is_wrapper(entry.get("link")):
+            title, separator, publisher = entry["title"].rpartition(" - ")
+            if separator and title.strip() and publisher.strip():
+                entry["title"] = title.strip()
+                entry["categories"] = [publisher.strip()]
+        eligible.append(entry)
+    eligible = sort_posts_for_feed(eligible)
     return [entry for entry in eligible[-cap:] if entry["link"] not in known_links]
 
 
@@ -112,8 +131,10 @@ def scrape_local_police(known_links):
     """Official KPP listing; include local releases without place names."""
     html = get_html(POLICE_LOCAL_URL)
     if not html:
+        logger.warning("KPP Chrzanow listing unavailable")
         return []
     entries = []
+    matched = 0
     for card in BeautifulSoup(html, "html.parser").select("li.nnews")[:30]:
         anchor = card.select_one("a[href]")
         heading = card.select_one("h3")
@@ -121,13 +142,11 @@ def scrape_local_police(known_links):
         if not anchor or not heading or not stamp:
             continue
         try:
-            link = urljoin(POLICE_LOCAL_URL, anchor["href"])
+            link = urljoin(f"{POLICE_LOCAL_URL}/", anchor["href"])
             parts = urlsplit(link)
             hostname = parts.hostname
             date = datetime.strptime(stamp["datetime"], "%Y-%m-%d")
         except ValueError:
-            continue
-        if link in known_links:
             continue
         title = sanitize_xml(heading.get_text(" ", strip=True))
         body = card.select_one("p")
@@ -141,13 +160,17 @@ def scrape_local_police(known_links):
             "description": description or title,
             "source": POLICE,
         }
-        if (
+        local_release = (
             hostname == "chrzanow.policja.gov.pl"
             and parts.path.startswith("/kch/aktualnosci/")
-        ):
-            entries.append(entry)
-        elif hostname == "malopolska.policja.gov.pl" and is_local(entry):
-            entries.append(entry)
+        )
+        regional_release = hostname == "malopolska.policja.gov.pl" and is_local(entry)
+        if local_release or regional_release:
+            matched += 1
+            if link not in known_links:
+                entries.append(entry)
+    if not matched:
+        logger.warning("KPP Chrzanow listing contains no parseable local releases")
     return entries
 
 
@@ -160,7 +183,8 @@ def main(full=False):
         blog_url=BLOG_URL,
         author="various",
         sources=SOURCES,
-        source_workers=3,
+        source_workers=6,
+        extra_workers=4,
         extra_scrapers=(
             scrape_local_police,
             *(partial(scrape_filtered, label, url, cap) for label, url, cap in FILTERED_SOURCES),
