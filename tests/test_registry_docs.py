@@ -30,6 +30,11 @@ class RegistryDocsTests(unittest.TestCase):
         public = {config.get("public_name") or key for key, config in registry.items()}
         self.assertEqual(documented, public)
         self.assertNotRegex(readme, r"https://rss\.bartek\.lol/[A-Za-z0-9_-]+\.xml")
+        for label, filename in re.findall(
+            r"\[([A-Za-z0-9_-]+\.xml)\]\(https://trvny\.github\.io/feedseek/([A-Za-z0-9_-]+\.xml)\)",
+            readme,
+        ):
+            self.assertEqual(label, filename)
 
         for name, config in registry.items():
             public_name = config.get("public_name") or name

@@ -17,7 +17,7 @@ Keywords: MCP server, remote MCP, WebMCP, llms.txt, llms-full.txt, JSON Schema, 
 | Drive the browser Reader | WebMCP tools in [the Reader](https://rss.bartek.lol/reader/) | The open page state and published Model Feed previews |
 | Classic feed readers | `https://rss.bartek.lol/<key>.xml` (RSS/Atom) | Same items as the JSON sibling |
 
-Public addresses use rss.bartek.lol. GitHub Pages stores the actual files and its old URLs remain valid for subscribers. Git keeps no feed history.
+Canonical public URLs use rss.bartek.lol. The repository README links directly to the GitHub Pages files; both subscription URLs remain valid. Git keeps no feed history.
 
 ## ARD and AI Catalog
 
