@@ -37,7 +37,7 @@ class OpenAIRequestedSourcesTests(unittest.TestCase):
         old = "https://developers.openai.com/apps-sdk/changelog#apps-sdk-2026-07-21"
         entry = {"link": old, "source": "Apps SDK changelog"}
         original_id = openai.entry_id_for(openai.FEED_NAME, entry)
-        [cached] = openai.label_plugin_changelog([entry])
+        cached = openai.label_plugin_changelog([entry])[0]
         self.assertEqual(cached["link"], old)
         self.assertEqual(cached["source"], "Plugins changelog")
         html = """
@@ -47,9 +47,11 @@ class OpenAIRequestedSourcesTests(unittest.TestCase):
         </li></section>
         """
         with patch.object(openai, "_get_html", return_value=html) as fetch:
-            [fresh] = openai.scrape_li_changelog(
+            fresh_entries = openai.scrape_li_changelog(
                 "Plugins changelog", openai.PLUGINS_CHANGELOG_URL, set()
             )
+            self.assertEqual(len(fresh_entries), 1)
+            fresh = fresh_entries[0]
             fetch.assert_called_once_with(openai.PLUGINS_CHANGELOG_URL)
             self.assertEqual(fresh["link"], old)
             self.assertEqual(openai.entry_id_for(openai.FEED_NAME, fresh), original_id)
