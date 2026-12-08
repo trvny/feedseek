@@ -24,10 +24,24 @@ class OpenAIRequestedSourcesTests(unittest.TestCase):
             "https://developers.openai.com/api/docs/changelog",
         )
         self.assertIn("https://learn.chatgpt.com/docs/changelog", changelog_urls)
+        self.assertIn("https://developers.openai.com/plugins/changelog", changelog_urls)
+        self.assertNotIn("https://developers.openai.com/apps-sdk/changelog", changelog_urls)
         self.assertEqual(
             openai.CHATGPT_WHATS_NEW_URL,
             "https://learn.chatgpt.com/docs/whats-new",
         )
+
+    def test_plugin_changelog_migration_preserves_entry_id(self):
+        old = "https://developers.openai.com/apps-sdk/changelog#apps-sdk-2026-07-21"
+        entry = {"link": old, "source": "Apps SDK changelog"}
+        original_id = openai.entry_id_for(openai.FEED_NAME, entry)
+        [migrated] = openai.migrate_plugin_changelog([entry])
+        self.assertEqual(
+            migrated["link"],
+            "https://developers.openai.com/plugins/changelog#apps-sdk-2026-07-21",
+        )
+        self.assertEqual(migrated["source"], "Plugins changelog")
+        self.assertEqual(openai.entry_id_for(openai.FEED_NAME, migrated), original_id)
 
     def test_api_bots_native_rss_is_included_once(self):
         url = "https://developers.openai.com/api/docs/bots/rss.xml"

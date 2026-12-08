@@ -18,7 +18,7 @@ Aggregates OpenAI's product/update sources into one **Atom** feed written to
     - Deployment Safety      https://deploymentsafety.openai.com/                (HTML)
     - OpenAI Status          https://status.openai.com/feed.atom                 (native Atom)
     - Codex changelog        https://developers.openai.com/codex/changelog      (HTML)
-    - Apps SDK changelog     https://developers.openai.com/apps-sdk/changelog   (HTML)
+    - Plugins changelog      https://developers.openai.com/plugins/changelog   (HTML)
     - ChatGPT changelog      https://learn.chatgpt.com/docs/changelog           (HTML)
     - ChatGPT What's new     https://learn.chatgpt.com/docs/whats-new           (HTML)
     - ChatGPT release notes  https://help.openai.com/en/articles/6825453-chatgpt-release-notes (HTML)
@@ -32,7 +32,7 @@ Source handling:
     English research posts are republished through the News RSS. The Polish
     News and Research indexes are scraped separately so localized titles and
     article links remain available without replacing the English entries.
-  * Codex / Apps SDK changelogs — server-rendered Astro pages. Each entry is a
+  * Codex / Plugins changelogs — server-rendered Astro pages. Each entry is a
     ``<li id=...>`` with a ``<time>`` stamp, an ``<h3>`` title and an
     ``<article>`` body; the ``li`` id is a stable anchor, so links use it as a
     fragment (fragments are the only differentiator between entries — preserve
@@ -117,7 +117,7 @@ PL_INDEX_SOURCES = [
 # (label, page_url) — all share the li/time/h3/article layout.
 LI_CHANGELOGS = [
     ("Codex changelog", "https://developers.openai.com/codex/changelog"),
-    ("Apps SDK changelog", "https://developers.openai.com/apps-sdk/changelog"),
+    ("Plugins changelog", "https://developers.openai.com/plugins/changelog"),
     ("ChatGPT changelog", "https://learn.chatgpt.com/docs/changelog"),
 ]
 
@@ -797,7 +797,7 @@ def scrape_deployment_safety(known_links):
 
 
 # --------------------------------------------------------------------------- #
-# Codex / Apps SDK changelogs (li id + time + h3 + article)
+# Codex / Plugins changelogs (li id + time + h3 + article)
 # --------------------------------------------------------------------------- #
 
 
@@ -1067,13 +1067,28 @@ def generate_atom_feed(articles, feed_name=FEED_NAME):
     return fg
 
 
+def migrate_plugin_changelog(entries):
+    """Update retired Apps SDK links without changing subscriber identity."""
+    old = "https://developers.openai.com/apps-sdk/changelog#"
+    new = "https://developers.openai.com/plugins/changelog#"
+    for entry in entries:
+        link = entry.get("link", "")
+        if link.startswith(old):
+            entry["entry_id"] = entry_id_for(FEED_NAME, entry)
+            entry["link"] = new + link[len(old):]
+            entry["source"] = "Plugins changelog"
+    return entries
+
+
 def main(full=False):
     if full:
         logger.info("Full reset requested — ignoring existing cache")
         cached = []
     else:
         cache = load_cache(FEED_NAME)
-        cached = deserialize_entries(cache.get("entries", []), date_field="date")
+        cached = migrate_plugin_changelog(
+            deserialize_entries(cache.get("entries", []), date_field="date")
+        )
 
     known_links = {e["link"] for e in cached}
     new_articles = scrape_all(known_links)
