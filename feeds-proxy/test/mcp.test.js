@@ -181,7 +181,7 @@ test("negotiates initialize and advertises tool capability", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.result.protocolVersion, "2026-07-28");
   assert.equal(body.result.resultType, "complete");
-  assert.deepEqual(body.result.capabilities, { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {} } });
+  assert.deepEqual(body.result.capabilities, { tools: {}, resources: {}, extensions: { "io.modelcontextprotocol/skills": {}, "openai/mentions": { searchTool: "feedseek_mentions" } } });
 });
 
 test("legacy initialize offers a supported handshake version when the requested version is unknown", async () => {
@@ -237,7 +237,7 @@ test("checks modern request metadata and allows the standard browser preflight h
   assert.equal(resource.cacheScope, "public");
   assert.equal((await call("unsupported/method")).status, 404);
   const templates = await (await call("resources/templates/list")).json();
-  assert.deepEqual(templates.result.resourceTemplates, []);
+  assert.deepEqual(templates.result.resourceTemplates.map(r => r.uriTemplate), ["feedseek://source/{key}", "feedseek://entry/{id}"]);
   assert.equal(templates.result.cacheScope, "public");
   const listed = (await (await call("resources/list")).json()).result;
   assert.equal(listed.cacheScope, "public");
@@ -249,7 +249,7 @@ test("modern tools/list includes cache metadata", async () => {
   assert.equal(body.result.resultType, "complete");
   assert.equal(body.result.cacheScope, "public");
   assert.ok(Number.isInteger(body.result.ttlMs));
-  assert.deepEqual(body.result.tools.map((tool) => tool.name), ["search", "fetch", "recent", "feedseek_reader_open", "list_feeds", "feedseek_skill"]);
+  assert.deepEqual(body.result.tools.map((tool) => tool.name), ["search", "fetch", "recent", "feedseek_reader_open", "list_feeds", "feedseek_skill", "feedseek_mentions"]);
   for (const tool of body.result.tools) {
     assert.equal(tool.annotations.readOnlyHint, true);
     assert.equal(tool.annotations.destructiveHint, false);
@@ -261,7 +261,7 @@ test("legacy tools/list remains compatible", async () => {
   const body = await (await call("tools/list", {}, 1, "2025-11-25", { "mcp-method": "tools/list" })).json();
   assert.equal(body.result.resultType, undefined);
   assert.equal(body.result.ttlMs, undefined);
-  assert.equal(body.result.tools.length, 6);
+  assert.equal(body.result.tools.length, 7);
   const headerless = await call("tools/list", {}, 1, "");
   assert.equal(headerless.headers.get("mcp-protocol-version"), "2025-03-26");
   assert.ok(!Object.hasOwn((await headerless.json()).result, "resultType"));
@@ -692,5 +692,116 @@ test("catalog defaults to ten sources; explicit pagination remains available", a
     assert.equal(rest.feeds[0].key, "source-10");
     assert.equal(rest.feeds.length, 15);
     assert.equal(rest.next_offset, null);
+  });
+});
+
+test("composer mentions validate identities before limits and dereference resources", async () => {
+  const feed = { key: "openai", title: "OpenAI", description: "AI research", source_url: "https://example.com/", feed_url: "https://example.com/rss", model_feed_url: "https://example.com/json", entry_count: 2, updated_at: null };
+  const invalidSources = Array.from({ length: 14 }, (_, i) => ({ ...feed, key: `!invalid${i}` }));
+  const invalidItems = Array.from({ length: 14 }, (_, i) => ({ ...indexPayload.items[0], id: `invalid${i}` }));
+  const duplicate = { ...indexPayload.items[0], id: `${revision}.openai:ZHVw` };
+  const currentIndex = { ...indexPayload, items: [...invalidItems, duplicate, { ...duplicate, title: "Different coding article" }, ...indexPayload.items] };
+  const staleIndex = { ...indexPayload, items: [{ ...indexPayload.items[0], title: "Stale coding article" }] };
+  const { promise: oldPending, resolve: releaseOld } = Promise.withResolvers();
+  const { promise: oldRequested, resolve: oldStarted } = Promise.withResolvers();
+  let indexRequests = 0;
+  let requests = 0;
+  let publishedIndex = currentIndex;
+  let liveMissing = false;
+  let duplicateLive = false;
+  const liveItem = { id: "tag:example", title: "Example", text: "Article text", url: "https://example.com/a" };
+  async function mockUpstream(url) {
+    requests++;
+    if (String(url).endsWith("model-feeds.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed-catalog", version: 1, feeds: [...invalidSources, feed] }));
+    if (String(url).endsWith("feedseek-search-index.json")) {
+      if (++indexRequests === 1) return new Response(JSON.stringify({ error: "broken index" }));
+      if (indexRequests === 2) {
+        oldStarted();
+        await oldPending;
+        return new Response(JSON.stringify(staleIndex));
+      }
+      return new Response(JSON.stringify(publishedIndex));
+    }
+    if (String(url).endsWith("openai.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: liveMissing ? [] : duplicateLive ? [liveItem, { ...liveItem, text: "Different article" }] : [liveItem] }));
+    throw new Error(`unexpected upstream ${url}`);
+  }
+
+  const run = async (query, protocol = "2026-07-28") => (await (await call("tools/call", { name: "feedseek_mentions", arguments: { query } }, 1, protocol)).json()).result;
+
+  async function checkSources() {
+    const tools = (await (await call("tools/list")).json()).result.tools;
+    assert.deepEqual(tools.find(t => t.name === "feedseek_mentions")._meta.ui.visibility, ["app"]);
+    assert.deepEqual((await run("article: a")).structuredContent.items, []);
+    assert.equal(requests, 0);
+    const source = (await run("openai")).structuredContent.items[0];
+    assert.equal(source.uri, "feedseek://source/openai");
+    const catalogRequests = requests;
+    const legacy = await run("openai", "2025-03-26");
+    assert.equal(JSON.parse(legacy.content[0].text).items[0].uri, source.uri);
+    const resource = (await (await call("resources/read", { uri: source.uri })).json()).result;
+    assert.equal(resource.cacheScope, "public");
+    assert.equal(JSON.parse(resource.contents[0].text).key, "openai");
+    assert.equal(requests, catalogRequests);
+    assert.ok(!(await run("𠮷".repeat(101))).isError);
+    assert.equal((await run("x".repeat(201))).isError, true);
+  }
+
+  async function checkArticleSearch() {
+    assert.equal((await run("article: coding")).isError, true);
+    const old = run("article: coding");
+    await oldRequested;
+    const fresh = await run("article: cod");
+    releaseOld();
+    assert.deepEqual((await old).structuredContent, fresh.structuredContent);
+    assert.equal(fresh.structuredContent.items.length, 1);
+    const entry = fresh.structuredContent.items[0];
+    assert.equal(entry.uri, `feedseek://entry/${encodeURIComponent(opaqueId)}`);
+    assert.equal(entry.name, indexPayload.items[0].title);
+    const cachedRequests = requests;
+    assert.deepEqual((await run("article: coding")).structuredContent, fresh.structuredContent);
+    assert.equal(requests, cachedRequests);
+    return entry.uri;
+  }
+
+  async function checkArticleRead(uri) {
+    const article = (await (await call("resources/read", { uri })).json()).result;
+    assert.equal(article.cacheScope, "public");
+    assert.equal(JSON.parse(article.contents[0].text).text, "Article text");
+    duplicateLive = true;
+    const ambiguous = await (await call("resources/read", { uri })).json();
+    assert.equal(ambiguous.error.code, -32602);
+    duplicateLive = false;
+  }
+
+  async function checkIndexFallback(uri) {
+    liveMissing = true;
+    const updated = { ...indexPayload.items[0], id: opaqueId.replace(revision, "b".repeat(40)) };
+    publishedIndex = { ...indexPayload, items: [updated] };
+    const rotated = (await (await call("resources/read", { uri })).json()).result;
+    assert.equal(JSON.parse(rotated.contents[0].text).id, opaqueId);
+    assert.equal(JSON.parse(rotated.contents[0].text).text, updated.summary);
+    publishedIndex.items = [updated, indexPayload.items[0]];
+    const ambiguous = await (await call("resources/read", { uri })).json();
+    assert.equal(ambiguous.error.code, -32602);
+    publishedIndex = currentIndex;
+    liveMissing = false;
+  }
+
+  async function checkInvalidResources() {
+    const before = requests;
+    assert.ok((await (await call("resources/read", { uri: "feedseek://source/../secret" })).json()).error);
+    assert.ok((await (await call("resources/read", { uri: "feedseek://entry/%ZZ" })).json()).error);
+    assert.equal(requests, before);
+    const missingUri = `feedseek://entry/${encodeURIComponent(`${revision}.openai:bWlzc2luZw`)}`;
+    const missing = await (await call("resources/read", { uri: missingUri })).json();
+    assert.equal(missing.error.code, -32602);
+  }
+
+  await withFetch(mockUpstream, async () => {
+    await checkSources();
+    const uri = await checkArticleSearch();
+    await checkArticleRead(uri);
+    await checkIndexFallback(uri);
+    await checkInvalidResources();
   });
 });

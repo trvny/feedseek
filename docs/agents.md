@@ -69,6 +69,7 @@ JSON-RPC over `POST` (single JSON responses), served by the `feeds-proxy` Worker
 | `search` | Query the recent index; returns opaque result ids |
 | `fetch` | Full entry from the live Model Feed, with a Git revision fallback for legacy ids |
 | `recent` | Bulk digest with time, topic and source filters |
+| `feedseek_mentions` | App-only composer source and article references |
 | `feedseek_reader_open` | MCP App reader panel (`ui://feedseek/reader/v1`) |
 
 Limits: 64 KiB request bodies, 16 MiB upstream JSON; arguments validated server-side. Data path, privacy and ChatGPT installation: [chatgpt/README.md](chatgpt/README.md). For entries outside the 14-day window read Model Feed JSON directly.

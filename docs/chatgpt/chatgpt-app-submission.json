@@ -79,6 +79,18 @@
         "open_world_justification": "No network requests or external mutations.",
         "destructive_justification": "Cannot modify data."
       }
+    },
+    "feedseek_mentions": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Searches published source and article metadata for the composer.",
+        "open_world_justification": "Returns references to public data without modifying external state.",
+        "destructive_justification": "Cannot delete, overwrite or modify data."
+      }
     }
   },
   "test_cases": [

@@ -20,7 +20,10 @@ standard request metadata headers. Clients on 2025-03-26 through 2025-11-25 use
 | `fetch` | Standard connector fetch for the full entry behind a search result id. |
 | `recent` | Bulk digest input with optional time, topic and source filters. |
 | `feedseek_reader_open` | App-only sidebar/thread reader; original summary and image fields. |
+| `feedseek_mentions` | App-only source and article mentions. |
 | `feedseek_skill` | Read the canonical discovery skill on legacy hosts. |
+
+Article mentions: `article: <topic>`, at least 3 topic characters.
 
 `search` and `fetch` intentionally follow OpenAI's standard read-only connector contract.
 `recent` exists so a 24/72-hour digest can retrieve compact summaries in one call instead
