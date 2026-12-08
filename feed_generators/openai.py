@@ -806,6 +806,7 @@ def scrape_deployment_safety(known_links):
 
 
 def scrape_li_changelog(label, page_url, known_links):
+    """Parse dated changelog cards, preserving stable subscriber links."""
     entries = []
     link_base = _LEGACY_PLUGINS_LINK_BASE if page_url == PLUGINS_CHANGELOG_URL else page_url
     html = _get_html(page_url)
