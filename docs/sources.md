@@ -175,7 +175,7 @@ Upstream source links for each generated feed. Source lists come from the genera
 - ![](https://www.google.com/s2/favicons?domain=openai.com&sz=16) OpenAI Release notes — <https://openai.com/products/release-notes/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=status.openai.com&sz=16) OpenAI Status — <https://status.openai.com/feed.atom>
 - ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) Codex changelog — <https://developers.openai.com/codex/changelog>
-- ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) Apps SDK changelog — <https://developers.openai.com/apps-sdk/changelog>
+- ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) Plugins changelog — <https://developers.openai.com/plugins/changelog>
 - ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) OpenAI Developers — <https://developers.openai.com/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) OpenAI API Bots — <https://developers.openai.com/api/docs/bots/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=alignment.openai.com&sz=16) OpenAI Alignment — <https://alignment.openai.com/rss.xml>

@@ -454,6 +454,7 @@ def _scrape_run_native_sources(
 def _scrape_run_extra_sources(extra_scrapers, known_links, *, workers=1):
     """Collect add-only custom sources in order, isolating scraper failures."""
     def scrape_one(scraper):
+        """Isolate failures from a single custom source."""
         try:
             return list(scraper(known_links))
         except Exception as exc:

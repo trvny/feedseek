@@ -47,13 +47,31 @@ class WrapperDetectionTests(unittest.TestCase):
         """Do not follow an upstream redirect to an arbitrary host."""
         session = Mock()
         session.get.return_value.status_code = 302
+        session.get.return_value.headers = {"Location": "https://example.test/"}
         self.assertIsNone(resolve(WRAPPER, session))
         self.assertFalse(session.get.call_args.kwargs["allow_redirects"])
         session.post.assert_not_called()
 
 
+    def test_follows_one_validated_locale_redirect(self):
+        """Follow one same-token Google locale redirect without automatic redirects."""
+        session = Mock()
+        redirect = Mock(status_code=302, headers={"Location": "?hl=pl"})
+        page = Mock(status_code=200, text='data-n-a-sg="sig" data-n-a-ts="123"')
+        session.get.side_effect = [redirect, page]
+        session.post.return_value.status_code = 503
+        self.assertIsNone(resolve(WRAPPER, session))
+        self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.get.call_args.args[0], f"{WRAPPER}?hl=pl")
+        self.assertFalse(session.get.call_args.kwargs["allow_redirects"])
+        self.assertFalse(session.post.call_args.kwargs["allow_redirects"])
+
+
 class ResolveEntriesTests(unittest.TestCase):
+    """Resolution and durable identity regressions."""
+
     def test_publishes_the_article_but_keeps_the_wrapper_as_identity(self):
+        """Keep the cache identity after resolving the article URL."""
         # Overwriting link would rewrite make_entry_id for 2257 published
         # entries, and every reader would show them as unread again.
         entry = {"link": WRAPPER, "title": "t"}

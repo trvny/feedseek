@@ -59,6 +59,9 @@ FILTERED_SOURCES = [
     ("Google News", GOOGLE_TOPIC_URL, 20),
 ]
 
+# Geographic scope belongs to the upstream query, not the display label.
+SCOPED_URLS = {GOOGLE_TOPIC_URL, google_search("site:chrzanow.naszemiasto.pl when:30d")}
+
 # Hard ceilings; the shared allocator deals slots round-robin. Google and
 # broad regional sources cannot displace the smaller local institutions.
 PER_SOURCE_CAP = {
@@ -109,10 +112,9 @@ def is_local(entry, *, scoped=False):
     )
 
 
-def scrape_filtered(label, url, cap, known_links):
+def scrape_filtered(label, url, cap, known_links, *, scoped=False):
     """Select a fixed newest local window before skipping cached links."""
     entries = scrape_feed(label, url, set(), cap=None)
-    scoped = label in {"Google News", "NaszeMiasto"}
     eligible = []
     for entry in entries:
         if not is_local(entry, scoped=scoped):
@@ -187,7 +189,10 @@ def main(full=False):
         extra_workers=4,
         extra_scrapers=(
             scrape_local_police,
-            *(partial(scrape_filtered, label, url, cap) for label, url, cap in FILTERED_SOURCES),
+            *(
+                partial(scrape_filtered, label, url, cap, scoped=url in SCOPED_URLS)
+                for label, url, cap in FILTERED_SOURCES
+            ),
         ),
         source_tags=SOURCE_TAGS,
         max_entries=MAX_ENTRIES,

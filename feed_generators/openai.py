@@ -18,10 +18,11 @@ Aggregates OpenAI's product/update sources into one **Atom** feed written to
     - Deployment Safety      https://deploymentsafety.openai.com/                (HTML)
     - OpenAI Status          https://status.openai.com/feed.atom                 (native Atom)
     - Codex changelog        https://developers.openai.com/codex/changelog      (HTML)
-    - Apps SDK changelog     https://developers.openai.com/apps-sdk/changelog   (HTML)
+    - Plugins changelog      https://developers.openai.com/plugins/changelog (HTML)
     - ChatGPT changelog      https://learn.chatgpt.com/docs/changelog           (HTML)
     - ChatGPT What's new     https://learn.chatgpt.com/docs/whats-new           (HTML)
-    - ChatGPT release notes  https://help.openai.com/en/articles/6825453-chatgpt-release-notes (HTML)
+    - ChatGPT release notes  https://help.openai.com/en/articles/6825453-chatgpt-release-notes
+                             (HTML)
     - API changelog          https://developers.openai.com/api/docs/changelog   (HTML)
 
 Source handling:
@@ -32,7 +33,7 @@ Source handling:
     English research posts are republished through the News RSS. The Polish
     News and Research indexes are scraped separately so localized titles and
     article links remain available without replacing the English entries.
-  * Codex / Apps SDK changelogs — server-rendered Astro pages. Each entry is a
+  * Codex / Plugins changelogs — server-rendered Astro pages. Each entry is a
     ``<li id=...>`` with a ``<time>`` stamp, an ``<h3>`` title and an
     ``<article>`` body; the ``li`` id is a stable anchor, so links use it as a
     fragment (fragments are the only differentiator between entries — preserve
@@ -90,6 +91,9 @@ PL_NEWS_URL = "https://openai.com/pl-PL/news/"
 PL_RESEARCH_URL = "https://openai.com/pl-PL/research/index/"
 DEVELOPER_BLOG_URL = "https://developers.openai.com/blog"
 CHATGPT_WHATS_NEW_URL = "https://learn.chatgpt.com/docs/whats-new"
+PLUGINS_CHANGELOG_URL = "https://developers.openai.com/plugins/changelog"
+# Reader state uses both URL and Atom ID. This redirect remains the stable entry base.
+_LEGACY_PLUGINS_LINK_BASE = "https://developers.openai.com/apps-sdk/changelog"
 
 # (label, rss_url, per-run intake cap or None)
 RSS_SOURCES = [
@@ -117,7 +121,7 @@ PL_INDEX_SOURCES = [
 # (label, page_url) — all share the li/time/h3/article layout.
 LI_CHANGELOGS = [
     ("Codex changelog", "https://developers.openai.com/codex/changelog"),
-    ("Apps SDK changelog", "https://developers.openai.com/apps-sdk/changelog"),
+    ("Plugins changelog", PLUGINS_CHANGELOG_URL),
     ("ChatGPT changelog", "https://learn.chatgpt.com/docs/changelog"),
 ]
 
@@ -797,12 +801,14 @@ def scrape_deployment_safety(known_links):
 
 
 # --------------------------------------------------------------------------- #
-# Codex / Apps SDK changelogs (li id + time + h3 + article)
+# Codex / Plugins changelogs (li id + time + h3 + article)
 # --------------------------------------------------------------------------- #
 
 
 def scrape_li_changelog(label, page_url, known_links):
+    """Parse dated changelog cards, preserving stable subscriber links."""
     entries = []
+    link_base = _LEGACY_PLUGINS_LINK_BASE if page_url == PLUGINS_CHANGELOG_URL else page_url
     html = _get_html(page_url)
     if html is None:
         return entries
@@ -816,7 +822,7 @@ def scrape_li_changelog(label, page_url, known_links):
     for li in items:
         try:
             anchor = li.get("id")
-            link = f"{page_url}#{anchor}"
+            link = f"{link_base}#{anchor}"
             if link in known_links:
                 continue
             time_el = li.find("time")
@@ -1067,13 +1073,24 @@ def generate_atom_feed(articles, feed_name=FEED_NAME):
     return fg
 
 
+def label_plugin_changelog(entries):
+    """Update source labels while retaining existing subscriber URLs."""
+    for entry in entries:
+        if entry.get("link", "").startswith(f"{_LEGACY_PLUGINS_LINK_BASE}#"):
+            entry["source"] = "Plugins changelog"
+    return entries
+
+
 def main(full=False):
+    """Refresh OpenAI sources and publish the aggregate."""
     if full:
         logger.info("Full reset requested — ignoring existing cache")
         cached = []
     else:
         cache = load_cache(FEED_NAME)
-        cached = deserialize_entries(cache.get("entries", []), date_field="date")
+        cached = label_plugin_changelog(
+            deserialize_entries(cache.get("entries", []), date_field="date")
+        )
 
     known_links = {e["link"] for e in cached}
     new_articles = scrape_all(known_links)

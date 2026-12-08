@@ -88,6 +88,9 @@ class KchTests(unittest.TestCase):
         }
         with patch.object(kch, "scrape_feed", return_value=[wrapper]):
             entries = kch.scrape_filtered("Gazeta Krakowska", "url", 1, set())
+            self.assertEqual(
+                kch.scrape_filtered("Gazeta Krakowska", "url", 1, {wrapper["link"]}), [],
+            )
         self.assertEqual(entries[0]["title"], "W Chrzanowie otwarto bibliotekę")
         self.assertEqual(entries[0]["categories"], ["Gazeta Krakowska"])
 
