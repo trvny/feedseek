@@ -6,6 +6,7 @@ import { Badge } from "@openai/apps-sdk-ui/components/Badge";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 
 const roots = new WeakMap();
+/** Reuse one React root per controller-owned mount. */
 function render(node, view) {
   let root = roots.get(node);
   if (!root) {
