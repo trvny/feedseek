@@ -706,23 +706,29 @@ test("composer mentions validate identities before limits and dereference resour
   const { promise: oldRequested, resolve: oldStarted } = Promise.withResolvers();
   let indexRequests = 0;
   let requests = 0;
+  let publishedIndex = currentIndex;
+  let liveMissing = false;
   let duplicateLive = false;
   const liveItem = { id: "tag:example", title: "Example", text: "Article text", url: "https://example.com/a" };
-  await withFetch(async url => {
+  async function mockUpstream(url) {
     requests++;
     if (String(url).endsWith("model-feeds.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed-catalog", version: 1, feeds: [...invalidSources, feed] }));
     if (String(url).endsWith("feedseek-search-index.json")) {
-      if (++indexRequests === 1) {
+      if (++indexRequests === 1) return new Response(JSON.stringify({ error: "broken index" }));
+      if (indexRequests === 2) {
         oldStarted();
         await oldPending;
         return new Response(JSON.stringify(staleIndex));
       }
-      return new Response(JSON.stringify(currentIndex));
+      return new Response(JSON.stringify(publishedIndex));
     }
-    if (String(url).endsWith("openai.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: duplicateLive ? [liveItem, { ...liveItem, text: "Different article" }] : [liveItem] }));
+    if (String(url).endsWith("openai.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: liveMissing ? [] : duplicateLive ? [liveItem, { ...liveItem, text: "Different article" }] : [liveItem] }));
     throw new Error(`unexpected upstream ${url}`);
-  }, async () => {
-    const run = async (query, protocol = "2026-07-28") => (await (await call("tools/call", { name: "feedseek_mentions", arguments: { query } }, 1, protocol)).json()).result;
+  }
+
+  const run = async (query, protocol = "2026-07-28") => (await (await call("tools/call", { name: "feedseek_mentions", arguments: { query } }, 1, protocol)).json()).result;
+
+  async function checkSources() {
     const tools = (await (await call("tools/list")).json()).result.tools;
     assert.deepEqual(tools.find(t => t.name === "feedseek_mentions")._meta.ui.visibility, ["app"]);
     assert.deepEqual((await run("article: a")).structuredContent.items, []);
@@ -736,9 +742,15 @@ test("composer mentions validate identities before limits and dereference resour
     assert.equal(resource.cacheScope, "public");
     assert.equal(JSON.parse(resource.contents[0].text).key, "openai");
     assert.equal(requests, catalogRequests);
+    assert.equal((await run("𠮷".repeat(101))).isError, undefined);
+    assert.equal((await run("x".repeat(201))).isError, true);
+  }
+
+  async function checkArticleSearch() {
+    assert.equal((await run("article: coding")).isError, true);
     const old = run("article: coding");
     await oldRequested;
-    const fresh = await run("article: coding");
+    const fresh = await run("article: cod");
     releaseOld();
     assert.deepEqual((await old).structuredContent, fresh.structuredContent);
     assert.equal(fresh.structuredContent.items.length, 1);
@@ -748,20 +760,48 @@ test("composer mentions validate identities before limits and dereference resour
     const cachedRequests = requests;
     assert.deepEqual((await run("article: coding")).structuredContent, fresh.structuredContent);
     assert.equal(requests, cachedRequests);
-    const article = (await (await call("resources/read", { uri: entry.uri })).json()).result;
+    return entry.uri;
+  }
+
+  async function checkArticleRead(uri) {
+    const article = (await (await call("resources/read", { uri })).json()).result;
     assert.equal(article.cacheScope, "public");
     assert.equal(JSON.parse(article.contents[0].text).text, "Article text");
     duplicateLive = true;
-    const ambiguous = await (await call("resources/read", { uri: entry.uri })).json();
+    const ambiguous = await (await call("resources/read", { uri })).json();
     assert.equal(ambiguous.error.code, -32602);
     duplicateLive = false;
+  }
+
+  async function checkIndexFallback(uri) {
+    liveMissing = true;
+    const updated = { ...indexPayload.items[0], id: opaqueId.replace(revision, "b".repeat(40)) };
+    publishedIndex = { ...indexPayload, items: [updated] };
+    const rotated = (await (await call("resources/read", { uri })).json()).result;
+    assert.equal(JSON.parse(rotated.contents[0].text).id, opaqueId);
+    assert.equal(JSON.parse(rotated.contents[0].text).text, updated.summary);
+    publishedIndex.items = [updated, indexPayload.items[0]];
+    const ambiguous = await (await call("resources/read", { uri })).json();
+    assert.equal(ambiguous.error.code, -32602);
+    publishedIndex = currentIndex;
+    liveMissing = false;
+  }
+
+  async function checkInvalidResources() {
     const before = requests;
     assert.ok((await (await call("resources/read", { uri: "feedseek://source/../secret" })).json()).error);
     assert.ok((await (await call("resources/read", { uri: "feedseek://entry/%ZZ" })).json()).error);
     assert.equal(requests, before);
-    assert.equal((await run("x".repeat(201))).isError, true);
     const missingUri = `feedseek://entry/${encodeURIComponent(`${revision}.openai:bWlzc2luZw`)}`;
     const missing = await (await call("resources/read", { uri: missingUri })).json();
     assert.equal(missing.error.code, -32602);
+  }
+
+  await withFetch(mockUpstream, async () => {
+    await checkSources();
+    const uri = await checkArticleSearch();
+    await checkArticleRead(uri);
+    await checkIndexFallback(uri);
+    await checkInvalidResources();
   });
 });

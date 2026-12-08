@@ -9,4 +9,6 @@ Use this directory as a local plugin. In Codex, run
 Feedseek. For ZIP builds, private ChatGPT connections and other clients,
 see the [installation guide](https://github.com/trvny/feedseek/blob/main/docs/chatgpt/README.md#portable-package).
 
-Composer mentions: search source names/keys, or `article: <topic>` (at least 3 topic characters) for indexed articles. Selected resources resolve through the same public MCP endpoint. No account or write access required.
+Composer mentions: search source names/keys, or `article: <topic>` (at least 3
+characters) for indexed articles. Resources resolve through the public MCP
+endpoint. No account or write access required.
