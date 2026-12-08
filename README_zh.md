@@ -6,7 +6,8 @@
 </div>
 
 > [!WARNING]
-> 订阅源文件：`https://trvny.github.io/feedseek/{feed}.xml`（GitHub Pages）。公开网站及其订阅地址：`https://rss.bartek.lol/`。
+> GitHub Pages 直接文件：`https://trvny.github.io/feedseek/{feed}.xml`。
+> 网站的规范订阅地址：`https://rss.bartek.lol/{feed}.xml`。
 
 <div align="center">
 

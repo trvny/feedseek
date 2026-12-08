@@ -8,7 +8,8 @@
 </div>
 
 > [!WARNING]
-> Pliki feedów: `https://trvny.github.io/feedseek/{feed}.xml` (GitHub Pages). Strona i jej adresy subskrypcji: `https://rss.bartek.lol/`.
+> Bezpośrednie pliki GitHub Pages: `https://trvny.github.io/feedseek/{feed}.xml`.
+> Kanoniczne adresy subskrypcji na stronie: `https://rss.bartek.lol/{feed}.xml`.
 
 <div align="center">
 
