@@ -19,7 +19,7 @@ function render(node: HTMLElement, view: React.ReactNode) {
 // UI only. Reader owns selection, RPCs, persistence and retry semantics.
 type Actions = { count: number; useDisabled: boolean; clearDisabled: boolean; sendDisabled: boolean; sendVisible: boolean; onUse: () => void; onClear: () => void; onSend: () => void };
 const feedseekUI = {
-  coverage(node: HTMLElement, count: number, details: string, limited: boolean) {
+  coverage(node: HTMLElement, count: string, details: string, limited: boolean) {
     render(node, <><Badge size="md">{count}</Badge>{limited && <Badge color="warning" size="md">Coverage limited</Badge>}{details && <span>{details}</span>}</>);
   },
   actions(node: HTMLElement, { count, useDisabled, clearDisabled, sendDisabled, sendVisible, onUse, onClear, onSend }: Actions) {
