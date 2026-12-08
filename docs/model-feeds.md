@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-117 Model Feeds.
+118 Model Feeds.
 
 ## Access
 
@@ -101,6 +101,7 @@
 | `python` | Python | [JSON](https://rss.bartek.lol/python.json) |
 | `ra` | RA: Resident Advisor Magazine | [JSON](https://rss.bartek.lol/ra.json) |
 | `radios` | Radios | [JSON](https://rss.bartek.lol/radios.json) |
+| `reddit` | Reddit | [JSON](https://rss.bartek.lol/reddit.json) |
 | `redhat` | Red Hat Enterprise | [JSON](https://rss.bartek.lol/redhat.json) |
 | `reuters` | Reuters | [JSON](https://rss.bartek.lol/reuters.json) |
 | `rssboard` | RSS Board | [JSON](https://rss.bartek.lol/rssboard.json) |
