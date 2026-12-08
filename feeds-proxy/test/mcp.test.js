@@ -731,11 +731,13 @@ test("composer mentions validate identities before limits and dereference resour
     assert.equal(requests, 0);
     const source = (await run("openai")).structuredContent.items[0];
     assert.equal(source.uri, "feedseek://source/openai");
+    const catalogRequests = requests;
     const legacy = await run("openai", "2025-03-26");
     assert.equal(JSON.parse(legacy.content[0].text).items[0].uri, source.uri);
     const resource = (await (await call("resources/read", { uri: source.uri })).json()).result;
     assert.equal(resource.cacheScope, "public");
     assert.equal(JSON.parse(resource.contents[0].text).key, "openai");
+    assert.equal(requests, catalogRequests);
     const old = run("article: coding");
     await oldRequested;
     const fresh = await run("article: coding");

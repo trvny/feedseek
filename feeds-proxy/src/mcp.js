@@ -283,22 +283,34 @@ const SOURCE_URI = "feedseek://source/";
 const ENTRY_URI = "feedseek://entry/";
 const MENTION_LIMIT = 12;
 const MENTION_ID_LIMIT = 4096;
-const MENTION_INDEX_TTL_MS = 30_000;
-/** @type {{data: JsonObject, expires: number, sequence: number} | null} */
-let mentionIndex = null;
-let mentionSequence = 0;
+const MENTION_TTL_MS = 30_000;
 
-/** Short-lived isolate-local snapshot for composer typeahead. */
-async function loadMentionIndex() {
-  if (mentionIndex && mentionIndex.expires > Date.now()) return mentionIndex.data;
-  const sequence = ++mentionSequence;
-  const raw = await loadJson(INDEX_URL);
-  const data = { ...raw, items: linkableMentionItems(raw) };
-  // Cache completed reads only; Worker I/O promises cannot cross requests.
-  if (mentionIndex && mentionIndex.sequence > sequence) return mentionIndex.data;
-  mentionIndex = { data, expires: Date.now() + MENTION_INDEX_TTL_MS, sequence };
-  return data;
+/** Short-lived isolate-local snapshot. Share completed reads, not Worker I/O.
+ * @template T
+ * @param {() => Promise<T>} load
+ */
+function mentionSnapshot(load) {
+  /** @type {{data: T, expires: number, sequence: number} | null} */
+  let cached = null;
+  let sequence = 0;
+  return async () => {
+    if (cached && cached.expires > Date.now()) return cached.data;
+    const request = ++sequence;
+    const data = await load();
+    if (cached && cached.sequence > request) return cached.data;
+    cached = { data, expires: Date.now() + MENTION_TTL_MS, sequence: request };
+    return data;
+  };
 }
+
+const loadMentionIndex = mentionSnapshot(async () => {
+  const raw = await loadJson(INDEX_URL);
+  return { ...raw, items: linkableMentionItems(raw) };
+});
+const loadMentionCatalog = mentionSnapshot(async () => {
+  const catalog = await publishedFeeds();
+  return catalog.filter(feed => typeof feed.key === "string" && /^[a-z0-9_-]{1,128}$/.test(feed.key));
+});
 
 TOOLS.push({
   name: "feedseek_mentions",
@@ -360,8 +372,7 @@ async function mentionSearch(query) {
     return { items: matches.map(item =>
       mentionLink(ENTRY_URI + encodeURIComponent(item.id), item.title, item.source)) };
   }
-  const { feeds } = await listFeeds({ query: needle, limit: MENTION_LIMIT },
-    feed => typeof feed.key === "string" && /^[a-z0-9_-]{1,128}$/.test(feed.key));
+  const { feeds } = await listFeeds({ query: needle, limit: MENTION_LIMIT }, await loadMentionCatalog());
   return { items: feeds.map(feed =>
     mentionLink(`${SOURCE_URI}${feed.key}`, feed.title || feed.key, feed.key)) };
 }
@@ -371,7 +382,7 @@ async function readMention(uri) {
   if (uri.startsWith(SOURCE_URI)) {
     const key = uri.slice(SOURCE_URI.length);
     if (!/^[a-z0-9_-]{1,128}$/.test(key)) return null;
-    return (await publishedFeeds()).find(feed => feed.key === key) || null;
+    return (await loadMentionCatalog()).find(feed => feed.key === key) || null;
   }
   if (uri.startsWith(ENTRY_URI)) {
     const encoded = uri.slice(ENTRY_URI.length);
@@ -397,14 +408,14 @@ async function publishedFeeds() {
   return catalog.feeds;
 }
 
-/** @param {JsonObject} args @param {(feed: JsonObject) => boolean} [eligible] */
-async function listFeeds(args, eligible = () => true) {
-  const catalog = await publishedFeeds();
+/** @param {JsonObject} args @param {JsonObject[]|null} [snapshot] */
+async function listFeeds(args, snapshot = null) {
+  const catalog = snapshot ?? await publishedFeeds();
   const needle = normalize(args.query ?? "").trim();
   const limit = args.limit ?? DEFAULT_CATALOG_RESULTS;
   const offset = args.offset ?? 0;
   const matches = catalog.filter((feed) =>
-    eligible(feed) && normalize([feed.key, feed.title, feed.description, feed.source_url].join(" ")).includes(needle));
+    normalize([feed.key, feed.title, feed.description, feed.source_url].join(" ")).includes(needle));
   const feeds = matches.slice(offset, offset + limit).map((feed) => ({
     key: feed.key,
     title: feed.title,
