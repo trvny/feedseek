@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-118 Model Feeds.
+119 Model Feeds.
 
 ## Access
 
@@ -69,6 +69,7 @@
 | `independent` | The Independent + Indy100 | [JSON](https://rss.bartek.lol/independent.json) |
 | `jbzd` | Jbzd.com.pl | [JSON](https://rss.bartek.lol/jbzd.json) |
 | `js_node` | JS \| Node | [JSON](https://rss.bartek.lol/js_node.json) |
+| `kch` | KCH | [JSON](https://rss.bartek.lol/kch.json) |
 | `lemmy` | Lemmy | [JSON](https://rss.bartek.lol/lemmy.json) |
 | `lenovo` | Lenovo | [JSON](https://rss.bartek.lol/lenovo.json) |
 | `lexus_newsroom` | Lexus Newsroom | [JSON](https://rss.bartek.lol/lexus.json) |
