@@ -63,19 +63,19 @@ Feed 列表会持续变化，因此中文 README 不复制整张动态表。完�
 ## 📰 小新闻
 
 <!--README_FEED:START-->
-- [UCLA vs. Indiana live score, updates, highlights from 2026 Big Ten championship game](https://www.sportingnews.com/us/ncaa-football/news/ucla-indiana-score-updates-highlights-2026-big-ten-championship/765fd8e34c88987be081db07)
-- [Canada wins Concacaf W Championship with decisive 3-1 win over Jamaica](https://sports.yahoo.com/soccer/article/canada-wins-concacaf-w-championship-with-decisive-3-1-win-over-jamaica-013431693.html)
-- [TJ Power scores 46, one off Penn's record in 94-88 victory over Temple at Big 5 Classic](https://sports.yahoo.com/mens-college-basketball/articles/tj-power-scores-46-one-013215275.html)
-- [‘Michigan’s a better job than Bama’: Colin Cowherd predicts Kalen DeBoer would leave Alabama](https://sports.yahoo.com/college-football/articles/michigan-better-job-bama-colin-013041211.html)
-- [Brandon Aiyuk won't debut in Week 13](https://sports.yahoo.com/nfl/articles/brandon-aiyuk-wont-debut-week-013041299.html)
-- [How to rename a Bluetooth device on your iPhone, iPad and Mac](https://www.engadget.com/2333440/how-to-rename-bluetooth-device-on-iphone-ipad-mac/)
+- [A Transformer Shortage Threatens the Age of Electricity](https://carnegieendowment.org/research/2026/12/transformer-shortage-demand-electricity-power-renewable)
+- [Xbox odpala petardę. Tak wygodnie jeszcze nigdy nie było!](https://antyweb.pl/xbox-odpala-petarde-tak-wygodnie-jeszcze-nigdy-nie-bylo)
+- [Kierowcy w potrzasku. Android Auto ma nowy, irytujący, problemem](https://antyweb.pl/kierowcy-w-potrzasku-android-auto-ma-nowy-irytujacy-problemem)
+- [Naukowcy znaleźli zaskakujący związek między Księżycem, a ludzkim snem!](https://antyweb.pl/ksiezyc-a-ludzki-sen)
+- [Grand Jury Indicts 17-Year-Old on Murder Charge in Subway Beating Death](https://www.wsj.com/us-news/grand-jury-indicts-17-year-old-on-murder-charge-in-subway-beating-death-81266db1)
+- [Defensive stance may thwart Howard \(SN Archive - 1992\)](https://www.sportingnews.com/us/nfl/news/defensive-stance-may-thwart-howard-sn-archive-1992/4248bd714676454efdb860b7)
 <!--README_FEED:END-->
 
 ## 💬 抽屉里的引语
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝When a wise man is advised of his errors, he will reflect on and improve his conduct. When his misconduct is pointed out, a foolish man will not only disregard the advice but rather repeat the same error. — Buddha❞</i>
+<i>❝Doug Engelbart invented the first computer mouse in around 1964 which was made of wood.❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
