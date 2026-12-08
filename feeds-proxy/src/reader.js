@@ -45,7 +45,7 @@ h1 { margin: 2px 0 12px; font-size: 24px; letter-spacing: -.035em; }
 h2 { margin: 10px 0 8px; font-size: 24px; line-height: 1.2; overflow-wrap: anywhere; }
 p { margin: 0; }
 .muted, #coverage { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-button:not([data-variant]), input, select {
+button:where(:not([data-variant])), input, select {
   font: inherit;
   color: CanvasText;
   background: Canvas;
@@ -57,7 +57,7 @@ button:not([data-variant]), input, select {
 }
 button, summary { cursor: pointer; }
 button:disabled { opacity: .5; cursor: default; }
-button:not([data-variant]):hover:enabled { border-color: var(--accent); }
+button:where(:not([data-variant])):hover:enabled { border-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #filter-panel { border-block: 1px solid var(--line); }
 #filter-panel summary { min-height: 44px; padding-block: 10px; font-weight: 650; }
@@ -199,7 +199,7 @@ footer { border-top: 1px solid var(--line); background: Canvas; max-height: 42dv
       const value = Number.isFinite(insets[edge]) ? Math.max(0, insets[edge]) : 0;
       root.style.setProperty('--host-' + edge, value + 'px');
     }
-    const theme = hostContext.theme || legacy.theme;
+    const theme = hostContext.theme || legacy.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
     root.dataset.displayMode = hostContext.displayMode || legacy.displayMode || 'unknown';
   }
