@@ -988,7 +988,7 @@ async function lookupFeedEntry(identity, requireUnique) {
   const { revision, sourceKey, itemId } = identity;
   const live = await loadLiveFeed(sourceKey);
   const item = live ? findFeedItem(live, itemId, requireUnique) : undefined;
-  if (item) return { feed: live, modelFeed: true, item, live };
+  if (live && item) return { feed: live, modelFeed: true, item, live };
   try {
     const { feed, modelFeed } = await loadRevisionFeed(revision, sourceKey);
     return { feed, modelFeed, item: findFeedItem(feed, itemId, requireUnique), live };
