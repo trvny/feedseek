@@ -68,7 +68,7 @@ GROUPS = [
     ("Space science and US government", ["nasa", "esa", "usgov", "arxiv", "mit", "wikipedia_pl", "baidubaike"]),
     ("Radio and music", ["trojka", "czworka", "radios", "spotify", "foobar2000", "audio", "audacity", "ffmpeg", "ra", "beatport_top100", "download-soundtracks"]),
     ("Entertainment streaming and memes", ["netflix", "youtube", "youtubs", "tiktok", "meta_newsroom", "cheezburger", "memedroid", "memy", "9gag", "jbzd", "4chan", "dwutygodnik", "unsplash", "rutracker"]),
-    ("Social and community", ["lemmy", "medium", "v2ex"]),
+    ("Social and community", ["reddit", "lemmy", "medium", "v2ex"]),
     ("Classifieds", ["olx"]),
     ("Daily", ["daily_digest", "daily_quote", "theysaidso", "wotd", "datime"]),
 ]
