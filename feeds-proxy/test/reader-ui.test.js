@@ -1,3 +1,4 @@
+import { Script } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate } from "node:timers/promises";
@@ -50,7 +51,7 @@ test("Reader SDK UI preserves host RPCs, selection and mobile preview", async (t
   };
   assert.equal(document.querySelectorAll("script[src], link[href]").length, 0);
   assert.equal(document.scripts.length, 2);
-  for (const script of document.scripts) hostWindow.eval(script.textContent);
+  for (const script of document.scripts) new Script(script.textContent).runInContext(dom.getInternalVMContext());
   await until(() => document.querySelector(".pick input"));
   assert.equal(document.documentElement.dataset.theme, "dark");
   assert.equal(document.documentElement.style.getPropertyValue("--host-top"), "56px");
