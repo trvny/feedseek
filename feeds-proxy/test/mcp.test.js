@@ -129,7 +129,9 @@ test("reader is an app-only entrypoint with a fixed self-contained resource", as
   const uri = reader._meta.ui.resourceUri;
   const resource = (await (await call("resources/read", { uri })).json()).result.contents[0];
   assert.equal(resource.mimeType, "text/html;profile=mcp-app");
-  assert.doesNotMatch(resource.text, /<script[^>]+src=|<link[^>]+href=/);
+  // Check markup, not HTML-like strings inside bundled JavaScript.
+  const markup = resource.text.replace(/<script>([\s\S]*?)<\/script>/g, "<script></script>");
+  assert.doesNotMatch(markup, /<script[^>]+src=|<link[^>]+href=/);
   assert.ok(resource.text.includes("request('ui/message'"));
   assert.ok(resource.text.includes("role:'user'"));
   assert.ok(resource.text.includes("host&&host.widgetState"));
