@@ -55,6 +55,8 @@ class KchTests(unittest.TestCase):
         """Retain local KPP releases and relevant regional reposts."""
         html = """
         <ul>
+          <li class="nnews"><a href="https://[broken">
+            <h3>Invalid link</h3><time datetime="2026-12-03"></time></a></li>
           <li class="nnews"><a href="/kch/aktualnosci/1,Warning.html">
             <h3>Ostrzeżenie</h3><p>Zachowaj ostrożność.</p>
             <time datetime="2026-12-03">03.12.2026</time></a></li>

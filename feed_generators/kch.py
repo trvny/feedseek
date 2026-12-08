@@ -120,12 +120,14 @@ def scrape_local_police(known_links):
         stamp = card.select_one("time[datetime]")
         if not anchor or not heading or not stamp:
             continue
-        link = urljoin(POLICE_LOCAL_URL, anchor["href"])
-        if link in known_links:
-            continue
         try:
+            link = urljoin(POLICE_LOCAL_URL, anchor["href"])
+            parts = urlsplit(link)
+            hostname = parts.hostname
             date = datetime.strptime(stamp["datetime"], "%Y-%m-%d")
         except ValueError:
+            continue
+        if link in known_links:
             continue
         title = sanitize_xml(heading.get_text(" ", strip=True))
         body = card.select_one("p")
@@ -139,13 +141,12 @@ def scrape_local_police(known_links):
             "description": description or title,
             "source": POLICE,
         }
-        parts = urlsplit(link)
         if (
-            parts.hostname == "chrzanow.policja.gov.pl"
+            hostname == "chrzanow.policja.gov.pl"
             and parts.path.startswith("/kch/aktualnosci/")
         ):
             entries.append(entry)
-        elif parts.hostname == "malopolska.policja.gov.pl" and is_local(entry):
+        elif hostname == "malopolska.policja.gov.pl" and is_local(entry):
             entries.append(entry)
     return entries
 
