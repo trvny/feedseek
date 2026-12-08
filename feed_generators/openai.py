@@ -21,7 +21,8 @@ Aggregates OpenAI's product/update sources into one **Atom** feed written to
     - Plugins changelog      https://developers.openai.com/plugins/changelog (HTML)
     - ChatGPT changelog      https://learn.chatgpt.com/docs/changelog           (HTML)
     - ChatGPT What's new     https://learn.chatgpt.com/docs/whats-new           (HTML)
-    - ChatGPT release notes  https://help.openai.com/en/articles/6825453-chatgpt-release-notes (HTML)
+    - ChatGPT release notes  https://help.openai.com/en/articles/6825453-chatgpt-release-notes
+                             (HTML)
     - API changelog          https://developers.openai.com/api/docs/changelog   (HTML)
 
 Source handling:
