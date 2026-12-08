@@ -8,6 +8,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
 import development
+import js_node
+import multi_rss
 from utils import merge_entries
 
 
@@ -151,10 +153,36 @@ class DevelopmentSourceTests(unittest.TestCase):
     def test_react_and_tailwind_are_native_sources(self):
         """Keep both official blogs in the shared RSS/Atom pipeline."""
         self.assertIn(("React Blog", "https://react.dev/rss.xml", 30), development.SOURCES)
+        self.assertNotIn("https://react.dev/rss.xml", {source[1] for source in js_node.SOURCES})
         self.assertIn(
             ("Tailwind CSS", "https://tailwindcss.com/feeds/atom.xml", 30),
             development.SOURCES,
         )
+
+    def test_react_and_tailwind_parse_native_formats(self):
+        """Parse representative RSS and Atom entries using the shared parser."""
+        cases = [
+            ("React Blog", "https://react.dev/rss.xml", """
+                <rss version="2.0"><channel><item><title>React release</title>
+                  <link>https://react.dev/blog/release</link>
+                  <pubDate>Tue, 08 Dec 2026 10:00:00 GMT</pubDate>
+                  <description>React update</description></item></channel></rss>
+            """, "https://react.dev/blog/release"),
+            ("Tailwind CSS", "https://tailwindcss.com/feeds/atom.xml", """
+                <feed xmlns="http://www.w3.org/2005/Atom"><entry>
+                  <title>Tailwind release</title>
+                  <link href="https://tailwindcss.com/blog/release"/>
+                  <updated>2026-12-08T10:00:00Z</updated>
+                  <summary>Tailwind update</summary></entry></feed>
+            """, "https://tailwindcss.com/blog/release"),
+        ]
+        for label, url, xml, link in cases:
+            with self.subTest(label=label), patch.object(multi_rss, "get_html", return_value=xml):
+                entries = multi_rss.scrape_feed(label, url, set(), cap=30)
+                self.assertEqual(len(entries), 1)
+                self.assertEqual(entries[0]["link"], link)
+                self.assertEqual(entries[0]["source"], label)
+                self.assertEqual(entries[0]["date"], datetime(2026, 12, 8, 10, tzinfo=UTC))
 
     def test_pubdev_atom_is_a_native_development_source(self):
         """Register pub.dev as native Atom, not an extra HTML scraper."""
