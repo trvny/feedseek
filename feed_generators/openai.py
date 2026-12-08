@@ -18,7 +18,7 @@ Aggregates OpenAI's product/update sources into one **Atom** feed written to
     - Deployment Safety      https://deploymentsafety.openai.com/                (HTML)
     - OpenAI Status          https://status.openai.com/feed.atom                 (native Atom)
     - Codex changelog        https://developers.openai.com/codex/changelog      (HTML)
-    - Plugins changelog      https://developers.openai.com/plugins/changelog   (HTML)
+    - Plugins changelog      https://developers.openai.com/plugins/changelog (HTML)
     - ChatGPT changelog      https://learn.chatgpt.com/docs/changelog           (HTML)
     - ChatGPT What's new     https://learn.chatgpt.com/docs/whats-new           (HTML)
     - ChatGPT release notes  https://help.openai.com/en/articles/6825453-chatgpt-release-notes (HTML)
@@ -90,6 +90,9 @@ PL_NEWS_URL = "https://openai.com/pl-PL/news/"
 PL_RESEARCH_URL = "https://openai.com/pl-PL/research/index/"
 DEVELOPER_BLOG_URL = "https://developers.openai.com/blog"
 CHATGPT_WHATS_NEW_URL = "https://learn.chatgpt.com/docs/whats-new"
+PLUGINS_CHANGELOG_URL = "https://developers.openai.com/plugins/changelog"
+# Reader state uses both URL and Atom ID. This redirect remains the stable entry base.
+_LEGACY_PLUGINS_LINK_BASE = "https://developers.openai.com/apps-sdk/changelog"
 
 # (label, rss_url, per-run intake cap or None)
 RSS_SOURCES = [
@@ -117,7 +120,7 @@ PL_INDEX_SOURCES = [
 # (label, page_url) — all share the li/time/h3/article layout.
 LI_CHANGELOGS = [
     ("Codex changelog", "https://developers.openai.com/codex/changelog"),
-    ("Plugins changelog", "https://developers.openai.com/plugins/changelog"),
+    ("Plugins changelog", PLUGINS_CHANGELOG_URL),
     ("ChatGPT changelog", "https://learn.chatgpt.com/docs/changelog"),
 ]
 
@@ -803,6 +806,7 @@ def scrape_deployment_safety(known_links):
 
 def scrape_li_changelog(label, page_url, known_links):
     entries = []
+    link_base = _LEGACY_PLUGINS_LINK_BASE if page_url == PLUGINS_CHANGELOG_URL else page_url
     html = _get_html(page_url)
     if html is None:
         return entries
@@ -816,7 +820,7 @@ def scrape_li_changelog(label, page_url, known_links):
     for li in items:
         try:
             anchor = li.get("id")
-            link = f"{page_url}#{anchor}"
+            link = f"{link_base}#{anchor}"
             if link in known_links:
                 continue
             time_el = li.find("time")
@@ -1067,26 +1071,22 @@ def generate_atom_feed(articles, feed_name=FEED_NAME):
     return fg
 
 
-def migrate_plugin_changelog(entries):
-    """Update retired Apps SDK links without changing subscriber identity."""
-    old = "https://developers.openai.com/apps-sdk/changelog#"
-    new = "https://developers.openai.com/plugins/changelog#"
+def label_plugin_changelog(entries):
+    """Update source labels while retaining existing subscriber URLs."""
     for entry in entries:
-        link = entry.get("link", "")
-        if link.startswith(old):
-            entry["entry_id"] = entry_id_for(FEED_NAME, entry)
-            entry["link"] = new + link[len(old):]
+        if entry.get("link", "").startswith(f"{_LEGACY_PLUGINS_LINK_BASE}#"):
             entry["source"] = "Plugins changelog"
     return entries
 
 
 def main(full=False):
+    """Refresh OpenAI sources and publish the aggregate."""
     if full:
         logger.info("Full reset requested — ignoring existing cache")
         cached = []
     else:
         cache = load_cache(FEED_NAME)
-        cached = migrate_plugin_changelog(
+        cached = label_plugin_changelog(
             deserialize_entries(cache.get("entries", []), date_field="date")
         )
 
