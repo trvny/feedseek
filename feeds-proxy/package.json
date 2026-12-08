@@ -7,16 +7,27 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test",
-    "typecheck": "tsc --noEmit",
-    "check": "npm test && npm run typecheck && wrangler deploy --dry-run",
+    "typecheck": "tsc --noEmit && npm run typecheck:ui",
+    "check": "npm run build:skill && npm run build:ui && node --test && tsc --noEmit && npm run typecheck:ui && wrangler deploy --dry-run",
     "build:skill": "node build-skill.mjs",
-    "pretest": "npm run build:skill",
-    "pretypecheck": "npm run build:skill"
+    "pretest": "npm run build:skill && npm run build:ui",
+    "pretypecheck": "npm run build:skill && npm run build:ui",
+    "build:ui": "node build-ui.mjs",
+    "typecheck:ui": "tsc -p ui/tsconfig.json"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261129.1",
+    "@openai/apps-sdk-ui": "0.2.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "js-yaml": "5.5.0",
+    "jsdom": "31.0.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
     "typescript": "^7.0.2",
-    "wrangler": "^4.169.1",
-    "js-yaml": "5.5.0"
+    "vite": "7.3.8",
+    "wrangler": "^4.169.1"
   }
 }

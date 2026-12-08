@@ -1,3 +1,4 @@
+import { JSDOM, VirtualConsole } from "jsdom";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
@@ -129,7 +130,11 @@ test("reader is an app-only entrypoint with a fixed self-contained resource", as
   const uri = reader._meta.ui.resourceUri;
   const resource = (await (await call("resources/read", { uri })).json()).result.contents[0];
   assert.equal(resource.mimeType, "text/html;profile=mcp-app");
-  assert.doesNotMatch(resource.text, /<script[^>]+src=|<link[^>]+href=/);
+  // Check markup, not HTML-like strings inside bundled JavaScript.
+  const dom = new JSDOM(resource.text, { virtualConsole: new VirtualConsole() });
+  try {
+    assert.equal(dom.window.document.querySelectorAll("script[src], link[href]").length, 0);
+  } finally { dom.window.close(); }
   assert.ok(resource.text.includes("request('ui/message'"));
   assert.ok(resource.text.includes("role:'user'"));
   assert.ok(resource.text.includes("host&&host.widgetState"));
