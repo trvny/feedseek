@@ -697,15 +697,13 @@ test("catalog defaults to ten sources; explicit pagination remains available", a
 
 test("composer mentions validate identities before limits and dereference resources", async () => {
   const feed = { key: "openai", title: "OpenAI", description: "AI research", source_url: "https://example.com/", feed_url: "https://example.com/rss", model_feed_url: "https://example.com/json", entry_count: 2, updated_at: null };
-  const invalidSources = Array.from({ length: 14 }, (_, i) => ({ ...feed, key: "!invalid" + i }));
-  const invalidItems = Array.from({ length: 14 }, (_, i) => ({ ...indexPayload.items[0], id: "invalid" + i }));
-  const duplicate = { ...indexPayload.items[0], id: revision + ".openai:ZHVw" };
+  const invalidSources = Array.from({ length: 14 }, (_, i) => ({ ...feed, key: `!invalid${i}` }));
+  const invalidItems = Array.from({ length: 14 }, (_, i) => ({ ...indexPayload.items[0], id: `invalid${i}` }));
+  const duplicate = { ...indexPayload.items[0], id: `${revision}.openai:ZHVw` };
   const currentIndex = { ...indexPayload, items: [...invalidItems, duplicate, { ...duplicate, title: "Different coding article" }, ...indexPayload.items] };
   const staleIndex = { ...indexPayload, items: [{ ...indexPayload.items[0], title: "Stale coding article" }] };
-  let releaseOld;
-  let oldStarted;
-  const oldPending = new Promise(resolve => { releaseOld = resolve; });
-  const oldRequested = new Promise(resolve => { oldStarted = resolve; });
+  const { promise: oldPending, resolve: releaseOld } = Promise.withResolvers();
+  const { promise: oldRequested, resolve: oldStarted } = Promise.withResolvers();
   let indexRequests = 0;
   let requests = 0;
   let duplicateLive = false;
@@ -722,7 +720,7 @@ test("composer mentions validate identities before limits and dereference resour
       return new Response(JSON.stringify(currentIndex));
     }
     if (String(url).endsWith("openai.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: duplicateLive ? [liveItem, { ...liveItem, text: "Different article" }] : [liveItem] }));
-    throw new Error("unexpected upstream " + url);
+    throw new Error(`unexpected upstream ${url}`);
   }, async () => {
     const run = async (query, protocol = "2026-07-28") => (await (await call("tools/call", { name: "feedseek_mentions", arguments: { query } }, 1, protocol)).json()).result;
     const tools = (await (await call("tools/list")).json()).result.tools;
@@ -745,7 +743,7 @@ test("composer mentions validate identities before limits and dereference resour
     assert.deepEqual((await old).structuredContent, fresh.structuredContent);
     assert.equal(fresh.structuredContent.items.length, 1);
     const entry = fresh.structuredContent.items[0];
-    assert.equal(entry.uri, "feedseek://entry/" + encodeURIComponent(opaqueId));
+    assert.equal(entry.uri, `feedseek://entry/${encodeURIComponent(opaqueId)}`);
     assert.equal(entry.name, indexPayload.items[0].title);
     const cachedRequests = requests;
     assert.deepEqual((await run("article: coding")).structuredContent, fresh.structuredContent);
@@ -762,7 +760,7 @@ test("composer mentions validate identities before limits and dereference resour
     assert.ok((await (await call("resources/read", { uri: "feedseek://entry/%ZZ" })).json()).error);
     assert.equal(requests, before);
     assert.equal((await run("x".repeat(201))).isError, true);
-    const missingUri = "feedseek://entry/" + encodeURIComponent(revision + ".openai:bWlzc2luZw");
+    const missingUri = `feedseek://entry/${encodeURIComponent(`${revision}.openai:bWlzc2luZw`)}`;
     const missing = await (await call("resources/read", { uri: missingUri })).json();
     assert.equal(missing.error.code, -32602);
   });

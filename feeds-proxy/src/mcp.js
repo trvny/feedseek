@@ -370,7 +370,7 @@ async function mentionSearch(query) {
       query: topic, limit: MENTION_LIMIT,
     });
     return { items: matches.map(item =>
-      mentionLink(ENTRY_URI + encodeURIComponent(item.id), item.title, item.source)) };
+      mentionLink(`${ENTRY_URI}${encodeURIComponent(item.id)}`, item.title, item.source)) };
   }
   const { feeds } = await listFeeds({ query: needle, limit: MENTION_LIMIT }, await loadMentionCatalog());
   return { items: feeds.map(feed =>
