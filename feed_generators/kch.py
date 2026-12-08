@@ -136,7 +136,10 @@ def scrape_local_police(known_links):
             "source": POLICE,
         }
         parts = urlsplit(link)
-        if parts.hostname == "chrzanow.policja.gov.pl" and parts.path.startswith("/kch/aktualnosci/"):
+        if (
+            parts.hostname == "chrzanow.policja.gov.pl"
+            and parts.path.startswith("/kch/aktualnosci/")
+        ):
             entries.append(entry)
         elif parts.hostname == "malopolska.policja.gov.pl" and is_local(entry):
             entries.append(entry)
