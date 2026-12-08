@@ -726,5 +726,8 @@ test("composer mentions use bounded catalog search and dereference resources", a
     assert.ok((await (await call("resources/read", { uri: "feedseek://entry/%ZZ" })).json()).error);
     assert.equal(requests, before);
     assert.equal((await run("x".repeat(201))).isError, true);
+    const missingUri = `feedseek://entry/${encodeURIComponent(`${revision}.openai:bWlzc2luZw`)}`;
+    const missing = await (await call("resources/read", { uri: missingUri })).json();
+    assert.equal(missing.error.code, -32602);
   });
 });

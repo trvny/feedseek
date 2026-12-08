@@ -287,6 +287,7 @@ const MENTION_INDEX_TTL_MS = 30_000;
 /** @type {{data: JsonObject, expires: number} | null} */
 let mentionIndex = null;
 
+/** Short-lived isolate-local snapshot for composer typeahead. */
 async function loadMentionIndex() {
   if (mentionIndex && mentionIndex.expires > Date.now()) return mentionIndex.data;
   const data = await loadJson(INDEX_URL);
