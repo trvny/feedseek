@@ -2,6 +2,7 @@ import datetime as dt
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
@@ -31,19 +32,33 @@ class OpenAIRequestedSourcesTests(unittest.TestCase):
             "https://learn.chatgpt.com/docs/whats-new",
         )
 
-    def test_plugin_changelog_migration_preserves_entry_id(self):
+    def test_plugin_changelog_keeps_reader_identity_on_full_and_incremental_runs(self):
+        """Fetch the canonical page but retain stable URLs even without cache."""
         old = "https://developers.openai.com/apps-sdk/changelog#apps-sdk-2026-07-21"
         entry = {"link": old, "source": "Apps SDK changelog"}
         original_id = openai.entry_id_for(openai.FEED_NAME, entry)
-        [migrated] = openai.migrate_plugin_changelog([entry])
-        self.assertEqual(
-            migrated["link"],
-            "https://developers.openai.com/plugins/changelog#apps-sdk-2026-07-21",
-        )
-        self.assertEqual(migrated["source"], "Plugins changelog")
-        self.assertEqual(openai.entry_id_for(openai.FEED_NAME, migrated), original_id)
+        [cached] = openai.label_plugin_changelog([entry])
+        self.assertEqual(cached["link"], old)
+        self.assertEqual(cached["source"], "Plugins changelog")
+        html = """
+        <section data-changelog-month-section><li id="apps-sdk-2026-07-21">
+          <time>Jul 21, 2026</time><h3><span>Plugin update</span></h3>
+          <article>New metadata.</article>
+        </li></section>
+        """
+        with patch.object(openai, "_get_html", return_value=html) as fetch:
+            [fresh] = openai.scrape_li_changelog(
+                "Plugins changelog", openai.PLUGINS_CHANGELOG_URL, set()
+            )
+            fetch.assert_called_once_with(openai.PLUGINS_CHANGELOG_URL)
+            self.assertEqual(fresh["link"], old)
+            self.assertEqual(openai.entry_id_for(openai.FEED_NAME, fresh), original_id)
+            self.assertEqual(openai.scrape_li_changelog(
+                "Plugins changelog", openai.PLUGINS_CHANGELOG_URL, {old}
+            ), [])
 
     def test_api_bots_native_rss_is_included_once(self):
+        """Keep exactly one native API Bots source."""
         url = "https://developers.openai.com/api/docs/bots/rss.xml"
         sources = [(label, cap) for label, feed_url, cap in openai.RSS_SOURCES if feed_url == url]
         self.assertEqual(sources, [("OpenAI API Bots", None)])
