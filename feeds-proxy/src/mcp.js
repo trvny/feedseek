@@ -284,15 +284,19 @@ const ENTRY_URI = "feedseek://entry/";
 const MENTION_LIMIT = 12;
 const MENTION_ID_LIMIT = 4096;
 const MENTION_INDEX_TTL_MS = 30_000;
-/** @type {{data: JsonObject, expires: number} | null} */
+/** @type {{data: JsonObject, expires: number, sequence: number} | null} */
 let mentionIndex = null;
+let mentionSequence = 0;
 
 /** Short-lived isolate-local snapshot for composer typeahead. */
 async function loadMentionIndex() {
   if (mentionIndex && mentionIndex.expires > Date.now()) return mentionIndex.data;
-  const data = await loadJson(INDEX_URL);
+  const sequence = ++mentionSequence;
+  const raw = await loadJson(INDEX_URL);
+  const data = { ...raw, items: linkableMentionItems(raw) };
   // Cache completed reads only; Worker I/O promises cannot cross requests.
-  mentionIndex = { data, expires: Date.now() + MENTION_INDEX_TTL_MS };
+  if (mentionIndex && mentionIndex.sequence > sequence) return mentionIndex.data;
+  mentionIndex = { data, expires: Date.now() + MENTION_INDEX_TTL_MS, sequence };
   return data;
 }
 
@@ -314,6 +318,34 @@ function mentionLink(uri, name, description) {
   return { type: "resource_link", uri, name, ...(description ? { description } : {}), mimeType: "application/json" };
 }
 
+/** @param {IndexItem} item */
+function mentionIdentity(item) {
+  try {
+    const { sourceKey, itemId } = decodeOpaqueId(item.id);
+    return JSON.stringify([sourceKey, itemId]);
+  } catch {
+    return null;
+  }
+}
+
+/** Exclude ambiguous IDs before ranking, including aliases of the same ID.
+ * @param {JsonObject} data
+ */
+function linkableMentionItems(data) {
+  const items = Array.isArray(data.items) ? data.items : [];
+  const counts = new Map();
+  for (const item of items) {
+    const key = mentionIdentity(item);
+    if (key !== null) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return items.filter(item => {
+    const key = mentionIdentity(item);
+    return key !== null && counts.get(key) === 1 &&
+      typeof item.id === "string" && encodeURIComponent(item.id).length <= MENTION_ID_LIMIT &&
+      typeof item.title === "string" && item.title.trim().length > 0 && typeof item.source === "string";
+  });
+}
+
 /** @param {string} query */
 async function mentionSearch(query) {
   const needle = query.trim();
@@ -322,16 +354,15 @@ async function mentionSearch(query) {
     // Avoid loading the large article index for empty/partial typeahead.
     if (topic.length < 3) return { items: [] };
     const data = await loadMentionIndex();
-    const matches = filterIndex(data, { query: topic, limit: MENTION_LIMIT });
-    return { items: matches.flatMap(item => {
-      try { decodeOpaqueId(item.id); } catch { return []; }
-      const encoded = encodeURIComponent(item.id);
-      if (encoded.length > MENTION_ID_LIMIT) return [];
-      return [mentionLink(`${ENTRY_URI}${encoded}`, item.title, item.source)];
-    }) };
+    const matches = filterIndex(data, {
+      query: topic, limit: MENTION_LIMIT,
+    });
+    return { items: matches.map(item =>
+      mentionLink(ENTRY_URI + encodeURIComponent(item.id), item.title, item.source)) };
   }
-  const { feeds } = await listFeeds({ query: needle, limit: MENTION_LIMIT });
-  return { items: feeds.filter(feed => /^[a-z0-9_-]{1,128}$/.test(feed.key)).map(feed =>
+  const { feeds } = await listFeeds({ query: needle, limit: MENTION_LIMIT },
+    feed => typeof feed.key === "string" && /^[a-z0-9_-]{1,128}$/.test(feed.key));
+  return { items: feeds.map(feed =>
     mentionLink(`${SOURCE_URI}${feed.key}`, feed.title || feed.key, feed.key)) };
 }
 
@@ -349,7 +380,7 @@ async function readMention(uri) {
       const id = decodeURIComponent(encoded);
       if (encodeURIComponent(id) !== encoded) return null;
       decodeOpaqueId(id);
-      return await fetchEntry({ id });
+      return await fetchEntry({ id }, true);
     } catch (error) {
       if (error instanceof URIError || error instanceof EntryNotFound || error instanceof InvalidEntryId) return null;
       throw error;
@@ -366,14 +397,14 @@ async function publishedFeeds() {
   return catalog.feeds;
 }
 
-/** @param {JsonObject} args */
-async function listFeeds(args) {
+/** @param {JsonObject} args @param {(feed: JsonObject) => boolean} [eligible] */
+async function listFeeds(args, eligible = () => true) {
   const catalog = await publishedFeeds();
   const needle = normalize(args.query ?? "").trim();
   const limit = args.limit ?? DEFAULT_CATALOG_RESULTS;
   const offset = args.offset ?? 0;
   const matches = catalog.filter((feed) =>
-    normalize([feed.key, feed.title, feed.description, feed.source_url].join(" ")).includes(needle));
+    eligible(feed) && normalize([feed.key, feed.title, feed.description, feed.source_url].join(" ")).includes(needle));
   const feeds = matches.slice(offset, offset + limit).map((feed) => ({
     key: feed.key,
     title: feed.title,
@@ -879,11 +910,11 @@ function canonicalUrl(item) {
 /** Index row as a summary-only fetch result; null when the id is not indexed.
  * @param {string} id
  */
-async function loadIndexedEntry(id) {
+async function loadIndexedEntry(id, requireUnique = false) {
   const data = await loadJson(INDEX_URL);
   if (!Array.isArray(data?.items)) throw new Error("Feedseek search index unavailable");
   const items = /** @type {IndexItem[]} */ (data.items);
-  const item = items.find((candidate) => candidate?.id === id);
+  const item = findEntryItem(items, id, requireUnique);
   if (!item || typeof item.url !== "string" || !item.url) return null;
   return {
     id,
@@ -903,12 +934,22 @@ async function loadIndexedEntry(id) {
   };
 }
 
-/** @param {JsonObject} args */
-async function fetchEntry(args = {}) {
+/** @param {JsonObject[]} items @param {string} id @param {boolean} requireUnique */
+function findEntryItem(items, id, requireUnique) {
+  const first = items.findIndex(candidate => candidate?.id === id);
+  if (first < 0) return undefined;
+  if (requireUnique && items.some((candidate, position) => position > first && candidate?.id === id)) {
+    throw new EntryNotFound();
+  }
+  return items[first];
+}
+
+/** @param {JsonObject} args @param {boolean} [requireUnique] */
+async function fetchEntry(args = {}, requireUnique = false) {
   const { revision, sourceKey, itemId } = decodeOpaqueId(args.id);
   /** @param {JsonObject} candidateFeed */
-  const findItem = (candidateFeed) => (Array.isArray(candidateFeed.items)
-    ? /** @type {JsonObject[]} */ (candidateFeed.items) : []).find((candidate) => candidate?.id === itemId);
+  const findItem = (candidateFeed) => findEntryItem(Array.isArray(candidateFeed.items)
+    ? /** @type {JsonObject[]} */ (candidateFeed.items) : [], itemId, requireUnique);
   const live = await loadLiveFeed(sourceKey);
   /** @type {JsonObject} */
   let feed = live || {};
@@ -918,13 +959,14 @@ async function fetchEntry(args = {}) {
     try {
       ({ feed, modelFeed } = await loadRevisionFeed(revision, sourceKey));
       item = findItem(feed);
-    } catch {
+    } catch (error) {
+      if (requireUnique && error instanceof EntryNotFound) throw error;
       // Revision snapshot absent (feeds/ no longer committed) or unreachable.
     }
   }
   if (!item) {
     // Rotating feeds can drop an entry the index still lists; the index row keeps search/fetch consistent.
-    const indexed = await loadIndexedEntry(String(args.id));
+    const indexed = await loadIndexedEntry(String(args.id), requireUnique);
     if (indexed) return indexed;
     if (live) throw new EntryNotFound();
     throw new Error("Feedseek feed is temporarily unavailable");
@@ -1032,7 +1074,11 @@ async function callTool(name, rawArgs, protocol) {
   const args = /** @type {JsonObject} */ (rawArgs);
   try {
     if (name === "feedseek_skill") return completeToolResult({ uri: SKILL_FILE.uri, text: SKILL_FILE.text }, protocol);
-    if (name === "feedseek_mentions") return { ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}), content: [], structuredContent: await mentionSearch(args.query) };
+    if (name === "feedseek_mentions") {
+      const value = await mentionSearch(args.query);
+      if (protocol === HEADERLESS_PROTOCOL) return completeToolResult(value, protocol);
+      return { ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}), content: [], structuredContent: value };
+    }
     if (name === "list_feeds") return completeToolResult(await listFeeds(args), protocol);
     if (name === "search") return completeToolResult(await searchEntries(args), protocol);
     if (name === "fetch") return completeToolResult(await fetchEntry(args), protocol);
@@ -1197,8 +1243,10 @@ export async function mcpResponse(request) {
       try {
         const value = await readMention(uri);
         if (!value) return rpcError(message.id, -32602, "Unknown resource", protocol);
-        return rpcResult(message.id, { ...(protocol === LATEST_PROTOCOL ? { resultType: "complete" } : {}), contents: [{ uri, mimeType: "application/json", text: JSON.stringify(value) }] }, protocol);
-      } catch {
+        return rpcResult(message.id, { ...cacheMetadata(protocol), contents: [{ uri, mimeType: "application/json", text: JSON.stringify(value) }] }, protocol);
+      } catch (error) {
+        console.warn("Feedseek mention resource unavailable", uri.slice(0, MENTION_ID_LIMIT + ENTRY_URI.length),
+          error instanceof Error ? error.message : String(error));
         return rpcError(message.id, -32000, "Feedseek resource unavailable", protocol);
       }
     }

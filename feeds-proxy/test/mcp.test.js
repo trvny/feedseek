@@ -695,38 +695,72 @@ test("catalog defaults to ten sources; explicit pagination remains available", a
   });
 });
 
-test("composer mentions use bounded catalog search and dereference resources", async () => {
+test("composer mentions validate identities before limits and dereference resources", async () => {
   const feed = { key: "openai", title: "OpenAI", description: "AI research", source_url: "https://example.com/", feed_url: "https://example.com/rss", model_feed_url: "https://example.com/json", entry_count: 2, updated_at: null };
+  const invalidSources = Array.from({ length: 14 }, (_, i) => ({ ...feed, key: "!invalid" + i }));
+  const invalidItems = Array.from({ length: 14 }, (_, i) => ({ ...indexPayload.items[0], id: "invalid" + i }));
+  const duplicate = { ...indexPayload.items[0], id: revision + ".openai:ZHVw" };
+  const currentIndex = { ...indexPayload, items: [...invalidItems, duplicate, { ...duplicate, title: "Different coding article" }, ...indexPayload.items] };
+  const staleIndex = { ...indexPayload, items: [{ ...indexPayload.items[0], title: "Stale coding article" }] };
+  let releaseOld;
+  let oldStarted;
+  const oldPending = new Promise(resolve => { releaseOld = resolve; });
+  const oldRequested = new Promise(resolve => { oldStarted = resolve; });
+  let indexRequests = 0;
   let requests = 0;
-  await withFetch(url => {
+  let duplicateLive = false;
+  const liveItem = { id: "tag:example", title: "Example", text: "Article text", url: "https://example.com/a" };
+  await withFetch(async url => {
     requests++;
-    if (String(url).endsWith("model-feeds.json")) return Promise.resolve(new Response(JSON.stringify({ format: "feedseek-model-feed-catalog", version: 1, feeds: [feed] })));
-    if (String(url).endsWith("feedseek-search-index.json")) return Promise.resolve(new Response(JSON.stringify(indexPayload)));
-    if (String(url).endsWith("openai.json")) return Promise.resolve(new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: [{ id: "tag:example", title: "Example", text: "Article text", url: "https://example.com/a" }] })));
-    throw new Error(`unexpected upstream ${url}`);
+    if (String(url).endsWith("model-feeds.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed-catalog", version: 1, feeds: [...invalidSources, feed] }));
+    if (String(url).endsWith("feedseek-search-index.json")) {
+      if (++indexRequests === 1) {
+        oldStarted();
+        await oldPending;
+        return new Response(JSON.stringify(staleIndex));
+      }
+      return new Response(JSON.stringify(currentIndex));
+    }
+    if (String(url).endsWith("openai.json")) return new Response(JSON.stringify({ format: "feedseek-model-feed", title: "OpenAI", items: duplicateLive ? [liveItem, { ...liveItem, text: "Different article" }] : [liveItem] }));
+    throw new Error("unexpected upstream " + url);
   }, async () => {
-    const run = async query => (await (await call("tools/call", { name: "feedseek_mentions", arguments: { query } })).json()).result;
+    const run = async (query, protocol = "2026-07-28") => (await (await call("tools/call", { name: "feedseek_mentions", arguments: { query } }, 1, protocol)).json()).result;
     const tools = (await (await call("tools/list")).json()).result.tools;
     assert.deepEqual(tools.find(t => t.name === "feedseek_mentions")._meta.ui.visibility, ["app"]);
     assert.deepEqual((await run("article: a")).structuredContent.items, []);
     assert.equal(requests, 0);
     const source = (await run("openai")).structuredContent.items[0];
     assert.equal(source.uri, "feedseek://source/openai");
-    const resource = (await (await call("resources/read", { uri: source.uri })).json()).result.contents[0];
-    assert.equal(JSON.parse(resource.text).key, "openai");
-    const entry = (await run("article: coding")).structuredContent.items[0];
-    assert.equal(entry.uri, `feedseek://entry/${encodeURIComponent(opaqueId)}`);
+    const legacy = await run("openai", "2025-03-26");
+    assert.equal(JSON.parse(legacy.content[0].text).items[0].uri, source.uri);
+    const resource = (await (await call("resources/read", { uri: source.uri })).json()).result;
+    assert.equal(resource.cacheScope, "public");
+    assert.equal(JSON.parse(resource.contents[0].text).key, "openai");
+    const old = run("article: coding");
+    await oldRequested;
+    const fresh = await run("article: coding");
+    releaseOld();
+    assert.deepEqual((await old).structuredContent, fresh.structuredContent);
+    assert.equal(fresh.structuredContent.items.length, 1);
+    const entry = fresh.structuredContent.items[0];
+    assert.equal(entry.uri, "feedseek://entry/" + encodeURIComponent(opaqueId));
+    assert.equal(entry.name, indexPayload.items[0].title);
     const cachedRequests = requests;
-    await run("article: coding");
+    assert.deepEqual((await run("article: coding")).structuredContent, fresh.structuredContent);
     assert.equal(requests, cachedRequests);
-    const article = (await (await call("resources/read", { uri: entry.uri })).json()).result.contents[0];
-    assert.equal(JSON.parse(article.text).text, "Article text");
+    const article = (await (await call("resources/read", { uri: entry.uri })).json()).result;
+    assert.equal(article.cacheScope, "public");
+    assert.equal(JSON.parse(article.contents[0].text).text, "Article text");
+    duplicateLive = true;
+    const ambiguous = await (await call("resources/read", { uri: entry.uri })).json();
+    assert.equal(ambiguous.error.code, -32602);
+    duplicateLive = false;
     const before = requests;
     assert.ok((await (await call("resources/read", { uri: "feedseek://source/../secret" })).json()).error);
     assert.ok((await (await call("resources/read", { uri: "feedseek://entry/%ZZ" })).json()).error);
     assert.equal(requests, before);
     assert.equal((await run("x".repeat(201))).isError, true);
-    const missingUri = `feedseek://entry/${encodeURIComponent(`${revision}.openai:bWlzc2luZw`)}`;
+    const missingUri = "feedseek://entry/" + encodeURIComponent(revision + ".openai:bWlzc2luZw");
     const missing = await (await call("resources/read", { uri: missingUri })).json();
     assert.equal(missing.error.code, -32602);
   });
