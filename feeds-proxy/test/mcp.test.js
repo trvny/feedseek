@@ -742,7 +742,7 @@ test("composer mentions validate identities before limits and dereference resour
     assert.equal(resource.cacheScope, "public");
     assert.equal(JSON.parse(resource.contents[0].text).key, "openai");
     assert.equal(requests, catalogRequests);
-    assert.equal((await run("𠮷".repeat(101))).isError, undefined);
+    assert.ok(!(await run("𠮷".repeat(101))).isError);
     assert.equal((await run("x".repeat(201))).isError, true);
   }
 
