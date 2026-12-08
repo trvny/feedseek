@@ -8,10 +8,13 @@ entry's identity is left alone.
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
-from google_news import MAX_ATTEMPTS, entry_url, is_wrapper, resolve_entries  # noqa: E402
+from google_news import (  # noqa: E402
+    MAX_ATTEMPTS, entry_url, is_wrapper, resolve, resolve_entries,
+)
 
 WRAPPER = "https://news.google.com/rss/articles/CBMiabc123"
 ARTICLE = "https://www.reuters.com/world/a-story-2026-08-12/"
@@ -27,8 +30,48 @@ class WrapperDetectionTests(unittest.TestCase):
                 self.assertFalse(is_wrapper(url))
 
 
+    def test_rejects_spoofed_wrapper_hosts(self):
+        """Untrusted feed links cannot select the Google resolver transport."""
+        for url in (
+            "https://127.0.0.1/news.google.com/rss/articles/token",
+            "https://news.google.com.evil.example/rss/articles/token",
+            "https://news.google.com@127.0.0.1/rss/articles/token",
+            "https://news.google.com:444/rss/articles/token",
+            "http://news.google.com/rss/articles/token",
+            "https://[broken",
+        ):
+            self.assertFalse(is_wrapper(url), url)
+        self.assertTrue(is_wrapper(f"{WRAPPER}?oc=5"))
+
+    def test_does_not_follow_wrapper_redirects(self):
+        """Do not follow an upstream redirect to an arbitrary host."""
+        session = Mock()
+        session.get.return_value.status_code = 302
+        session.get.return_value.headers = {"Location": "https://example.test/"}
+        self.assertIsNone(resolve(WRAPPER, session))
+        self.assertFalse(session.get.call_args.kwargs["allow_redirects"])
+        session.post.assert_not_called()
+
+
+    def test_follows_one_validated_locale_redirect(self):
+        """Follow one same-token Google locale redirect without automatic redirects."""
+        session = Mock()
+        redirect = Mock(status_code=302, headers={"Location": "?hl=pl"})
+        page = Mock(status_code=200, text='data-n-a-sg="sig" data-n-a-ts="123"')
+        session.get.side_effect = [redirect, page]
+        session.post.return_value.status_code = 503
+        self.assertIsNone(resolve(WRAPPER, session))
+        self.assertEqual(session.get.call_count, 2)
+        self.assertEqual(session.get.call_args.args[0], f"{WRAPPER}?hl=pl")
+        self.assertFalse(session.get.call_args.kwargs["allow_redirects"])
+        self.assertFalse(session.post.call_args.kwargs["allow_redirects"])
+
+
 class ResolveEntriesTests(unittest.TestCase):
+    """Resolution and durable identity regressions."""
+
     def test_publishes_the_article_but_keeps_the_wrapper_as_identity(self):
+        """Keep the cache identity after resolving the article URL."""
         # Overwriting link would rewrite make_entry_id for 2257 published
         # entries, and every reader would show them as unread again.
         entry = {"link": WRAPPER, "title": "t"}

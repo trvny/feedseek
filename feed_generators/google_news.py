@@ -26,6 +26,8 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import TimeoutError as FuturesTimeout
 
+from urllib.parse import urljoin, urlsplit
+
 import requests
 from utils import setup_logging
 
@@ -79,11 +81,23 @@ _REQUEST_SHELL = [
 
 def is_wrapper(url: str) -> bool:
     """True for a Google News link that hides the real article behind it."""
-    return "news.google.com/rss/articles/" in (url or "")
+    try:
+        parts = urlsplit(url or "")
+        return (
+            parts.scheme == "https"
+            and parts.hostname == "news.google.com"
+            and parts.username is None
+            and parts.password is None
+            and parts.port in (None, 443)
+            and re.fullmatch(r"/rss/articles/[A-Za-z0-9_-]+", parts.path) is not None
+        )
+    except ValueError:
+        return False
 
 
 def _article_id(url: str) -> str:
-    return url.rsplit("/", 1)[-1].split("?")[0]
+    """Extract the validated wrapper token."""
+    return urlsplit(url).path.rsplit("/", 1)[-1]
 
 
 def resolve(url: str, session=None) -> str | None:
@@ -92,7 +106,27 @@ def resolve(url: str, session=None) -> str | None:
         return url
     http = session or requests.Session()
     try:
-        page = http.get(url, headers=HEADERS, timeout=TIMEOUT, cookies=CONSENT_COOKIES)
+        # Permit one locale redirect, but never send a request off the validated origin.
+        page = http.get(
+            url, headers=HEADERS, timeout=TIMEOUT,
+            cookies=CONSENT_COOKIES, allow_redirects=False,
+        )
+        if page.status_code in (301, 302, 303, 307, 308):
+            location = page.headers.get("Location", "")
+            try:
+                target = urljoin(url, location) if location else ""
+            except ValueError:
+                return None
+            if not is_wrapper(target) or _article_id(target) != _article_id(url):
+                logger.debug("Rejected wrapper redirect for %s", url)
+                return None
+            page = http.get(
+                target, headers=HEADERS, timeout=TIMEOUT,
+                cookies=CONSENT_COOKIES, allow_redirects=False,
+            )
+        if page.status_code != 200:
+            logger.debug("Wrapper %s answered HTTP %s", url, page.status_code)
+            return None
         signature = _SIGNATURE_RE.search(page.text)
         timestamp = _TIMESTAMP_RE.search(page.text)
         if not signature or not timestamp:
@@ -109,7 +143,11 @@ def resolve(url: str, session=None) -> str | None:
             data={"f.req": json.dumps([[["Fbv4je", payload, None, "generic"]]])},
             timeout=TIMEOUT,
             cookies=CONSENT_COOKIES,
+            allow_redirects=False,
         )
+        if response.status_code != 200:
+            logger.debug("Google News batch answered HTTP %s", response.status_code)
+            return None
         found = _RESULT_RE.search(response.text)
         return found.group(1) if found else None
     except requests.RequestException as exc:
