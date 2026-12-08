@@ -81,25 +81,29 @@ SOURCE_TAGS = {
 
 _LOCAL = re.compile(
     r"\b(?:chrzan[oó]w\w*|trzebin\w*|libi[aą][zż]\w*|alwern\w*|"
-    r"babic\w*|balin\w*|bol[eę]cin\w*|m[lł]oszow\w*|"
-    r"kwacza[lł]\w*|p[lł]az[ayę]\w*)\b",
+    r"balin\w*|bol[eę]cin\w*|m[lł]oszow\w*|"
+    r"kwacza[lł]\w*|wygie[lł]zow\w*|gmin(?:a|y|ie|ę)\s+babice)\b",
     re.IGNORECASE,
 )
+
+
+# Case-sensitive place-name forms; avoid the common noun "amphibians".
+_PLAZA = re.compile(r"\b(?:w|z|do|na)\s+P[łl]az(?:ie|y|ę|a)\b")
 
 
 def is_local(entry):
     """Filter broad streams by story text, not the Google publisher suffix."""
     title = entry.get("title") or ""
-    if urlsplit(entry.get("link") or "").hostname == "news.google.com":
+    if (entry.get("link") or "").startswith("https://news.google.com/"):
         text = title.rsplit(" - ", 1)[0]
     else:
         text = f"{title} {entry.get('description') or ''}"
-    return bool(_LOCAL.search(text))
+    return bool(_LOCAL.search(text) or _PLAZA.search(text))
 
 
 def scrape_filtered(label, url, cap, known_links):
-    """Apply locality before the intake cap; keep a bounded upstream scan."""
-    entries = scrape_feed(label, url, set(), cap=100)
+    """Select a fixed newest local window before skipping cached links."""
+    entries = scrape_feed(label, url, set(), cap=None)
     eligible = sort_posts_for_feed([entry for entry in entries if is_local(entry)])
     return [entry for entry in eligible[-cap:] if entry["link"] not in known_links]
 

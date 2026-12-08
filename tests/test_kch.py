@@ -34,6 +34,10 @@ class KchTests(unittest.TestCase):
             "link": "https://news.google.com/rss/articles/token",
         }))
         self.assertFalse(kch.is_local({"title": "Jubileusz w Jaworznie"}))
+        self.assertFalse(kch.is_local({"title": "Płazy w Polsce"}))
+        self.assertFalse(kch.is_local({"title": "Wypadek w Starych Babicach"}))
+        self.assertTrue(kch.is_local({"title": "Festyn w gminie Babice"}))
+        self.assertTrue(kch.is_local({"title": "Spotkanie w Płazie"}))
 
     def test_filter_precedes_intake_cap_and_known_links(self):
         """Filter unrelated stories before applying the intake window."""
@@ -45,7 +49,7 @@ class KchTests(unittest.TestCase):
         with patch.object(kch, "scrape_feed", return_value=entries) as scrape:
             self.assertEqual(kch.scrape_filtered("Gazeta", "url", 1, set()), [entries[1]])
             self.assertEqual(kch.scrape_filtered("Gazeta", "url", 1, {"b"}), [])
-        scrape.assert_called_with("Gazeta", "url", set(), cap=100)
+        scrape.assert_called_with("Gazeta", "url", set(), cap=None)
 
     def test_police_listing_prefers_local_release_and_filters_regional_reposts(self):
         """Retain local KPP releases and relevant regional reposts."""
