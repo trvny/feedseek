@@ -15,7 +15,7 @@ await build({
     emptyOutDir: true,
     cssCodeSplit: false,
     lib: {
-      entry: fileURLToPath(new URL("./ui/main.jsx", import.meta.url)),
+      entry: fileURLToPath(new URL("./ui/main.tsx", import.meta.url)),
       name: "FeedseekUI",
       formats: ["iife"],
       fileName: () => "ui.js",

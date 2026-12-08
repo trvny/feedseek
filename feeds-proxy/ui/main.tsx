@@ -5,9 +5,9 @@ import { flushSync } from "react-dom";
 import { Badge } from "@openai/apps-sdk-ui/components/Badge";
 import { Button } from "@openai/apps-sdk-ui/components/Button";
 
-const roots = new WeakMap();
+const roots = new WeakMap<HTMLElement, ReturnType<typeof createRoot>>();
 /** Reuse one React root per controller-owned mount. */
-function render(node, view) {
+function render(node: HTMLElement, view: React.ReactNode) {
   let root = roots.get(node);
   if (!root) {
     root = createRoot(node);
@@ -17,15 +17,19 @@ function render(node, view) {
 }
 
 // UI only. Reader owns selection, RPCs, persistence and retry semantics.
-window.feedseekUI = {
-  coverage(node, count, details, limited) {
+type Actions = { count: number; useDisabled: boolean; clearDisabled: boolean; sendDisabled: boolean; sendVisible: boolean; onUse: () => void; onClear: () => void; onSend: () => void };
+const feedseekUI = {
+  coverage(node: HTMLElement, count: number, details: string, limited: boolean) {
     render(node, <><Badge size="md">{count}</Badge>{limited && <Badge color="warning" size="md">Coverage limited</Badge>}{details && <span>{details}</span>}</>);
   },
-  actions(node, { count, useDisabled, clearDisabled, sendDisabled, sendVisible, onUse, onClear, onSend }) {
+  actions(node: HTMLElement, { count, useDisabled, clearDisabled, sendDisabled, sendVisible, onUse, onClear, onSend }: Actions) {
     render(node, <>
-      <Button id="use" size="2xl" disabled={useDisabled} onClick={onUse}>Use selection ({count}/20)</Button>
+      <Button color="primary" id="use" size="2xl" disabled={useDisabled} onClick={onUse}>Use selection ({count}/20)</Button>
       <Button id="clear" color="secondary" variant="outline" size="2xl" disabled={clearDisabled} onClick={onClear}>Clear selection</Button>
       {sendVisible && <Button id="send" color="secondary" variant="soft" size="2xl" disabled={sendDisabled} onClick={onSend}>Send to chat</Button>}
     </>);
   },
 };
+
+Object.assign(window, { feedseekUI });
+
