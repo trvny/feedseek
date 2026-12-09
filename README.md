@@ -6,8 +6,7 @@
 </div>
 
 > [!WARNING]
-> Direct GitHub Pages files: `https://trvny.github.io/feedseek/{feed}.xml`.
-> Canonical site and subscription URLs: `https://rss.bartek.lol/{feed}.xml`.
+> Old repository feed links no longer work. Feeds moved to GitHub Pages: `https://trvny.github.io/feedseek/{feed}.xml`
 
 <div align="center">
 

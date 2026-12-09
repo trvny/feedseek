@@ -8,8 +8,7 @@
 </div>
 
 > [!WARNING]
-> Bezpośrednie pliki GitHub Pages: `https://trvny.github.io/feedseek/{feed}.xml`.
-> Kanoniczne adresy subskrypcji na stronie: `https://rss.bartek.lol/{feed}.xml`.
+> Stare linki do feedów z repozytorium już nie działają. Feedy przeniesiono na GitHub Pages: `https://trvny.github.io/feedseek/{feed}.xml`
 
 <div align="center">
 

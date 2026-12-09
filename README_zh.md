@@ -6,8 +6,7 @@
 </div>
 
 > [!WARNING]
-> GitHub Pages 直接文件：`https://trvny.github.io/feedseek/{feed}.xml`。
-> 网站的规范订阅地址：`https://rss.bartek.lol/{feed}.xml`。
+> 旧的仓库订阅源链接已失效。订阅源已迁移到 GitHub Pages：`https://trvny.github.io/feedseek/{feed}.xml`
 
 <div align="center">
 
