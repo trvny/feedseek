@@ -531,10 +531,8 @@ def _parse_gemini_release_notes(html: str) -> list[dict]:
         card = heading.parent
         if card is None or len(card.find_all("h2")) != 1:
             continue
-        body = " ".join(
-            node.get_text(" ", strip=True)
-            for node in card.find_all(["h3", "p"])
-        )
+        heading.extract()
+        body = card.get_text(" ", strip=True)
         if not body:
             continue
         entries.append({
@@ -544,6 +542,7 @@ def _parse_gemini_release_notes(html: str) -> list[dict]:
             "description": sanitize_xml(body),
             "content_type": "text",
             "source": GEMINI_RELEASE_NOTES_LABEL,
+            "image_checked": True,  # Shared page; no per-card image lookup.
         })
     return entries
 
