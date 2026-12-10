@@ -35,6 +35,7 @@ Sources (each a native feed unless marked scraped, aggregated here into one):
 * Antigravity changelog       https://antigravity.google/changelog  (scraped; no native feed)
 * Google AI Studio            https://aistudio.google.com/docs/changelog  (scraped; no native feed)
 * Gemini CLI                   https://geminicli.com/docs/changelogs/  (scraped; no native feed)
+* Gemini release notes (PL)    https://gemini.google/pl/release-notes/?hl=pl  (scraped; no native feed)
 * Gemini API                   https://ai.google.dev/gemini-api/docs/changelog  (scraped; no native feed)
 * Material Design blog         https://m3.material.io/blog  (scraped via sitemap; no native feed)
 
@@ -130,6 +131,8 @@ _GEMINICLI_RE = re.compile(r"v(\d+\.\d+\.\d+)\s*[-\u2013]\s*(\d{4}-\d{2}-\d{2})"
 GEMINIAPI_URL = "https://ai.google.dev/gemini-api/docs/changelog?hl=pl"
 GEMINIAPI_LABEL = "Gemini API"
 GEMINIAPI_EXCERPT = 600
+GEMINI_RELEASE_NOTES_URL = "https://gemini.google/pl/release-notes/?hl=pl"
+GEMINI_RELEASE_NOTES_LABEL = "Gemini Release Notes (PL)"
 _GEMINIAPI_ID_RE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})$")
 
 # The Material Design blog is an Angular SPA with no native feed and no
@@ -513,6 +516,51 @@ def collect_geminiapi() -> list[dict]:
     return entries
 
 
+def _parse_gemini_release_notes(html: str) -> list[dict]:
+    """Parse one entry per dated release card, preserving localized text."""
+    soup = BeautifulSoup(html, "html.parser")
+    entries = []
+    for heading in soup.select("main h2"):
+        date_text = heading.get_text(strip=True)
+        if not re.fullmatch(r"\d{4}\.\d{2}\.\d{2}", date_text):
+            continue
+        try:
+            date = datetime.strptime(date_text, "%Y.%m.%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        card = heading.parent
+        if card is None or len(card.find_all("h2")) != 1:
+            continue
+        body = " ".join(
+            node.get_text(" ", strip=True)
+            for node in card.find_all(["h3", "p"])
+        )
+        if not body:
+            continue
+        entries.append({
+            "title": f"Gemini Release Notes (PL) - {date:%Y-%m-%d}",
+            "link": f"{GEMINI_RELEASE_NOTES_URL}#:~:text={date_text}",
+            "date": date,
+            "description": sanitize_xml(body),
+            "content_type": "text",
+            "source": GEMINI_RELEASE_NOTES_LABEL,
+        })
+    return entries
+
+
+def collect_gemini_release_notes() -> list[dict]:
+    """Fetch the localized Gemini application changelog."""
+    try:
+        response = requests.get(GEMINI_RELEASE_NOTES_URL, headers=DEFAULT_HEADERS, timeout=30)
+        response.raise_for_status()
+        entries = _parse_gemini_release_notes(response.text)
+    except Exception as exc:
+        logger.warning("[gemini-release-notes] fetch failed (%s); skipping source", exc)
+        return []
+    logger.info("[gemini-release-notes] parsed %d entries", len(entries))
+    return entries
+
+
 def _meta_content(soup, *names) -> str:
     """First matching <meta> content, by property or name."""
     for name in names:
@@ -608,9 +656,10 @@ def collect(known_links: frozenset[str] = frozenset()) -> list[dict]:
     add(collect_ai_studio_changelog(AI_STUDIO_CHANGELOG_URL))
     add(collect_geminicli())
     add(collect_geminiapi())
+    add(collect_gemini_release_notes())
     add(collect_material(known_links))
 
-    logger.info("Collected %d unique entries across %d sources", len(out), len(SOURCES) + 6)
+    logger.info("Collected %d unique entries across %d sources", len(out), len(SOURCES) + 7)
     return out
 
 
