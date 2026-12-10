@@ -23,6 +23,10 @@ export async function siteAliasResponse(request, fetchImpl = fetch) {
   }
 
   const alias = new URL(request.url);
+  if (alias.pathname === "/index.html" || alias.pathname === "/reader/index.html") {
+    alias.pathname = alias.pathname.slice(0, -"index.html".length);
+    return Response.redirect(alias.href, 301);
+  }
   const source = new URL(PAGES);
   source.pathname += alias.pathname.slice(1);
   source.search = alias.search;
