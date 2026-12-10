@@ -64,19 +64,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [Policyjne zakazy dla 36–latka podejrzewanego o znęcanie nad partnerką i jej córką - Radio Andrychów](https://news.google.com/atom/articles/CBMirAFBVV95cUxNOTczMHVUZW1oSWNPb0ZTRldOYnNmZkE0azJNbTY4WVNITUtjMU5JWHpNbXBVRVRjdUdtV291cTNSU2ctVVM2bnItV2R0NzJvSGVrb0pQUmM5U3h6ZDZKbkxfLXJCeUtyZHkyQjlQbmlSa05YelI2cUtXamlONl9JVEFDWHFwRUpqejJETF95a1ZSNF9UQlIyZHk1dk85b2tyR2V6TGpfMVlMdEUt?oc=5)
-- [Oto Młodzieżowe Słowo Roku 2026. Spróbuj odgadnąć jego znaczenie](https://antyweb.pl/oto-mlodziezowe-slowo-roku-2026-sprobuj-odgadnac-jego-znaczenie)
-- [Wyróżnienie dla Oświęcimia w ogólnopolskim rankingu. Zajął 10 miejsce wśród samorządów w Polsce - Gazeta Krakowska](https://news.google.com/atom/articles/CBMi7gFBVV95cUxNQjRMRUxsWjE5c3VUUVBXRVQ5WVYyU3laWTZaeFVzUzJDVjlaU0JVa05JN3FQWWZDU2lpNjhLX2pkZkt6dVdkQ29Bb1RnUk1mU2FaeG9RY1pDak5iYjE5d2VRVlo5ZHk0TzdJU2xTUFhBLWp2VXNBVlBKWUdrTEVQTEhqNGFETjkxOXNRMjhrd2M2T2ZuNVhkaDI3YS1MZDRPY2VhQVJHMU9td2VYeEhvVUxGZWZiaGpjbTVNbl9GT2FkVTVHSEpLeXRkb1piRENvNnNrd291czFiWDZ2MlN5TUE0YVppRjRERVRYM2Rn?oc=5)
-- [Tragedia na torach w Trzebini. Nie żyje pieszy, duże utrudnienia w ruchu pociągów - Radio Kraków](https://news.google.com/atom/articles/CBMiyAFBVV95cUxPcjkxOHFTcXFkTklEeFI4RVQ3UUNQRk5OM0FDUDZmN3RRWURpd2tpbThydmNvckNqYW9RNk1nVGktZklGZVpPaEhDRXZldnJIN0JfSHQ4VGJrU3lXNDRtVFd3Q3ZkaDAwRXNsM2YxQk1hdzlYOHduYklMV2p2VkdONjJ5a3hTTi01cEZ0Um9RTW9SOUFTdk90ZnpJalpaMjlNci1TOHZKNHNZTUJTWjB2cS1rMWtuRGZsMjNfSGtheXdTSUxNd2NsOQ?oc=5)
-- [AirDropa może już używać kilkadziesiąt Androidów. Sprawdź, czy twój model jest na liście](https://antyweb.pl/airdropa-moze-juz-uzywac-kilkadziesiat-androidow-sprawdz-czy-twoj-model-jest-na-liscie)
-- [Baliśmy się wypaleń, ale OLED ma znacznie poważniejszy problem](https://antyweb.pl/balismy-sie-wypalen-ale-oled-ma-znacznie-powazniejszy-problem)
+- [10 tys. ton bioodpadów rocznie zamienią w energię. Duża inwestycja w Libiążu - Radio Kraków](https://news.google.com/atom/articles/CBMiwgFBVV95cUxQZHVFWlpHUHk2bzhkTWswdHVzb1FfeDlCSmhTMG9Oak00bHZCTm5PcERGZ00ySWMyYkMtS2JpbzV6aGRkR1pnb1o3V3lBVl9ydVF6TGxYODBPdzRyMzkwX3RWWTdIMVNhRW1yaFc3dWlRWi1fVWt2SEZtTVNjSXFsMGlhRzBWYXlRb21Ea3pXMzl5YnN0NVJYa2U3RklWeFQtOU9jX25LZlVBQ0dqdVkydDlNVzJ6T0paMzN2R2ZRektFZw?oc=5)
+- [Ta technologia jest 100 razy szybsza od Wi-Fi, ale ma potężną wadę](https://antyweb.pl/ta-technologia-jest-100-razy-szybsza-od-wi-fi-ale-ma-potezna-wade)
+- [W wieku 103 lat zmarła Anna Czernicka, która pomagała więźniom Auschwitz - TVP Kraków](https://news.google.com/atom/articles/CBMingFBVV95cUxPOXhkTE80RWNNdjFBWmwxSmlTVUlubFFfU2IxUlhrbnF2dnozQVBnU1A2dHUyUzBZZW4tQ3ROQnpTX09ObThrUTh3YnZWZlZPeVhZb3dZVGxRWGI1UFlfY095VkpocnYxOUZjbWpJLVNjbUhFLVFmN0s2d3NXQ3NtQjQ1RDRkeEV2Vi1MbnM4YTJDYzd5UFluSDZTUXVZdw?oc=5)
+- [Ta umowa to przełom w informatyce kwantowej. Google błyszczy na podium](https://antyweb.pl/mit-google-komputer-kwantowy)
+- [Co nowego na przebudowie drogi krajowej numer 94 w Olkuszu? Tak postępują prace - Gazeta Krakowska](https://news.google.com/atom/articles/CBMivwFBVV95cUxOY1Bqd0pjRHRXSU9GZExwSExXczBCcmJNX2YyVlFoRUxRSjl1RDNyVWlGS2tLQ05fZGdpNTU1RE96d09rT1h5RE5EQ1dmVnJHVi0xNEJuQWFTQ3FLeVNHM1FwNEVIeGdQaDBsOWdGblh2VnItZEdVTDFza05XcFdkVUhsN2d3S216V29lT2cxdHRJVHc0YWhwVmNPaXk4a3RYOWF3am1sYXNlSy1BakotSTRueGpqWWJyLXg0OU5oQQ?oc=5)
+- [Powiatowa „Szóstka” po termomodernizacji - Starostwo Powiatowe w Oświęcimiu](https://news.google.com/atom/articles/CBMingFBVV95cUxOZjNCWW01alMtbjJEdWFWM0RTTW5KQkxnTFl3THgxYU4zSWo2VnZEVWY1SC1pazFzR1FNQWJOcDhya3RLQ1VxRDRoU29yelBuZ1VDRjlTY2t4UFBRX2t5Y3BDVWxEQWtqSm1yUmVEZ0pUYzFBeFdsTHNMSXY2UlRNcUxFa3JSRFFKVV9IMGpMaGdHR0ZQZlkteEJyeXVZQQ?oc=5)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“Passwords are like underwear: you don’t let people see it, you should change it very often, and you shouldn’t share it with strangers.”— Chris Pirillo❞</i>
+<i>❝4004 was the name given to the first microprocessor by Intel.❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
