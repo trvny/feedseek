@@ -83,6 +83,16 @@ test("passes through advertised sitemaps without adding noindex", async () => {
   }
 });
 
+test("canonical HTML aliases redirect permanently without fetching Pages", async () => {
+  for (const [path, canonical] of [["/index.html", "/"], ["/reader/index.html", "/reader/"]]) {
+    const response = await siteAliasResponse(new Request("https://rss.bartek.lol" + path + "?q=1"), async () => {
+      assert.fail("HTML aliases must not reach Pages");
+    });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get("location"), "https://rss.bartek.lol" + canonical + "?q=1");
+  }
+});
+
 test("keeps Pages redirects on the alias and rejects unrelated destinations", async () => {
   const request = new Request("https://rss.bartek.lol/reader?q=1", { method: "HEAD" });
   const response = await siteAliasResponse(request, async () => Response.redirect("https://trvny.github.io/feedseek/reader/?q=1", 301));
