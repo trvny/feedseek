@@ -63,19 +63,19 @@ Feed 列表会持续变化，因此中文 README 不复制整张动态表。完�
 ## 📰 小新闻
 
 <!--README_FEED:START-->
-- [A Transformer Shortage Threatens the Age of Electricity](https://carnegieendowment.org/research/2026/12/transformer-shortage-demand-electricity-power-renewable)
-- [Xbox odpala petardę. Tak wygodnie jeszcze nigdy nie było!](https://antyweb.pl/xbox-odpala-petarde-tak-wygodnie-jeszcze-nigdy-nie-bylo)
-- [Kierowcy w potrzasku. Android Auto ma nowy, irytujący, problemem](https://antyweb.pl/kierowcy-w-potrzasku-android-auto-ma-nowy-irytujacy-problemem)
-- [Naukowcy znaleźli zaskakujący związek między Księżycem, a ludzkim snem!](https://antyweb.pl/ksiezyc-a-ludzki-sen)
-- [Grand Jury Indicts 17-Year-Old on Murder Charge in Subway Beating Death](https://www.wsj.com/us-news/grand-jury-indicts-17-year-old-on-murder-charge-in-subway-beating-death-81266db1)
-- [Defensive stance may thwart Howard \(SN Archive - 1992\)](https://www.sportingnews.com/us/nfl/news/defensive-stance-may-thwart-howard-sn-archive-1992/4248bd714676454efdb860b7)
+- [Policyjne zakazy dla 36–latka podejrzewanego o znęcanie nad partnerką i jej córką - Radio Andrychów](https://news.google.com/atom/articles/CBMirAFBVV95cUxNOTczMHVUZW1oSWNPb0ZTRldOYnNmZkE0azJNbTY4WVNITUtjMU5JWHpNbXBVRVRjdUdtV291cTNSU2ctVVM2bnItV2R0NzJvSGVrb0pQUmM5U3h6ZDZKbkxfLXJCeUtyZHkyQjlQbmlSa05YelI2cUtXamlONl9JVEFDWHFwRUpqejJETF95a1ZSNF9UQlIyZHk1dk85b2tyR2V6TGpfMVlMdEUt?oc=5)
+- [Oto Młodzieżowe Słowo Roku 2026. Spróbuj odgadnąć jego znaczenie](https://antyweb.pl/oto-mlodziezowe-slowo-roku-2026-sprobuj-odgadnac-jego-znaczenie)
+- [Wyróżnienie dla Oświęcimia w ogólnopolskim rankingu. Zajął 10 miejsce wśród samorządów w Polsce - Gazeta Krakowska](https://news.google.com/atom/articles/CBMi7gFBVV95cUxNQjRMRUxsWjE5c3VUUVBXRVQ5WVYyU3laWTZaeFVzUzJDVjlaU0JVa05JN3FQWWZDU2lpNjhLX2pkZkt6dVdkQ29Bb1RnUk1mU2FaeG9RY1pDak5iYjE5d2VRVlo5ZHk0TzdJU2xTUFhBLWp2VXNBVlBKWUdrTEVQTEhqNGFETjkxOXNRMjhrd2M2T2ZuNVhkaDI3YS1MZDRPY2VhQVJHMU9td2VYeEhvVUxGZWZiaGpjbTVNbl9GT2FkVTVHSEpLeXRkb1piRENvNnNrd291czFiWDZ2MlN5TUE0YVppRjRERVRYM2Rn?oc=5)
+- [Tragedia na torach w Trzebini. Nie żyje pieszy, duże utrudnienia w ruchu pociągów - Radio Kraków](https://news.google.com/atom/articles/CBMiyAFBVV95cUxPcjkxOHFTcXFkTklEeFI4RVQ3UUNQRk5OM0FDUDZmN3RRWURpd2tpbThydmNvckNqYW9RNk1nVGktZklGZVpPaEhDRXZldnJIN0JfSHQ4VGJrU3lXNDRtVFd3Q3ZkaDAwRXNsM2YxQk1hdzlYOHduYklMV2p2VkdONjJ5a3hTTi01cEZ0Um9RTW9SOUFTdk90ZnpJalpaMjlNci1TOHZKNHNZTUJTWjB2cS1rMWtuRGZsMjNfSGtheXdTSUxNd2NsOQ?oc=5)
+- [AirDropa może już używać kilkadziesiąt Androidów. Sprawdź, czy twój model jest na liście](https://antyweb.pl/airdropa-moze-juz-uzywac-kilkadziesiat-androidow-sprawdz-czy-twoj-model-jest-na-liscie)
+- [Baliśmy się wypaleń, ale OLED ma znacznie poważniejszy problem](https://antyweb.pl/balismy-sie-wypalen-ale-oled-ma-znacznie-powazniejszy-problem)
 <!--README_FEED:END-->
 
 ## 💬 抽屉里的引语
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝Doug Engelbart invented the first computer mouse in around 1964 which was made of wood.❞</i>
+<i>❝“Passwords are like underwear: you don’t let people see it, you should change it very often, and you shouldn’t share it with strangers.”— Chris Pirillo❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
