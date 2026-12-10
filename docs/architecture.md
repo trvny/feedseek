@@ -98,6 +98,8 @@ Both paths are bounded and cache settled hits and misses, so repeated scheduled 
 
 Requires [uv](https://docs.astral.sh/uv/) or an equivalent Python environment using `pyproject.toml`.
 
+Linux: Rust 1.100.0+ and Cargo required to build the locked `feedparser-rs` source distribution.
+
 ```bash
 make install        # install dependencies
 make test           # run unit tests without regenerating feeds
