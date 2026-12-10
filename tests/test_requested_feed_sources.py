@@ -350,7 +350,7 @@ class RequestedFeedSourcesTests(unittest.TestCase):
     def test_google_parses_gemini_release_notes(self):
         html = """
         <main>
-          <div><h2>2026.11.17</h2><h3>Nowe funkcje</h3><p>Opis aktualizacji.</p></div>
+          <div><h2>2026.11.17</h2><h3>Nowe funkcje</h3><ul><li>Bez akapitu.</li><li><p>Opis aktualizacji.</p></li></ul></div>
           <div><h2>2026.10.13</h2><h3>Druga funkcja</h3><p>Inny opis.</p></div>
           <div><h2>2026.99.99</h2><p>Invalid date</p></div>
         </main>
@@ -358,7 +358,10 @@ class RequestedFeedSourcesTests(unittest.TestCase):
         entries = google._parse_gemini_release_notes(html)
         self.assertEqual(len(entries), 2)
         self.assertEqual(entries[0]["date"].isoformat(), "2026-11-17T00:00:00+00:00")
-        self.assertIn("Opis aktualizacji.", entries[0]["description"])
+        self.assertEqual(
+            entries[0]["description"], "Nowe funkcje Bez akapitu. Opis aktualizacji."
+        )
+        self.assertTrue(entries[0]["image_checked"])
         self.assertNotIn("Inny opis.", entries[0]["description"])
         self.assertEqual(entries[0]["source"], google.GEMINI_RELEASE_NOTES_LABEL)
         self.assertEqual(
