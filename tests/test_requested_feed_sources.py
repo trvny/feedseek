@@ -347,6 +347,26 @@ class RequestedFeedSourcesTests(unittest.TestCase):
             urls,
         )
 
+    def test_google_parses_gemini_release_notes(self):
+        html = """
+        <main>
+          <div><h2>2026.11.17</h2><h3>Nowe funkcje</h3><p>Opis aktualizacji.</p></div>
+          <div><h2>2026.10.13</h2><h3>Druga funkcja</h3><p>Inny opis.</p></div>
+          <div><h2>2026.99.99</h2><p>Invalid date</p></div>
+        </main>
+        """
+        entries = google._parse_gemini_release_notes(html)
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0]["date"].isoformat(), "2026-11-17T00:00:00+00:00")
+        self.assertIn("Opis aktualizacji.", entries[0]["description"])
+        self.assertNotIn("Inny opis.", entries[0]["description"])
+        self.assertEqual(entries[0]["source"], google.GEMINI_RELEASE_NOTES_LABEL)
+        self.assertEqual(
+            entries[0]["link"],
+            "https://gemini.google/pl/release-notes/?hl=pl#:~:text=2026.11.17",
+        )
+        self.assertNotEqual(entries[0]["link"], entries[1]["link"])
+
     def test_google_includes_antigravity_blog_and_changelog(self):
         self.assertEqual(google.ANTIGRAVITY_BLOG, "https://antigravity.google/blog")
         self.assertEqual(
