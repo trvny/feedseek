@@ -25,7 +25,9 @@ def parse_news(document, known_links=()):
         url = urlsplit(urljoin(NEWS_URL, anchor["href"]))
         if url.scheme != "https" or url.netloc != "torrentclaw.com":
             continue
-        if not url.path.startswith("/news/") or not url.path.removeprefix("/news/").strip("/"):
+        if not url.path.startswith("/news/") or not url.path.removeprefix(
+            "/news/"
+        ).strip("/"):
             continue
         link = normalize_link(url._replace(query="", fragment="").geturl())
         heading = anchor.select_one("h1, h2, h3, h4")
@@ -33,8 +35,15 @@ def parse_news(document, known_links=()):
         if not title or link in seen:
             continue
         seen.add(link)
-        entries.append({"title": title, "link": link, "date": None,
-                        "description": title, "source": "TorrentClaw News"})
+        entries.append(
+            {
+                "title": title,
+                "link": link,
+                "date": None,
+                "description": title,
+                "source": "TorrentClaw News",
+            }
+        )
     return entries[::-1]
 
 
