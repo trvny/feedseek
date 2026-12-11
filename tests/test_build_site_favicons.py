@@ -133,6 +133,7 @@ class SiteFaviconTests(unittest.TestCase):
             "https://feeds.example/",
         )
 
+        self.assertIn('href="reader/?source=Test"', card)
         marker = 'data-fallbacks="'
         start = card.index(marker) + len(marker)
         encoded = card[start : card.index('"', start)]

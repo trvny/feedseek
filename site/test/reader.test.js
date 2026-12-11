@@ -27,7 +27,7 @@ class Element {
   closest(selector) { return selector === `.${this.className}` ? this : null; }
 }
 
-async function makeReader(feeds, entries, snapshotQuota = Infinity, initialStorage = null) {
+async function makeReader(feeds, entries, snapshotQuota = Infinity, initialStorage = null, search = "") {
   const nodes = new Map();
   const storage = initialStorage || new Map([["fs:cfg", JSON.stringify({ favs: false, thumbs: false })]]);
   const listeners = {};
@@ -52,7 +52,7 @@ async function makeReader(feeds, entries, snapshotQuota = Infinity, initialStora
   const window = { fetch: async () => new Response(opml) };
   const context = vm.createContext({
     document, window, URL, Request, TextDecoder, AbortController, setTimeout, clearTimeout, console,
-    location: { origin: "https://reader.test" },
+    location: { origin: "https://reader.test", href: `https://reader.test/reader/${search}` },
     localStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem: (key, value) => {
@@ -649,4 +649,22 @@ test("startup persists retired proxy migration without losing settings", async (
   assert.equal(JSON.parse(storage.get("fs:cfg")).proxy, "https://feeds.bartek.lol/?url=");
   assert.equal(JSON.parse(storage.get("fs:cfg")).custom, "preserved");
   assert.equal(vm.runInContext("cfg.proxy", reader.context), "https://feeds.bartek.lol/?url=");
+});
+
+test("directory deep link opens the requested source and All clears it", async () => {
+  const { feeds, entries } = fixture([2, 3]);
+  const r = await makeReader(feeds, entries, Infinity, null, "?source=Source+0");
+  assert.equal(r.articles().length, 2);
+  assert.equal(r.nodes.get("#sourceSelection").textContent, "Source 0");
+  r.filter("All");
+  assert.equal(r.articles().length, 5);
+});
+
+test("missing linked source does not silently show unrelated articles", async () => {
+  const { feeds, entries } = fixture([2, 3]);
+  const r = await makeReader(feeds, entries, Infinity, null, "?source=Missing");
+  assert.equal(r.articles().length, 0);
+  assert.equal(r.nodes.get("#sourceSelection").textContent, "Missing");
+  r.filter("All");
+  assert.equal(r.articles().length, 5);
 });

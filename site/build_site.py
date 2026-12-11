@@ -35,7 +35,7 @@ from lxml.etree import _Element
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 
@@ -389,6 +389,7 @@ def render_card(feed: dict, base: str) -> str:
     model_url = base + public_json(feed)
     dom = domain_of(feed["source"])
     title = html.escape(feed["title"])
+    reader_href = html.escape("reader/?" + urlencode({"source": feed["title"]}), quote=True)
     subtitle = html.escape(feed["subtitle"]) or "&nbsp;"
     desc_id = "desc-" + str(feed["filename"])
     source_attr = html.escape(feed["source"], quote=True)
@@ -410,7 +411,7 @@ def render_card(feed: dict, base: str) -> str:
         <header class="card__head">
           {icon}
           <div class="card__titles">
-            <h2 class="card__title">{title}</h2>
+            <h2 class="card__title"><a href="{reader_href}">{title}</a></h2>
             {source_link}
           </div>
         </header>
@@ -959,6 +960,8 @@ def build_index(feeds: list[dict], base: str) -> str:
     .card__head {{ display: flex; gap: 12px; align-items: flex-start; min-height: 50px; }}
     .fav {{ width: 20px; height: 20px; object-fit: contain; border-radius: 4px; flex: none; margin-top: 4px; background: var(--paper-2); }}
     .card__titles {{ min-width: 0; }}
+    .card__title a {{ color: inherit; text-decoration: none; }}
+    .card__title a:hover, .card__title a:focus-visible {{ color: var(--accent); text-decoration: underline; }}
     .card__title {{ font-size: 21px; font-weight: 600; line-height: 1.12; margin: 0; letter-spacing: -.01em; }}
     .src {{
       font-family: "IBM Plex Mono", monospace; font-size: 11.5px; letter-spacing: .02em;
