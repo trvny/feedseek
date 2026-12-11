@@ -81,7 +81,8 @@ function makeFav(iconUrl, siteUrl){
 
 // ── feed parsing ───────────────────────────
 const $ = s => document.querySelector(s);
-let ITEMS = [], FILTER = null, FAILED = [], SOURCES = [], LOADED = 0, FEEDS = [];
+let linkedSource = new URL(location.href || document.baseURI).searchParams.get('source') || null;
+let ITEMS = [], FILTER = linkedSource, FAILED = [], SOURCES = [], LOADED = 0, FEEDS = [];
 let visibleCount = PAGE_SIZE;
 let STATUS_ERROR = '', activeRun = null, runVersion = 0;
 let sourceFavorites = [];
@@ -328,7 +329,7 @@ async function run(){
     }
     if(!feeds.length){
       if(version!==runVersion) return;
-      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=null;
+      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=linkedSource;
       STATUS_ERROR='No feeds in the OPML yet.';
       render();
       return;
@@ -374,7 +375,7 @@ async function run(){
     SOURCES=[...new Set(ITEMS.map(i=>i.source))].sort();
     LOADED=feeds.length-nextFailed.length;
     FEEDS=feeds;
-    if(FILTER && !SOURCES.includes(FILTER)) FILTER=null;
+    if(FILTER && !linkedSource && !SOURCES.includes(FILTER)) FILTER=null;
     render();
     await window.FeedseekReaderCache.save(ITEMS);
   }catch(e){
@@ -464,8 +465,8 @@ function renderSources(sources){
 }
 function render(){
   const sources=SOURCES.length?SOURCES:[...new Set(ITEMS.map(i=>i.source))].sort();
-  if(FILTER && !sources.includes(FILTER)) FILTER=null;
-  renderSources(sources);
+  if(FILTER && !linkedSource && !sources.includes(FILTER)) FILTER=null;
+  renderSources(linkedSource && !sources.includes(linkedSource) ? [...sources, linkedSource] : sources);
 
   const shown=FILTER?ITEMS.filter(i=>i.source===FILTER):ITEMS;
   const page=shown.slice(0,visibleCount);
@@ -550,6 +551,7 @@ document.addEventListener('click',e=>{
   const c=e.target.closest('.chip');
   if(c){
     const next=c.dataset.all==='true'?null:c.dataset.source;
+    linkedSource=null;
     if(next!==FILTER){ FILTER=next; visibleCount=PAGE_SIZE; render(); }
     $('#sourcePicker').open=false;
     $('#sourceSummary').focus();
