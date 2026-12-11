@@ -29,6 +29,14 @@ class TorrentClawTests(unittest.TestCase):
         self.assertEqual(entries[0]["title"], "One")
         self.assertIsNone(entries[0]["date"])
 
+    def test_live_news_card_shape(self):
+        entries = torrentclaw.parse_news("""
+            <li><div><a href="/news/one">One</a>
+            <p>Announcement summary.</p><p>November 26, 2026</p></div></li>
+        """)
+        self.assertEqual(entries[0]["description"], "Announcement summary.")
+        self.assertEqual(entries[0]["date"].date().isoformat(), "2026-11-26")
+
     def test_unavailable_news_returns_no_entries(self):
         with patch.object(torrentclaw, "get_html", return_value=None):
             self.assertEqual(torrentclaw.scrape_news(set()), [])

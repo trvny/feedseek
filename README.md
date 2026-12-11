@@ -160,7 +160,7 @@ Inspired by [Olshansk/rss-feeds](https://github.com/Olshansk/rss-feeds) & [rss-b
 | <img src="https://www.google.com/s2/favicons?domain=esa.int&sz=32" width="16" height="16" align="absmiddle" alt=""> [ESA](https://www.esa.int/) | [esa.xml](https://trvny.github.io/feedseek/esa.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=news.mit.edu&sz=32" width="16" height="16" align="absmiddle" alt=""> [MIT News](https://news.mit.edu/) | [mit.xml](https://trvny.github.io/feedseek/mit.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=1337x.to&sz=32" width="16" height="16" align="absmiddle" alt=""> [1337x Trending[OFF]](https://1337x.to/trending) | `1337x.xml` — disabled, not published |
-| [TorrentClaw (OFF)](https://torrentclaw.com/) | `torrentclaw.xml` - disabled, origin access unverified |
+| [TorrentClaw](https://torrentclaw.com/) | [torrentclaw.xml](https://trvny.github.io/feedseek/torrentclaw.xml) |
 | <img src="https://icons.duckduckgo.com/ip3/rutracker.org.ico" width="16" height="16" align="absmiddle" alt=""> [RuTracker](https://rutracker.org/) | [rutracker.xml](https://trvny.github.io/feedseek/rutracker.xml) |
 
 ## Documentation

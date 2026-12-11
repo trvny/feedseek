@@ -1,11 +1,11 @@
-"""TorrentClaw RSS metadata and newsroom (activation pending origin access)."""
+"""TorrentClaw RSS metadata and newsroom and public news."""
 
 import argparse
 import sys
 from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
-from multi_rss import get_html, run
+from multi_rss import get_html, parse_date, run
 from utils import normalize_link, sanitize_xml
 
 FEED_NAME = "torrentclaw"
@@ -35,12 +35,16 @@ def parse_news(document, known_links=()):
         if not title or link in seen:
             continue
         seen.add(link)
+        card = anchor.find_parent("li")
+        details = card.find_all("p") if card else []
+        summary = sanitize_xml(details[0].get_text(" ", strip=True)) if details else title
+        date = parse_date(details[-1].get_text(" ", strip=True)) if len(details) > 1 else None
         entries.append(
             {
                 "title": title,
                 "link": link,
-                "date": None,
-                "description": title,
+                "date": date,
+                "description": summary or title,
                 "source": "TorrentClaw News",
             }
         )

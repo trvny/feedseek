@@ -26,6 +26,7 @@ published_feeds:
   - audio
   - audacity
   - download-soundtracks
+  - torrentclaw
   # --- News ---
   - kch
   - reuters
@@ -432,7 +433,7 @@ feeds:
   torrentclaw:
     script: torrentclaw.py
     blog_url: https://torrentclaw.com/
-    enabled: false  # Origin returns HTTP 403; verify before activation.
+    enabled: true
   netflix:
     script: netflix.py
     blog_url: https://about.netflix.com/
