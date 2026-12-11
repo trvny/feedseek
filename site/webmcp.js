@@ -156,7 +156,7 @@
           return `${article.title} ${article.source} ${article.summary}`.toLowerCase().includes(needle);
         });
         return {
-          currentSource: text(document.querySelector("#chips .chip.on")) || "All",
+          currentSource: text(document.querySelector("#chips .chip.on")) || "Requested feed",
           count: articles.length,
           articles: articles.slice(0, requireLimit(limit)),
         };
@@ -173,7 +173,7 @@
         required: ["source"],
         additionalProperties: false,
       },
-      annotations: { readOnlyHint: false, untrustedContentHint: false },
+      annotations: { readOnlyHint: false, untrustedContentHint: true },
       execute({ source }) {
         const wanted = requireString(source, "source", 200).trim();
         const buttons = [...chips.querySelectorAll(".chip")];
@@ -195,10 +195,10 @@
       title: "Start Feedseek Reader refresh",
       description: "Start refreshing the Feedseek Reader using its current subscriptions and settings.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
-      annotations: { readOnlyHint: false, untrustedContentHint: false },
+      annotations: { readOnlyHint: false, untrustedContentHint: true },
       execute(input = {}) {
         requireEmptyInput(input);
-        const source = text(document.querySelector("#chips .chip.on")) || "All";
+        const source = text(document.querySelector("#chips .chip.on")) || "Requested feed";
         if (refresh.disabled) return { started: false, alreadyRunning: true, source };
         refresh.click();
         return { started: true, alreadyRunning: false, source };
