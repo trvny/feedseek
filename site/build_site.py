@@ -1251,18 +1251,8 @@ def markdown_inline(value: object) -> str:
     return text
 
 
-def build_llms_txt(feeds: list[dict], base: str) -> str:
-    """llmstxt.org file: a concise, LLM-readable directory of the site.
-
-    Served at the site root (/llms.txt) per the spec's default location.
-    """
-    count = len(feeds)
-    lines = [
-        "# Feedseek",
-        "",
-        f"> Self-updating, enhanced Atom/RSS feeds with LLM-friendly JSON Model Feeds: "
-        f"{count} feeds built from native feeds, APIs and the web, regenerated every 3 hours.",
-        "",
+def llms_discovery(base: str) -> list[str]:
+    return [
         "## Resources",
         "",
         "- [TRAVNY project hub](https://bartek.lol/): "
@@ -1270,9 +1260,10 @@ def build_llms_txt(feeds: list[dict], base: str) -> str:
         f"- [Model Feed catalog (JSON)]({base}model-feeds.json): Compact source registry and direct Model Feed URLs for agents and apps",
         f"- [ARD discovery]({search_page_base(base)}.well-known/ard.json): Remote MCP Server Card and Model Feed capability index",
         "- [API catalog](https://rss.bartek.lol/.well-known/api-catalog): RFC 9727 Linkset of read-only HTTP APIs",
+        f"- [OpenAPI]({search_page_base(base)}openapi.json): Public HTTP API contract",
         "- [Agent Skills index](https://rss.bartek.lol/.well-known/agent-skills/index.json): Verified Feedseek discovery skill",
         f"- [Curated feeds (OPML)]({base}subscriptions.opml): One-shot import of the curated landing-page feeds",
-        f"- [Sitemap]({base}sitemap.xml): HTML pages for search engines",
+        f"- [Sitemap]({search_page_base(base)}sitemap.xml): HTML pages for search engines",
         f"- [Markdown directory]({base}index.md): LLM-friendly version of the directory page",
         f"- [Live reader]({base}reader/index.md): Markdown description of the browser Reader",
         f"- [Full LLM guide]({base}llms-full.txt): Complete site/feed documentation in one file",
@@ -1286,6 +1277,22 @@ def build_llms_txt(feeds: list[dict], base: str) -> str:
         "- [Model Feed JSON Schema](https://raw.githubusercontent.com/trvny/feedseek/main/docs/schemas/model-feed.v1.schema.json): Contract of every `feed_<name>.json`",
         "- [Agent guide](https://github.com/trvny/feedseek/blob/main/docs/agents.md): Which surface to use, limits and trust model",
         "",
+    ]
+
+
+def build_llms_txt(feeds: list[dict], base: str) -> str:
+    """llmstxt.org file: a concise, LLM-readable directory of the site.
+
+    Served at the site root (/llms.txt) per the spec's default location.
+    """
+    count = len(feeds)
+    lines = [
+        "# Feedseek",
+        "",
+        f"> Self-updating, enhanced Atom/RSS feeds with LLM-friendly JSON Model Feeds: "
+        f"{count} feeds built from native feeds, APIs and the web, regenerated every 3 hours.",
+        "",
+        *llms_discovery(base),
         "## Feeds",
         "",
     ]
@@ -1371,6 +1378,7 @@ def build_llms_full(feeds: list[dict], base: str) -> str:
         "",
         "The browser Reader consumes the public feed set and supports source filtering, refresh and article opening. WebMCP-capable browser hosts can expose the Reader's existing UI state through bounded tools.",
         "",
+        *llms_discovery(base),
         "## Published feeds",
         "",
     ]
@@ -1386,17 +1394,6 @@ def build_llms_full(feeds: list[dict], base: str) -> str:
             f"- Description: {markdown_inline(desc)}",
             "",
         ])
-    lines.extend([
-        "## Discovery and source",
-        "",
-        f"- [Markdown directory]({base}index.md)",
-        f"- [Markdown Reader]({base}reader/index.md)",
-        f"- [Model Feed catalog (JSON)]({base}model-feeds.json)",
-        f"- [OPML]({base}subscriptions.opml)",
-        f"- [Sitemap]({base}sitemap.xml)",
-        "- [Repository](https://github.com/trvny/feedseek)",
-        "",
-    ])
     return "\n".join(lines)
 
 
