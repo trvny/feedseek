@@ -55,6 +55,7 @@ FEEDSEEK_HEADERS = {"User-Agent": "Feedseek/1.0 (+https://github.com/trvny/feeds
 PLAIN_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0"}
 # Two isolated generators may share an IP; leave room for other edge traffic.
 _PROXY_PACER = RequestPacer(interval=1.5, retry_floor=10.0)
+_TORRENTCLAW_PACER = RequestPacer(interval=1.0, retry_floor=4.0)
 
 
 def _fetch_plain(url):
@@ -96,7 +97,10 @@ def get_html(url, *, retry_delay=4):
     """
     try:
         host = urlsplit(url).hostname
-        proxy = host == "feeds.bartek.lol"
+        pacer = {
+            "feeds.bartek.lol": _PROXY_PACER,
+            "torrentclaw.com": _TORRENTCLAW_PACER,
+        }.get(host)
     except ValueError:
         logger.warning("Malformed feed URL: %s", url)
         return None
@@ -108,7 +112,7 @@ def get_html(url, *, retry_delay=4):
             time.sleep(retry_delay)
         for client in clients:
             try:
-                resp = _PROXY_PACER.request(partial(client, url)) if proxy else client(url)
+                resp = pacer.request(partial(client, url)) if pacer else client(url)
             except RateLimitExhausted:
                 return None
             if resp is None:
@@ -116,8 +120,8 @@ def get_html(url, *, retry_delay=4):
             if resp.status_code == 200:
                 return resp.text
             last_status = resp.status_code
-            if proxy and last_status == 429:
-                logger.warning("Protected proxy cooldown exhausted for %s", url)
+            if pacer and last_status == 429:
+                logger.warning("HTTP cooldown exhausted for %s", url)
                 return None
             if client is _fetch_impersonated:
                 logger.info("Retrying %s with plain requests (HTTP %s)", url, last_status)

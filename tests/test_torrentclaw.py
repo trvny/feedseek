@@ -18,6 +18,7 @@ class TorrentClawTests(unittest.TestCase):
 
     def test_news_links_are_scoped_and_deduplicated(self):
         entries = torrentclaw.parse_news("""
+            <a href="https://[broken">Invalid</a>
             <a href="/news">News</a>
             <a href="/news/one?ref=home"><h2>One</h2></a>
             <a href="/news/one#more">Duplicate</a>
@@ -28,6 +29,7 @@ class TorrentClawTests(unittest.TestCase):
         self.assertEqual(entries[0]["link"], "https://torrentclaw.com/news/one")
         self.assertEqual(entries[0]["title"], "One")
         self.assertIsNone(entries[0]["date"])
+        self.assertEqual(entries[0]["date_kind"], "first_seen")
 
     def test_live_news_card_shape(self):
         entries = torrentclaw.parse_news("""
@@ -36,6 +38,7 @@ class TorrentClawTests(unittest.TestCase):
         """)
         self.assertEqual(entries[0]["description"], "Announcement summary.")
         self.assertEqual(entries[0]["date"].date().isoformat(), "2026-11-26")
+        self.assertEqual(entries[0]["date_kind"], "published")
 
     def test_unavailable_news_returns_no_entries(self):
         with patch.object(torrentclaw, "get_html", return_value=None):

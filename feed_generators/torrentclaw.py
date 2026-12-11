@@ -1,4 +1,4 @@
-"""TorrentClaw RSS metadata and newsroom and public news."""
+"""TorrentClaw RSS metadata and public news."""
 
 import argparse
 import sys
@@ -22,7 +22,10 @@ def parse_news(document, known_links=()):
     seen = set(known_links)
     entries = []
     for anchor in BeautifulSoup(document or "", "html.parser").select("a[href]"):
-        url = urlsplit(urljoin(NEWS_URL, anchor["href"]))
+        try:
+            url = urlsplit(urljoin(NEWS_URL, anchor["href"]))
+        except ValueError:
+            continue
         if url.scheme != "https" or url.netloc != "torrentclaw.com":
             continue
         if not url.path.startswith("/news/") or not url.path.removeprefix(
@@ -44,6 +47,7 @@ def parse_news(document, known_links=()):
                 "title": title,
                 "link": link,
                 "date": date,
+                "date_kind": "published" if date else "first_seen",
                 "description": summary or title,
                 "source": "TorrentClaw News",
             }

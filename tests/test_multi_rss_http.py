@@ -31,11 +31,24 @@ class MultiRssHttpTests(unittest.TestCase):
         url = "https://torrentclaw.com/api/rss/recent"
         response = SimpleNamespace(status_code=200, text="ok")
         with (
+            patch.object(multi_rss, "_TORRENTCLAW_PACER", RequestPacer()),
             patch.object(multi_rss.requests, "get", return_value=response) as plain,
             patch.object(multi_rss, "_fetch_impersonated") as impersonated,
         ):
             self.assertEqual(multi_rss.get_html(url), "ok")
         plain.assert_called_once_with(url, headers=multi_rss.FEEDSEEK_HEADERS, timeout=30)
+        impersonated.assert_not_called()
+
+    def test_torrentclaw_respects_terminal_retry_after(self):
+        response = SimpleNamespace(status_code=429, headers={"Retry-After": "120"})
+        with (
+            patch.object(multi_rss, "_TORRENTCLAW_PACER", RequestPacer()),
+            patch.object(multi_rss, "_fetch_plain", return_value=response) as plain,
+            patch.object(multi_rss, "_fetch_impersonated") as impersonated,
+        ):
+            self.assertIsNone(multi_rss.get_html("https://torrentclaw.com/api/rss/recent"))
+            self.assertIsNone(multi_rss.get_html("https://torrentclaw.com/news"))
+        plain.assert_called_once()
         impersonated.assert_not_called()
 
     def test_malformed_url_is_unavailable(self):
