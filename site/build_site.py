@@ -423,7 +423,11 @@ def render_card(feed: dict, base: str) -> str:
           <span class="card__actions">
             <a class="btn" href="{html.escape(url, quote=True)}">Subscribe</a>
             <a class="btn btn--ghost" data-model-feed href="{html.escape(model_url, quote=True)}">Model JSON</a>
-            <button class="btn btn--ghost" type="button" data-copy="{html.escape(url, quote=True)}">Copy URL</button>
+            <button class="btn btn--ghost btn--copy" type="button" aria-label="Copy URL" title="Copy URL" data-copy="{html.escape(url, quote=True)}">
+              <svg class="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+              <svg class="copied-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+            </button>
+            <span class="copy-status" role="status"></span>
           </span>
         </footer>
       </article>"""
@@ -985,7 +989,13 @@ def build_index(feeds: list[dict], base: str) -> str:
       margin-top: 2px; padding-top: 13px; border-top: 1px dashed var(--line);
     }}
     .card__meta {{ font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--ink-soft); letter-spacing: .02em; }}
-    .card__actions {{ margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }}
+    .card__actions {{ margin-left: auto; display: flex; gap: 6px; white-space: nowrap; }}
+    .card__actions .btn {{ padding-inline: 8px; }}
+    .card__actions .btn--copy {{ display: grid; place-items: center; min-width: 32px; padding: 0; }}
+    .btn--copy svg {{ width: 16px; height: 16px; }}
+    .btn--copy .copied-icon, .btn--copy.copied .copy-icon {{ display: none; }}
+    .btn--copy.copied .copied-icon {{ display: block; }}
+    .copy-status {{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }}
     .btn {{
       font-family: "IBM Plex Mono", monospace; font-size: 12px; font-weight: 500;
       padding: 6px 12px; border-radius: var(--radius); text-decoration: none; cursor: pointer;
@@ -1095,6 +1105,7 @@ def build_index(feeds: list[dict], base: str) -> str:
       const candidates = JSON.parse(image.dataset.fallbacks || '[]');
       window.FeedseekReaderUtils?.loadFavicon?.(image, candidates, image.getAttribute('src'));
     }});
+    const copyTimers = new WeakMap();
     document.addEventListener('click', async (e) => {{
       const expand = e.target.closest('[data-expand-desc]');
       if (expand) {{
@@ -1120,10 +1131,14 @@ def build_index(feeds: list[dict], base: str) -> str:
       if (!btn) return;
       try {{
         await navigator.clipboard.writeText(btn.dataset.copy);
-        const old = btn.textContent;
-        btn.textContent = 'Copied ✓';
+        const status = btn.nextElementSibling;
+        clearTimeout(copyTimers.get(btn));
         btn.classList.add('copied');
-        setTimeout(() => {{ btn.textContent = old; btn.classList.remove('copied'); }}, 1400);
+        status.textContent = 'Feed URL copied';
+        copyTimers.set(btn, setTimeout(() => {{
+          btn.classList.remove('copied');
+          status.textContent = '';
+        }}, 1400));
       }} catch (_) {{ window.prompt('Copy this feed URL:', btn.dataset.copy); }}
     }});
   </script>
