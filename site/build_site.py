@@ -991,7 +991,7 @@ def build_index(feeds: list[dict], base: str) -> str:
     .card__meta {{ font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--ink-soft); letter-spacing: .02em; }}
     .card__actions {{ margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; white-space: nowrap; }}
     .card__actions .btn {{ padding-inline: 7px; }}
-    .card__actions .btn--copy {{ display: grid; place-items: center; min-width: 32px; padding: 0; }}
+    .card__actions .btn--copy {{ display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 0; }}
     .btn--copy svg {{ width: 16px; height: 16px; }}
     .btn--copy .copied-icon, .btn--copy.copied .copy-icon {{ display: none; }}
     .btn--copy.copied .copied-icon {{ display: block; }}
