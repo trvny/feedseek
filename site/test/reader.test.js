@@ -64,6 +64,7 @@ async function makeReader(feeds, entries, snapshotQuota = Infinity, initialStora
       removeItem: key => storage.delete(key),
     },
   });
+  context.history = { replaceState: (_, __, href) => { context.location.href = href; } };
   context.fetch = (...args) => window.fetch(...args);
   vm.runInContext(utils, context);
   vm.runInContext(cache, context);
@@ -653,18 +654,30 @@ test("startup persists retired proxy migration without losing settings", async (
 
 test("directory deep link opens the requested source and All clears it", async () => {
   const { feeds, entries } = fixture([2, 3]);
-  const r = await makeReader(feeds, entries, Infinity, null, "?source=Source+0");
+  const oldUrl = feeds[0].xmlUrl;
+  feeds[0].xmlUrl = "https://reader.test/0.xml";
+  feeds[0].title = "Renamed subscription";
+  entries.set(feeds[0].xmlUrl, entries.get(oldUrl).map(i => ({...i, feedUrl: feeds[0].xmlUrl, source: feeds[0].title})));
+  const r = await makeReader(feeds, entries, Infinity, null, "?feed=0.xml&legacy=1#test");
   assert.equal(r.articles().length, 2);
-  assert.equal(r.nodes.get("#sourceSelection").textContent, "Source 0");
+  assert.equal(r.nodes.get("#sourceSelection").textContent, "Renamed subscription");
+  r.filter("Renamed subscription");
+  assert.equal(r.articles().length, 2);
   r.filter("All");
   assert.equal(r.articles().length, 5);
+  assert.equal(r.context.location.href, "https://reader.test/reader/?legacy=1#test");
 });
 
 test("missing linked source does not silently show unrelated articles", async () => {
   const { feeds, entries } = fixture([2, 3]);
-  const r = await makeReader(feeds, entries, Infinity, null, "?source=Missing");
+  const r = await makeReader(feeds, entries, Infinity, null, "?feed=Missing.xml");
   assert.equal(r.articles().length, 0);
-  assert.equal(r.nodes.get("#sourceSelection").textContent, "Missing");
+  assert.equal(r.nodes.get("#sourceSelection").textContent, "Requested feed");
+  assert.ok(!r.nodes.get("#chips").children.some(row => row.dataset.source === "Missing"));
+  const star = r.nodes.get("#chips").children.find(row => row.dataset.source === "Source 0").children[1];
+  r.click(star);
+  assert.equal(r.nodes.get("#sourceSelection").textContent, "Requested feed");
+  assert.equal(r.articles().length, 0);
   r.filter("All");
   assert.equal(r.articles().length, 5);
 });

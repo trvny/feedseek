@@ -389,7 +389,7 @@ def render_card(feed: dict, base: str) -> str:
     model_url = base + public_json(feed)
     dom = domain_of(feed["source"])
     title = html.escape(feed["title"])
-    reader_href = html.escape("reader/?" + urlencode({"source": feed["title"]}), quote=True)
+    reader_href = html.escape("reader/?" + urlencode({"feed": public_xml(feed)}), quote=True)
     subtitle = html.escape(feed["subtitle"]) or "&nbsp;"
     desc_id = "desc-" + str(feed["filename"])
     source_attr = html.escape(feed["source"], quote=True)

@@ -81,8 +81,11 @@ function makeFav(iconUrl, siteUrl){
 
 // ── feed parsing ───────────────────────────
 const $ = s => document.querySelector(s);
-let linkedSource = new URL(location.href || document.baseURI).searchParams.get('source') || null;
-let ITEMS = [], FILTER = linkedSource, FAILED = [], SOURCES = [], LOADED = 0, FEEDS = [];
+const linkedName = new URL(location.href || document.baseURI).searchParams.get('feed');
+const canonicalFeed = window.FeedseekReaderCache.canonicalFeedUrl;
+let linkedFeed = /^[A-Za-z0-9_-]+\.xml$/.test(linkedName || '')
+  ? canonicalFeed(new URL('../' + linkedName, document.baseURI).href) : null;
+let ITEMS = [], FILTER = null, FAILED = [], SOURCES = [], LOADED = 0, FEEDS = [];
 let visibleCount = PAGE_SIZE;
 let STATUS_ERROR = '', activeRun = null, runVersion = 0;
 let sourceFavorites = [];
@@ -329,7 +332,7 @@ async function run(){
     }
     if(!feeds.length){
       if(version!==runVersion) return;
-      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=linkedSource;
+      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=null;
       STATUS_ERROR='No feeds in the OPML yet.';
       render();
       return;
@@ -375,7 +378,7 @@ async function run(){
     SOURCES=[...new Set(ITEMS.map(i=>i.source))].sort();
     LOADED=feeds.length-nextFailed.length;
     FEEDS=feeds;
-    if(FILTER && !linkedSource && !SOURCES.includes(FILTER)) FILTER=null;
+    if(FILTER && !linkedFeed && !SOURCES.includes(FILTER)) FILTER=null;
     render();
     await window.FeedseekReaderCache.save(ITEMS);
   }catch(e){
@@ -423,6 +426,11 @@ function sourceUrlMap(){
 }
 function renderSources(sources){
   const urlsBySource=sourceUrlMap();
+  if(linkedFeed){
+    FILTER=FEEDS.find(f=>canonicalFeed(f.xmlUrl)===linkedFeed)?.title
+      ||ITEMS.find(i=>canonicalFeed(i.feedUrl)===linkedFeed)?.source||null;
+    if(FILTER && !sources.includes(FILTER)) sources=[...sources,FILTER];
+  }
   const migrated=new Set();
   for(const favorite of sourceFavorites){
     const urls=urlsBySource.get(favorite);
@@ -442,7 +450,7 @@ function renderSources(sources){
     if(all) row.dataset.all='true';
     const button=document.createElement('button');
     button.type='button';
-    const selected=all?FILTER===null:FILTER===source;
+    const selected=all?FILTER===null&&!linkedFeed:FILTER===source;
     button.className='chip'+(selected?' on':'');
     button.dataset.source=source;
     if(all) button.dataset.all='true';
@@ -460,15 +468,16 @@ function renderSources(sources){
     chipFrag.appendChild(row);
   }
   $('#chips').replaceChildren(chipFrag);
-  $('#sourceSelection').textContent=FILTER==='All'?'All (source)':FILTER||'All';
+  $('#sourceSelection').textContent=FILTER==='All'?'All (source)':FILTER||(linkedFeed?'Requested feed':'All');
   filterSourceChips();
 }
 function render(){
   const sources=SOURCES.length?SOURCES:[...new Set(ITEMS.map(i=>i.source))].sort();
-  if(FILTER && !linkedSource && !sources.includes(FILTER)) FILTER=null;
-  renderSources(linkedSource && !sources.includes(linkedSource) ? [...sources, linkedSource] : sources);
+  if(FILTER && !linkedFeed && !sources.includes(FILTER)) FILTER=null;
+  renderSources(sources);
 
-  const shown=FILTER?ITEMS.filter(i=>i.source===FILTER):ITEMS;
+  const shown=linkedFeed?ITEMS.filter(i=>canonicalFeed(i.feedUrl)===linkedFeed)
+    :FILTER?ITEMS.filter(i=>i.source===FILTER):ITEMS;
   const page=shown.slice(0,visibleCount);
   const itemCount=page.length<shown.length?`${page.length} of ${shown.length}`:String(shown.length);
   $('#count').textContent=`${itemCount} items · ${LOADED||sources.length} feeds`+(FAILED.length?` · ${FAILED.length} failed`:'');
@@ -521,7 +530,7 @@ function render(){
     listFrag.appendChild(warn);
   }
   if(!listFrag.childNodes.length){
-    const msg=document.createElement('div'); msg.className='msg'; msg.textContent='Nothing here.'; listFrag.appendChild(msg);
+    const msg=document.createElement('div'); msg.className='msg'; msg.textContent=linkedFeed?'No articles for this feed. Choose All to browse other sources.':'Nothing here.'; listFrag.appendChild(msg);
   }
   $('#list').replaceChildren(listFrag);
 }
@@ -551,8 +560,15 @@ document.addEventListener('click',e=>{
   const c=e.target.closest('.chip');
   if(c){
     const next=c.dataset.all==='true'?null:c.dataset.source;
-    linkedSource=null;
-    if(next!==FILTER){ FILTER=next; visibleCount=PAGE_SIZE; render(); }
+    if(next!==FILTER || (linkedFeed && next===null)){
+      if(linkedFeed){
+        linkedFeed=null;
+        const url=new URL(location.href);
+        url.searchParams.delete('feed');
+        history.replaceState(history.state,'',url.href);
+      }
+      FILTER=next; visibleCount=PAGE_SIZE; render();
+    }
     $('#sourcePicker').open=false;
     $('#sourceSummary').focus();
   }
