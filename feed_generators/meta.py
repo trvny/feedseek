@@ -1,4 +1,4 @@
-from datetime import UTC
+from datetime import UTC, datetime
 
 """Meta Newsroom feed generator.
 
@@ -343,7 +343,7 @@ def parse_meta_ai_blog(html, known_links):
     entries = []
     for anchor in soup.find_all("a", href=True):
         try:
-            url = urlsplit(urljoin(META_AI_BLOG_URL, anchor["href"]))
+            url = urlsplit(urljoin(META_AI_BLOG_URL + "/", anchor["href"]))
         except ValueError:
             continue
         if url.scheme != "https" or url.netloc != "dev.meta.ai":
@@ -385,10 +385,11 @@ def scrape_meta_ai_blog(known_links):
 
 
 def parse_muse_changelog(html, known_links):
-    """Dated version sections from the Model API documentation."""
+    """Version sections; undated releases use discovery time, not publication time."""
     soup = BeautifulSoup(html or "", "html.parser")
     entries = []
     seen = set(known_links)
+    discovered = datetime.now(UTC)
     for heading in soup.find_all("h2"):
         version = heading.get_text(" ", strip=True)
         if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][\w.-]+)?", version):
@@ -415,18 +416,18 @@ def parse_muse_changelog(html, known_links):
                 notes.append(text)
             if len(notes) >= 8:
                 break
-        if not date:
-            continue
         title = f"Muse Code {version}"
         seen.add(link)
         entries.append({
             "title": title,
             "link": link,
-            "date": date,
+            "date": date or discovered,
+            "date_kind": "published" if date else "first_seen",
             "description": clean_description(" ".join(notes), fallback=title),
             "source": "Muse Code Changelog",
         })
-    return entries
+    # Newest versions appear first upstream; the writer reverses entry order.
+    return entries[::-1]
 
 
 def scrape_muse_changelog(known_links):
@@ -497,7 +498,10 @@ def generate_atom_feed(articles, feed_name=FEED_NAME):
             height=article.get("image_height"),
         )
         if article.get("date"):
-            fe.published(article["date"])
+            if article.get("date_kind") == "first_seen":
+                fe.category(term="first-seen", label="First seen")
+            else:
+                fe.published(article["date"])
             fe.updated(article["date"])
 
     logger.info("Generated Atom feed")

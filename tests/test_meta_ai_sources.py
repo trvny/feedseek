@@ -19,17 +19,20 @@ class MetaAiSourcesTests(unittest.TestCase):
           <a href="/resources/blog/build-with-muse-ember?team_id=123">Read more</a>
         </article>
         <a href="/resources/blog/build-with-muse-ember#details">Duplicate article title</a>
-        <a href="/resources/blog/another"><h3>Another developer announcement</h3></a>
+        <a href="./another"><h3>Another developer announcement</h3></a>
+        <a href="relative-post"><h3>Relative developer article</h3></a>
         <a href="/resources/blog/known">Known developer announcement</a>
         """
         entries = meta.parse_meta_ai_blog(html, {"https://dev.meta.ai/resources/blog/known"})
         self.assertEqual([e["title"] for e in entries], [
-            "Build with Muse Ember", "Another developer announcement",
+            "Build with Muse Ember", "Another developer announcement", "Relative developer article",
         ])
         self.assertEqual(entries[0]["link"], "https://dev.meta.ai/resources/blog/build-with-muse-ember")
+        self.assertEqual(entries[1]["link"], "https://dev.meta.ai/resources/blog/another")
+        self.assertEqual(entries[2]["link"], "https://dev.meta.ai/resources/blog/relative-post")
         self.assertIsNone(entries[0]["date"])
 
-    def test_version_sections_require_verified_dates(self):
+    def test_version_sections_preserve_date_provenance(self):
         html = """
         <h2 id="1-4-28">1.4.28</h2><p>December 8, 2026</p>
         <h3>Highlights</h3><ul><li>Improve session resume.</li></ul>
@@ -38,10 +41,19 @@ class MetaAiSourcesTests(unittest.TestCase):
         <h2 id="1-4-26">1.4.26</h2><ul><li>Undated release.</li></ul>
         """
         entries = meta.parse_muse_changelog(html, {meta.MUSE_CHANGELOG_URL + "#1-4-27"})
-        self.assertEqual(len(entries), 1)
-        self.assertEqual(entries[0]["title"], "Muse Code 1.4.28")
-        self.assertEqual(entries[0]["date"].date().isoformat(), "2026-12-08")
-        self.assertEqual(entries[0]["description"], "Improve session resume.")
+        self.assertEqual(len(entries), 2)
+        undated, dated = entries
+        self.assertEqual(undated["title"], "Muse Code 1.4.26")
+        self.assertEqual(undated["date_kind"], "first_seen")
+        self.assertEqual(dated["title"], "Muse Code 1.4.28")
+        self.assertEqual(dated["date"].date().isoformat(), "2026-12-08")
+        self.assertEqual(dated["date_kind"], "published")
+        self.assertEqual(dated["description"], "Improve session resume.")
+        from bs4 import BeautifulSoup
+        xml = BeautifulSoup(meta.generate_atom_feed(entries).atom_str(), "xml")
+        by_title = {e.title.get_text(): e for e in xml.find_all("entry")}
+        self.assertIsNone(by_title["Muse Code 1.4.26"].find("published"))
+        self.assertIsNotNone(by_title["Muse Code 1.4.28"].find("published"))
 
     def test_unavailable_pages_are_empty(self):
         with patch.object(meta, "fetch_text", return_value=None):
