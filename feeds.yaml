@@ -430,6 +430,10 @@ feeds:
   spotify:
     script: spotify.py
     blog_url: https://newsroom.spotify.com/
+  elektrobeats:
+    script: elektrobeats.py
+    blog_url: https://elektrobeats.org/music
+    enabled: false  # Origin returns HTTP 403; verify RSS and listing before activation.
   torrentclaw:
     script: torrentclaw.py
     blog_url: https://torrentclaw.com/
