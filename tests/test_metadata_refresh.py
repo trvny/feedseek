@@ -218,6 +218,36 @@ class MultiRssMetadataRefreshTests(unittest.TestCase):
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["date"], first_seen)
 
+    def test_native_publication_replaces_listing_discovery_provenance(self):
+        link = "https://elektrobeats.org/123"
+        cached = {
+            "link": link,
+            "title": "Artist - Release",
+            "source": "Elektrobeats",
+            "date": datetime(2026, 12, 12, tzinfo=timezone.utc),
+            "date_kind": "first_seen",
+        }
+        xml = f"""<rss><channel><item><title>Artist - Release</title>
+          <link>{link}</link><pubDate>Fri, 11 Dec 2026 10:00:00 GMT</pubDate>
+          </item></channel></rss>"""
+        with patch.object(multi_rss, "get_html", return_value=xml):
+            fresh = multi_rss.scrape_feed(
+                "Elektrobeats", "https://elektrobeats.org/music?task=rss", set(),
+                cached_dates={utils.normalize_link(link): cached["date"]},
+            )
+        merged = merge_refreshed_entries(fresh, [cached])[0]
+        self.assertEqual(merged["date_kind"], "published")
+        self.assertEqual(merged["date"], datetime(2026, 12, 11, 10, tzinfo=timezone.utc))
+        with patch.object(multi_rss, "get_html", return_value=xml.replace(
+            "<pubDate>Fri, 11 Dec 2026 10:00:00 GMT</pubDate>", ""
+        )):
+            dateless = multi_rss.scrape_feed(
+                "Elektrobeats", "https://elektrobeats.org/music?task=rss", set(),
+                cached_dates={utils.normalize_link(link): merged["date"]},
+            )
+        self.assertEqual(merge_refreshed_entries(dateless, [merged])[0]["date_kind"], "published")
+        self.assertEqual(merge_refreshed_entries(dateless, [cached])[0]["date_kind"], "first_seen")
+
     def test_cached_atom_updated_timestamp_does_not_reorder_item(self):
         link = "https://example.com/atom-post"
         first_seen = datetime(2026, 7, 15, 12, 0, tzinfo=timezone.utc)

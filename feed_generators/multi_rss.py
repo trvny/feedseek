@@ -192,16 +192,20 @@ def _item_date(item, cached_date=None):
     for tag in ("pubDate", "published", "dc:date"):
         el = item.find(tag)
         if el and el.get_text(strip=True):
-            return parse_date(el.get_text(strip=True))
+            date = parse_date(el.get_text(strip=True))
+            if date is not None:
+                return date, "published"
 
     # Atom's <updated> often changes when metadata is edited. Once an item is
     # cached, don't let that revision timestamp reorder it as if it were new.
     if cached_date is not None:
-        return cached_date
+        return cached_date, None
     el = item.find("updated")
     if el and el.get_text(strip=True):
-        return parse_date(el.get_text(strip=True))
-    return None
+        date = parse_date(el.get_text(strip=True))
+        if date is not None:
+            return date, None
+    return datetime.now(timezone.utc), "first_seen"
 
 
 def _item_image(item):
@@ -266,11 +270,7 @@ def scrape_feed(
             # items are stamped on first sight; rediscovered cached items keep
             # that first-seen value instead of moving to "now" every refresh.
             cached_date = cached_dates.get(normalize_link(link))
-            date = (
-                _item_date(item, cached_date)
-                or cached_date
-                or datetime.now(timezone.utc)
-            )
+            date, date_kind = _item_date(item, cached_date)
             title_el = item.find("title")
             title = sanitize_xml(title_el.get_text(strip=True)) if title_el else ""
             # Some feeds ship an empty <title/> (timeanddate's calendar RSS
@@ -285,6 +285,7 @@ def scrape_feed(
                     "title": title,
                     "link": link,
                     "date": date,
+                    **({"date_kind": date_kind} if date_kind else {}),
                     "description": _item_description(item, keep_html=keep_html)
                     or title,
                     "source": label,

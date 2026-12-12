@@ -45,6 +45,10 @@ def refresh_cached_entry(cached: dict, fresh: dict, *, date_field: str = "date")
         if _meaningful(value):
             updated[field] = value
 
+    # Date provenance travels with a verified replacement, not a cached fallback.
+    if _meaningful(fresh.get(date_field)) and _meaningful(fresh.get("date_kind")):
+        updated["date_kind"] = fresh["date_kind"]
+
     description = fresh.get("description")
     if _meaningful(description):
         # multi_rss falls back to the title when a native feed omits a body.
