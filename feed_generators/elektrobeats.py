@@ -7,14 +7,13 @@ from datetime import UTC, datetime
 from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup
-from multi_rss import run
-from utils import fetch_page, sanitize_xml
+from multi_rss import get_html, run
+from utils import sanitize_xml
 
 FEED_NAME = "elektrobeats"
 BLOG_URL = "https://elektrobeats.org/music"
 RSS_URL = BLOG_URL + "?task=rss"
 SOURCES = [("Elektrobeats", RSS_URL, 50)]
-HEADERS = {"User-Agent": "Feedseek/1.0 (+https://github.com/trvny/feedseek)"}
 
 
 def parse_listing(document, known_links=()):
@@ -49,7 +48,7 @@ def parse_listing(document, known_links=()):
 
 
 def scrape_listing(known_links):
-    return parse_listing(fetch_page(BLOG_URL, headers=HEADERS), known_links)
+    return parse_listing(get_html(BLOG_URL), known_links)
 
 
 def main(full=False):

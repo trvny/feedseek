@@ -29,9 +29,11 @@ class FFmpegTests(unittest.TestCase):
             "title": "August 22nd, 2015, FFmpeg 2.8",
             "source": "FFmpeg News",
             "date": datetime(2026, 7, 30, tzinfo=UTC),
+            "date_kind": "first_seen",
         }
 
         repaired = ffmpeg.repair_news_date(entry)
+        self.assertEqual(repaired["date_kind"], "published")
 
         self.assertEqual(
             repaired["date"], datetime(2015, 8, 22, tzinfo=UTC)

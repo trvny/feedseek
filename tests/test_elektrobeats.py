@@ -37,7 +37,7 @@ class ElektrobeatsTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["sources"], elektrobeats.SOURCES)
         self.assertEqual(run.call_args.kwargs["extra_scrapers"], (elektrobeats.scrape_listing,))
 
-    def test_listing_uses_identified_client(self):
-        with patch.object(elektrobeats, "fetch_page", return_value="") as fetch:
+    def test_listing_uses_shared_http_pipeline(self):
+        with patch.object(elektrobeats, "get_html", return_value=None) as fetch:
             self.assertEqual(elektrobeats.scrape_listing(set()), [])
-        fetch.assert_called_once_with(elektrobeats.BLOG_URL, headers=elektrobeats.HEADERS)
+        fetch.assert_called_once_with(elektrobeats.BLOG_URL)

@@ -35,6 +35,7 @@ def repair_news_date(entry):
     parsed = news_title_date(repaired.get("title", ""))
     if parsed is not None:
         repaired["date"] = parsed
+        repaired["date_kind"] = "published"
     return repaired
 
 

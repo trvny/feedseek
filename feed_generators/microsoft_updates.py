@@ -325,7 +325,12 @@ def scrape_office_current_channel(known_links):
     logger.info("Scraping %s ...", label)
     entries = scrape_feed(label, OFFICE_CC_URL, known_links, cap=OFFICE_CC_CAP)
     for e in entries:
-        e["date"] = _office_version_date(e["title"]) or stable_fallback_date(e["link"])
+        date = _office_version_date(e["title"])
+        if date:
+            e["date"] = date
+            e["date_kind"] = "published"
+        elif e.get("date_kind") != "first_seen":
+            e["date"] = stable_fallback_date(e["link"])
     return entries
 
 
@@ -352,6 +357,7 @@ def _redate_office(entry):
         d = _office_version_date(entry.get("title", ""))
         if d:
             entry["date"] = d
+            entry["date_kind"] = "published"
     return entry
 
 
