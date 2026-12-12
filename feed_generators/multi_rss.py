@@ -51,15 +51,18 @@ DESC_LIMIT = 500
 DEFAULT_MAX_ENTRIES = 200
 
 
+FEEDSEEK_HEADERS = {"User-Agent": "Feedseek/1.0 (+https://github.com/trvny/feedseek)"}
 PLAIN_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0"}
 # Two isolated generators may share an IP; leave room for other edge traffic.
 _PROXY_PACER = RequestPacer(interval=1.5, retry_floor=10.0)
+_TORRENTCLAW_PACER = RequestPacer(interval=1.0, retry_floor=4.0)
 
 
 def _fetch_plain(url):
     """Plain requests GET with a browser User-Agent."""
     try:
-        return requests.get(url, headers=PLAIN_HEADERS, timeout=30)
+        headers = FEEDSEEK_HEADERS if urlsplit(url).hostname == "torrentclaw.com" else PLAIN_HEADERS
+        return requests.get(url, headers=headers, timeout=30)
     except Exception as exc:
         logger.warning("Fetch failed for %s: %s", url, exc)
         return None
@@ -93,17 +96,23 @@ def get_html(url, *, retry_delay=4):
     short pause before the fetch is called a failure.
     """
     try:
-        proxy = urlsplit(url).hostname == "feeds.bartek.lol"
+        host = urlsplit(url).hostname
+        pacer = {
+            "feeds.bartek.lol": _PROXY_PACER,
+            "torrentclaw.com": _TORRENTCLAW_PACER,
+        }.get(host)
     except ValueError:
         logger.warning("Malformed feed URL: %s", url)
         return None
     last_status = None
+    # TorrentClaw requires a descriptive client identity; anonymous RSS is public.
+    clients = (_fetch_plain,) if host == "torrentclaw.com" else (_fetch_impersonated, _fetch_plain)
     for attempt in (0, 1):
         if attempt:
             time.sleep(retry_delay)
-        for client in (_fetch_impersonated, _fetch_plain):
+        for client in clients:
             try:
-                resp = _PROXY_PACER.request(partial(client, url)) if proxy else client(url)
+                resp = pacer.request(partial(client, url)) if pacer else client(url)
             except RateLimitExhausted:
                 return None
             if resp is None:
@@ -111,8 +120,8 @@ def get_html(url, *, retry_delay=4):
             if resp.status_code == 200:
                 return resp.text
             last_status = resp.status_code
-            if proxy and last_status == 429:
-                logger.warning("Protected proxy cooldown exhausted for %s", url)
+            if pacer and last_status == 429:
+                logger.warning("HTTP cooldown exhausted for %s", url)
                 return None
             if client is _fetch_impersonated:
                 logger.info("Retrying %s with plain requests (HTTP %s)", url, last_status)
