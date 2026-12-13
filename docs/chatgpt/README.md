@@ -31,7 +31,7 @@ of fetching every candidate separately. Defaults: `recent` 15 entries (max 100),
 
 ## Skills over MCP
 
-Canonical `plugins/feedseek/skills/feedseek-discovery/SKILL.md`. Build embeds only this explicit public file, exact bytes and SHA-256 digest. Native `skills/list`, `skills/get`, `resources/read`; legacy `feedseek_skill`. Plugin optional. No runtime source fetch.
+Canonical `plugins/feedseek/skills/feedseek-discovery/SKILL.md`. Build embeds only this explicit public file, exact bytes and SHA-256 digest. Native `skills/list`, `skills/get`, `resources/read`; legacy `feedseek_skill`. `https://rss.bartek.lol/mcp?skills=0` (or `false`/`off`/`no`) hides the Skills extension and `skills/*`; resources and `feedseek_skill` stay. Default on. Plugin optional. No runtime source fetch.
 
 ## Reader panel
 

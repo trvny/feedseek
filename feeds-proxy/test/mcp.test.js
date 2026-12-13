@@ -6,9 +6,9 @@ import { readFileSync } from "node:fs";
 
 import { htmlToText, legacyTextToText, mcpResponse, parseWhen, recentEntries } from "../src/mcp.js";
 
-const call = (method, params = {}, id = 1, protocol = "2026-07-28", headers = {}) =>
+const call = (method, params = {}, id = 1, protocol = "2026-07-28", headers = {}, query = "") =>
   mcpResponse(
-    new Request("https://feeds.trfny.com/mcp", {
+    new Request(`https://feeds.trfny.com/mcp${query}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -804,4 +804,23 @@ test("composer mentions validate identities before limits and dereference resour
     await checkIndexFallback(uri);
     await checkInvalidResources();
   });
+});
+
+test("?skills=0 hides the Skills extension; resources, mentions and feedseek_skill stay", async () => {
+  const uri = "skill://feedseek-discovery/SKILL.md";
+  for (const method of ["server/discover", "initialize"]) {
+    const caps = (await (await call(method, {}, 1, "2026-07-28", {}, "?skills=0")).json()).result.capabilities;
+    assert.ok(!("io.modelcontextprotocol/skills" in caps.extensions), method);
+    assert.deepEqual(caps.extensions["openai/mentions"], { searchTool: "feedseek_mentions" });
+    assert.deepEqual(caps.resources, {});
+  }
+  const list = await call("skills/list", {}, 1, "2026-07-28", {}, "?skills=false");
+  assert.equal(list.status, 404);
+  assert.equal((await list.json()).error.code, -32601);
+  assert.equal((await (await call("skills/get", { uri }, 1, "2025-11-25", {}, "?skills=off")).json()).error.code, -32601);
+  assert.ok((await (await call("resources/read", { uri }, 1, "2026-07-28", {}, "?skills=0")).json()).result.contents.length);
+  const tools = (await (await call("tools/list", {}, 1, "2026-07-28", {}, "?skills=0")).json()).result.tools;
+  assert.ok(tools.some(tool => tool.name === "feedseek_skill"));
+  const on = (await (await call("server/discover", {}, 1, "2026-07-28", {}, "?skills=1")).json()).result.capabilities;
+  assert.deepEqual(on.extensions["io.modelcontextprotocol/skills"], {});
 });
