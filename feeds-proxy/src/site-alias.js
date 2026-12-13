@@ -6,6 +6,7 @@ const PAGES = new URL("https://trvny.github.io/feedseek/");
 const READER_DISCOVERY = new Set(["/subscriptions.opml", "/model-feeds.json", "/index.md", "/llms.txt", "/llms-full.txt", "/reader/index.md"]);
 const XML_SITEMAPS = new Set(["/sitemap.xml", "/sitemap-atom.xml", "/sitemap-rss.xml"]);
 const AGENT_DISCOVERY = new Map([
+  ["/openapi.json", "application/json"],
   ["/.well-known/ard.json", "application/ard+json"],
   ["/.well-known/ai-catalog.json", "application/ai-catalog+json"],
   ["/.well-known/mcp/server-card.json", "application/mcp-server-card+json"],

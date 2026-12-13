@@ -1,0 +1,19 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "lol.bartek/feedseek",
+  "title": "Feedseek",
+  "version": "1.0.0",
+  "description": "Search recent articles, build time-filtered digests and retrieve public feed entries by ID. Read-only, no sign-in.",
+  "websiteUrl": "https://rss.bartek.lol/",
+  "repository": { "url": "https://github.com/trvny/feedseek", "source": "github", "subfolder": "feeds-proxy" },
+  "icons": [
+    { "src": "https://rss.bartek.lol/icons/android-chrome-192x192.png", "mimeType": "image/png", "sizes": ["192x192"] }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://rss.bartek.lol/mcp",
+      "supportedProtocolVersions": ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"]
+    }
+  ]
+}
