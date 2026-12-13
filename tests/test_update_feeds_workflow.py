@@ -141,6 +141,18 @@ class UpdateFeedsWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(deploy.count("tools/restore_published_feeds.py"), 2)
 
+    def test_pages_cache_is_limited_to_read_only_pr_job(self):
+        path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "deploy-pages.yml"
+        jobs = yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+        pr, deploy = jobs["check-pr"], jobs["build-deploy"]
+        self.assertEqual(pr["if"], "github.event_name == 'pull_request'")
+        self.assertNotIn("permissions", pr)
+        for job, enabled in ((pr, True), (deploy, False)):
+            setup = next(step for step in job["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
+            self.assertIs(setup["with"]["enable-cache"], enabled)
+            if enabled:
+                self.assertIs(setup["with"]["cache-python"], True)
+
     def test_failed_main_refresh_can_rebuild_only_when_no_newer_run(self):
         """Reject stale fallback deployments after newer refreshes."""
         deploy = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "deploy-pages.yml").read_text(
