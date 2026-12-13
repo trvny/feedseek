@@ -29,6 +29,7 @@ class AgentDiscoveryTests(unittest.TestCase):
         card = build_site.build_mcp_server_card()
         self.assertEqual(catalog["entries"][0]["type"], "application/mcp-server-card+json")
         self.assertEqual(catalog["entries"][0]["url"], base + ".well-known/mcp/server-card.json")
+        self.assertLessEqual(len(card["description"]), 100)
         self.assertEqual(card["name"], "lol.bartek/feedseek")
         self.assertEqual(card["remotes"][0]["url"], base + "mcp")
         self.assertEqual(card["$schema"], "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json")
