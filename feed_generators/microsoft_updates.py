@@ -329,8 +329,10 @@ def scrape_office_current_channel(known_links):
         if date:
             e["date"] = date
             e["date_kind"] = "published"
-        elif e.get("date_kind") != "first_seen":
+        elif e.get("date_kind") != "published":
+            # Keep deterministic ordering for undated bridge rows.
             e["date"] = stable_fallback_date(e["link"])
+            e["date_kind"] = "first_seen"
     return entries
 
 

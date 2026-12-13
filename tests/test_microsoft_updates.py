@@ -19,6 +19,21 @@ SERVICING_NAV = """
 
 
 class UpdateHistoryLayoutTests(unittest.TestCase):
+    def test_office_dates_keep_deterministic_fallback_and_real_publication(self):
+        link = "https://example.test/office"
+        from datetime import UTC, datetime
+        now = datetime(2026, 12, 12, tzinfo=UTC)
+        rows = [
+            {"title": "Undated build", "link": link, "date": now, "date_kind": "first_seen"},
+            {"title": "Dated RSS item", "link": link + "/dated", "date": now, "date_kind": "published"},
+        ]
+        with patch.object(microsoft_updates, "scrape_feed", return_value=rows):
+            entries = microsoft_updates.scrape_office_current_channel(set())
+        self.assertEqual(entries[0]["date"], microsoft_updates.stable_fallback_date(link))
+        self.assertEqual(entries[0]["date_kind"], "first_seen")
+        self.assertEqual(entries[1]["date"], now)
+        self.assertEqual(entries[1]["date_kind"], "published")
+
     def test_servicing_layout_yields_canonical_help_links(self):
         with patch.object(microsoft_updates, "get_html", return_value=SERVICING_NAV):
             entries = microsoft_updates._scrape_update_history("Windows 11 updates", "https://x", set())
