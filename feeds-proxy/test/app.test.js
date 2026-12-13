@@ -142,3 +142,20 @@ test("health checks the published catalog without claiming source health", async
   const write = await healthResponse(new Request("https://rss.bartek.lol/health", { method: "POST" }));
   assert.equal(write.status, 405);
 });
+
+test("one public card for both MCP hosts, no proxy or credential reflection", async () => {
+  for (const host of ["rss", "feeds"]) {
+    for (const path of ["/mcp/server-card", "/.well-known/mcp/server-card.json"]) {
+      const url = "https://" + host + ".bartek.lol" + path + "?url=https://unused.example/";
+      const res = await app.fetch(new Request(url));
+      assert.match(res.headers.get("content-type"), /^application\/mcp-server-card\+json/);
+      const card = await res.json();
+      assert.equal(card.remotes[0].url, "https://rss.bartek.lol/mcp");
+      assert.equal(card.icons[0].mimeType, "image/png");
+      assert.equal((await app.fetch(new Request(url, { method: "HEAD" }))).body, null);
+      assert.equal((await app.fetch(new Request(url, { method: "POST" }))).status, 405);
+    }
+  }
+  const redirect = await app.fetch(new Request("https://feeds.bartek.lol/.well-known/ai-catalog.json?url=private"));
+  assert.equal(redirect.headers.get("location"), "https://rss.bartek.lol/.well-known/ai-catalog.json");
+});

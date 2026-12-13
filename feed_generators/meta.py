@@ -1,4 +1,4 @@
-from datetime import UTC
+from datetime import UTC, datetime
 
 """Meta Newsroom feed generator.
 
@@ -14,7 +14,8 @@ Aggregates Meta's public blog streams into one **Atom** feed written to
 Plus native RSS developer changelogs (Messenger / WhatsApp / WhatsApp Flows)
 and HTML scrapers for the sources with no feed at all: the Pages API and
 Instagram Platform doc changelogs, and the Meta-for-Developers, Meta
-Developers, and Instagram blogs (all server-rendered, so no browser needed).
+Developers, and Instagram blogs. Also Meta AI Developer Blog and Muse Code
+release notes (Model API docs overview is the reference page).
 The Facebook graph-api changelog is intentionally left out -- it's a
 version-diff table, not a datable entry list.
 
@@ -186,7 +187,7 @@ def collect_native_feed(label, url):
 # HTML scrapers (sources with no native feed). Each is server-rendered; a
 # browser is not needed. All are wrapped so one failure is skipped, not fatal.
 # --------------------------------------------------------------------------- #
-from urllib.parse import urljoin  # noqa: E402
+from urllib.parse import urljoin, urlsplit  # noqa: E402
 
 # Developer doc changelogs: a flat list of dated <h2> headings, each followed by
 # <h3>/<li>/<p> change notes until the next <h2>. One entry per dated heading.
@@ -330,6 +331,124 @@ def scrape_devmeta_blog(known_links):
     return entries
 
 
+META_AI_BLOG_URL = "https://dev.meta.ai/resources/blog"
+META_AI_DOCS_URL = "https://dev.meta.ai/docs/overview"
+MUSE_CHANGELOG_URL = "https://dev.meta.ai/docs/muse-code/changelog"
+
+
+def parse_meta_ai_blog(html, known_links):
+    """Public article cards; omit navigation and account-specific parameters."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    seen = set(known_links)
+    entries = []
+    for anchor in soup.find_all("a", href=True):
+        try:
+            url = urlsplit(urljoin(META_AI_BLOG_URL + "/", anchor["href"]))
+        except ValueError:
+            continue
+        if url.scheme != "https" or url.netloc != "dev.meta.ai":
+            continue
+        if not re.fullmatch(r"/resources/blog/[a-zA-Z0-9_-]+/?", url.path):
+            continue
+        link = url._replace(path=url.path.rstrip("/"), query="", fragment="").geturl()
+        if link in seen:
+            continue
+        def usable_title(text):
+            text = re.sub(r"\s+", " ", text or "").strip()
+            if len(text) < 12 or text.lower() in (
+                "read more", "learn more", "view all blogs", "search blog posts",
+            ):
+                return ""
+            return text
+
+        heading = anchor.find(["h2", "h3", "h4"])
+        title = usable_title(heading.get_text(" ", strip=True) if heading else "")
+        title = title or usable_title(anchor.get("aria-label"))
+        title = title or usable_title(anchor.get_text(" ", strip=True))
+        if not title:
+            # A shared listing heading is not an article title. Only inspect
+            # a local container with a single link, never the listing itself.
+            for parent in list(anchor.parents)[:3]:
+                if parent.name in ("body", "main", "section", "html"):
+                    break
+                if len(parent.find_all("a", href=True)) != 1:
+                    break
+                candidates = parent.find_all(["h2", "h3", "h4"])
+                if len(candidates) == 1:
+                    title = usable_title(candidates[0].get_text(" ", strip=True))
+                    if title:
+                        break
+        if not title:
+            continue
+        seen.add(link)
+        entries.append({
+            "title": sanitize_xml(title[:200]),
+            "link": link,
+            "date": None,
+            "description": sanitize_xml(title[:200]),
+            "source": "Meta AI Developer Blog",
+        })
+    return entries
+
+
+def scrape_meta_ai_blog(known_links):
+    entries = parse_meta_ai_blog(fetch_text(META_AI_BLOG_URL), known_links)
+    logger.info("[Meta AI Developer Blog] scraped %s entries", len(entries))
+    return entries
+
+
+def parse_muse_changelog(html, known_links):
+    """Version sections; undated releases use discovery time, not publication time."""
+    soup = BeautifulSoup(html or "", "html.parser")
+    entries = []
+    seen = set(known_links)
+    discovered = datetime.now(UTC)
+    for heading in soup.find_all("h2"):
+        version = heading.get_text(" ", strip=True)
+        if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][\w.-]+)?", version):
+            continue
+        anchor = heading.get("id")
+        if not anchor:
+            link_el = heading.find("a", href=True)
+            href = link_el.get("href", "") if link_el else ""
+            anchor = href[1:] if href.startswith("#") else None
+        if not anchor:
+            continue
+        link = f"{MUSE_CHANGELOG_URL}#{anchor}"
+        if link in seen:
+            continue
+        date = None
+        notes = []
+        for el in heading.find_all_next(["h1", "h2", "h3", "p", "li", "time"]):
+            if el.name in ("h1", "h2"):
+                break
+            text = el.get_text(" ", strip=True)
+            if not date and _FB_DATE_RE.fullmatch(text):
+                date = parse_date(text)
+            elif el.name == "li" and text and text not in notes:
+                notes.append(text)
+            if len(notes) >= 8:
+                break
+        title = f"Muse Code {version}"
+        seen.add(link)
+        entries.append({
+            "title": title,
+            "link": link,
+            "date": date or discovered,
+            "date_kind": "published" if date else "first_seen",
+            "description": clean_description(" ".join(notes), fallback=title),
+            "source": "Muse Code Changelog",
+        })
+    # Newest versions appear first upstream; the writer reverses entry order.
+    return entries[::-1]
+
+
+def scrape_muse_changelog(known_links):
+    entries = parse_muse_changelog(fetch_text(MUSE_CHANGELOG_URL), known_links)
+    logger.info("[Muse Code Changelog] scraped %s entries", len(entries))
+    return entries
+
+
 def scrape_instagram_blog(known_links):
     # Real posts live at /blog/<category>/<slug> (>=2 path parts); bare
     # /blog/<category> hubs are filtered out by the segment count.
@@ -356,7 +475,8 @@ def collect_all():
             entries += scrape_fb_doc_changelog(label, url, known)
         except Exception as e:
             logger.warning("[%s] unexpected error: %s", label, e)
-    for scraper in (scrape_devfb_blog, scrape_devmeta_blog, scrape_instagram_blog):
+    for scraper in (scrape_devfb_blog, scrape_devmeta_blog, scrape_instagram_blog,
+                    scrape_meta_ai_blog, scrape_muse_changelog):
         try:
             entries += scraper(known)
         except Exception as e:
@@ -391,7 +511,10 @@ def generate_atom_feed(articles, feed_name=FEED_NAME):
             height=article.get("image_height"),
         )
         if article.get("date"):
-            fe.published(article["date"])
+            if article.get("date_kind") == "first_seen":
+                fe.category(term="first-seen", label="First seen")
+            else:
+                fe.published(article["date"])
             fe.updated(article["date"])
 
     logger.info("Generated Atom feed")
