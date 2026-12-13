@@ -87,6 +87,7 @@ jobs:
             if ! git diff --quiet "$BASE_SHA" HEAD -- \
               Makefile pyproject.toml uv.lock feeds.yaml \
               feed_generators/ tests/ tools/ site/ docs/ schemas/ assets/ feeds-proxy/ \
+              plugins/ .claude-plugin/ \
               .github/workflows/update-feeds.yml .github/workflows/deploy-pages.yml \
               .github/workflows/reader-ci.yml .github/workflows/worker-ci.yml \
               .github/workflows/mega-linter.yml .github/workflows/add-feed.yml \
