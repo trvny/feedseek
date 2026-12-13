@@ -46,6 +46,10 @@ def build_zip(destination: Path, connection: str | None = None) -> None:
             raise ValueError("--chatgpt-connection expects a registered plugin_asdk_app ID")
         portable = json.loads((PLUGIN_DIR / "plugin.json").read_text(encoding="utf-8"))
         legacy = json.loads((PLUGIN_DIR / CODEX_MANIFEST).read_text(encoding="utf-8"))
+        servers = json.loads((PLUGIN_DIR / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]
+        if len(servers) != 1:
+            raise ValueError("--chatgpt-connection binds exactly one MCP server in mcp.json")
+        (alias,) = servers
         portable["extensions"]["com.openai"]["apps"] = "./.app.json"
         legacy["apps"] = "./.app.json"
         overlays = {
@@ -53,7 +57,7 @@ def build_zip(destination: Path, connection: str | None = None) -> None:
             CODEX_MANIFEST: legacy,
             ".app.json": {
                 # Keyed by the declared MCP server alias (mcp.json), not a free label.
-                "apps": {"feedseek": {"id": connection.removeprefix("plugin_")}},
+                "apps": {alias: {"id": connection.removeprefix("plugin_")}},
             },
         }
 
