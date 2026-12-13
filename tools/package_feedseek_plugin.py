@@ -4,6 +4,8 @@
 import argparse
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -15,8 +17,12 @@ PACKAGE_FILES = (
     ".mcp.json",
     CODEX_MANIFEST,
     ".claude-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
+    "mcp_config.json",
     "gemini-extension.json",
     "skills/feedseek-discovery/SKILL.md",
+    "skills/feedseek-discovery/agents/openai.yaml",
+    "skills/feedseek-discovery/assets/icon.svg",
     "assets/feedseek-icon.png",
     "README.md",
 )
@@ -24,6 +30,8 @@ PACKAGE_FILES = (
 
 def build_zip(destination: Path, connection: str | None = None) -> None:
     """Zip the checked-in package and optionally bind a private ChatGPT app."""
+    if subprocess.run([sys.executable, str(PLUGIN_DIR.parents[1] / "tools/sync_feedseek_plugin.py"), "--check"]).returncode:
+        raise ValueError("host adapters are stale: run tools/sync_feedseek_plugin.py --write")
     overlays = {}
     if connection:
         if not re.fullmatch(r"plugin_asdk_app_[a-zA-Z0-9]+", connection):
@@ -36,7 +44,8 @@ def build_zip(destination: Path, connection: str | None = None) -> None:
             "plugin.json": portable,
             CODEX_MANIFEST: legacy,
             ".app.json": {
-                "apps": {"feedseek-remote": {"id": connection.removeprefix("plugin_")}},
+                # Keyed by the declared MCP server alias (mcp.json), not a free label.
+                "apps": {"feedseek": {"id": connection.removeprefix("plugin_")}},
             },
         }
 
