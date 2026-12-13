@@ -32,6 +32,19 @@ class MetaAiSourcesTests(unittest.TestCase):
         self.assertEqual(entries[2]["link"], "https://dev.meta.ai/resources/blog/relative-post")
         self.assertIsNone(entries[0]["date"])
 
+    def test_listing_heading_cannot_override_article_titles(self):
+        html = """
+        <div><h3>Search blog posts</h3>
+          <div><a href="/resources/blog/first">First real developer article</a></div>
+          <div><a href="/resources/blog/second">Second real developer article</a></div>
+          <div><a href="/resources/blog/unknown">Read more</a></div>
+        </div>
+        """
+        entries = meta.parse_meta_ai_blog(html, set())
+        self.assertEqual([entry["title"] for entry in entries], [
+            "First real developer article", "Second real developer article",
+        ])
+
     def test_version_sections_preserve_date_provenance(self):
         html = """
         <h2 id="1-4-28">1.4.28</h2><p>December 8, 2026</p>

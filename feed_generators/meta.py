@@ -353,19 +353,32 @@ def parse_meta_ai_blog(html, known_links):
         link = url._replace(path=url.path.rstrip("/"), query="", fragment="").geturl()
         if link in seen:
             continue
+        def usable_title(text):
+            text = re.sub(r"\s+", " ", text or "").strip()
+            if len(text) < 12 or text.lower() in (
+                "read more", "learn more", "view all blogs", "search blog posts",
+            ):
+                return ""
+            return text
+
         heading = anchor.find(["h2", "h3", "h4"])
-        if heading is None:
+        title = usable_title(heading.get_text(" ", strip=True) if heading else "")
+        title = title or usable_title(anchor.get("aria-label"))
+        title = title or usable_title(anchor.get_text(" ", strip=True))
+        if not title:
+            # A shared listing heading is not an article title. Only inspect
+            # a local container with a single link, never the listing itself.
             for parent in list(anchor.parents)[:3]:
                 if parent.name in ("body", "main", "section", "html"):
                     break
+                if len(parent.find_all("a", href=True)) != 1:
+                    break
                 candidates = parent.find_all(["h2", "h3", "h4"])
                 if len(candidates) == 1:
-                    heading = candidates[0]
-                    break
-        title = (heading.get_text(" ", strip=True) if heading else
-                 anchor.get("aria-label") or anchor.get_text(" ", strip=True))
-        title = re.sub(r"\s+", " ", title).strip()
-        if len(title) < 12 or title.lower() in ("read more", "learn more", "view all blogs"):
+                    title = usable_title(candidates[0].get_text(" ", strip=True))
+                    if title:
+                        break
+        if not title:
             continue
         seen.add(link)
         entries.append({
