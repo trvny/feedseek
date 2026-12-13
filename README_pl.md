@@ -64,19 +64,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [10 tys. ton bioodpadów rocznie zamienią w energię. Duża inwestycja w Libiążu - Radio Kraków](https://news.google.com/atom/articles/CBMiwgFBVV95cUxQZHVFWlpHUHk2bzhkTWswdHVzb1FfeDlCSmhTMG9Oak00bHZCTm5PcERGZ00ySWMyYkMtS2JpbzV6aGRkR1pnb1o3V3lBVl9ydVF6TGxYODBPdzRyMzkwX3RWWTdIMVNhRW1yaFc3dWlRWi1fVWt2SEZtTVNjSXFsMGlhRzBWYXlRb21Ea3pXMzl5YnN0NVJYa2U3RklWeFQtOU9jX25LZlVBQ0dqdVkydDlNVzJ6T0paMzN2R2ZRektFZw?oc=5)
-- [Ta technologia jest 100 razy szybsza od Wi-Fi, ale ma potężną wadę](https://antyweb.pl/ta-technologia-jest-100-razy-szybsza-od-wi-fi-ale-ma-potezna-wade)
-- [W wieku 103 lat zmarła Anna Czernicka, która pomagała więźniom Auschwitz - TVP Kraków](https://news.google.com/atom/articles/CBMingFBVV95cUxPOXhkTE80RWNNdjFBWmwxSmlTVUlubFFfU2IxUlhrbnF2dnozQVBnU1A2dHUyUzBZZW4tQ3ROQnpTX09ObThrUTh3YnZWZlZPeVhZb3dZVGxRWGI1UFlfY095VkpocnYxOUZjbWpJLVNjbUhFLVFmN0s2d3NXQ3NtQjQ1RDRkeEV2Vi1MbnM4YTJDYzd5UFluSDZTUXVZdw?oc=5)
-- [Ta umowa to przełom w informatyce kwantowej. Google błyszczy na podium](https://antyweb.pl/mit-google-komputer-kwantowy)
-- [Co nowego na przebudowie drogi krajowej numer 94 w Olkuszu? Tak postępują prace - Gazeta Krakowska](https://news.google.com/atom/articles/CBMivwFBVV95cUxOY1Bqd0pjRHRXSU9GZExwSExXczBCcmJNX2YyVlFoRUxRSjl1RDNyVWlGS2tLQ05fZGdpNTU1RE96d09rT1h5RE5EQ1dmVnJHVi0xNEJuQWFTQ3FLeVNHM1FwNEVIeGdQaDBsOWdGblh2VnItZEdVTDFza05XcFdkVUhsN2d3S216V29lT2cxdHRJVHc0YWhwVmNPaXk4a3RYOWF3am1sYXNlSy1BakotSTRueGpqWWJyLXg0OU5oQQ?oc=5)
-- [Powiatowa „Szóstka” po termomodernizacji - Starostwo Powiatowe w Oświęcimiu](https://news.google.com/atom/articles/CBMingFBVV95cUxOZjNCWW01alMtbjJEdWFWM0RTTW5KQkxnTFl3THgxYU4zSWo2VnZEVWY1SC1pazFzR1FNQWJOcDhya3RLQ1VxRDRoU29yelBuZ1VDRjlTY2t4UFBRX2t5Y3BDVWxEQWtqSm1yUmVEZ0pUYzFBeFdsTHNMSXY2UlRNcUxFa3JSRFFKVV9IMGpMaGdHR0ZQZlkteEJyeXVZQQ?oc=5)
+- [Ex-Vikings DE Everson Griffen Told a Shorewood, Minn., Cop 'I Just Like to Compete,' Then Got Charged in an Alleged 100 MPH I-394 Hit-and-Run](https://sports.yahoo.com/nfl/articles/ex-vikings-everson-griffen-told-121200143.html)
+- [New York Giants vs. Seattle Seahawks: How to watch today's NFL game, plus TV channel and streaming info](https://sports.yahoo.com/nfl/article/new-york-giants-vs-seattle-seahawks-how-to-watch-todays-nfl-game-plus-tv-channel-and-streaming-info-121000303.html)
+- [UFC President Dana White promises to ‘wipe out’ Eddie Hearn following verbal clash](https://sports.yahoo.com/boxing/articles/ufc-president-dana-white-promises-121000964.html)
+- [2 Bears players fined by NFL for plays in Jaguars' game](https://sports.yahoo.com/nfl/articles/2-bears-players-fined-nfl-120617521.html)
+- [‘It Feels Horrible,’ ‘It Sucks — Donovan Mitchell Addresses Cavaliers Getting Booed off Home Floor Amid Frustrating 2–8 Run](https://sports.yahoo.com/nba/articles/feels-horrible-sucks-donovan-mitchell-120430557.html)
+- [Mauricio Pochettino told to exploit Manchester United fan fury to secure January transfer war chest](https://sports.yahoo.com/soccer/articles/mauricio-pochettino-told-exploit-manchester-120340153.html)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝4004 was the name given to the first microprocessor by Intel.❞</i>
+<i>❝“Computers are good at following instructions, but not at reading your mind.”— Donald Knuth❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
