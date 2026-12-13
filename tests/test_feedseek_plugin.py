@@ -30,8 +30,10 @@ class FeedseekPluginTests(unittest.TestCase):
     def test_every_host_points_at_the_same_server_and_version(self):
         plugin = SYNC.PLUGIN_DIR
         manifest = json.loads((plugin / "plugin.json").read_text())
-        url = json.loads((plugin / "mcp.json").read_text())["mcpServers"]["feedseek"]["url"]
-        self.assertEqual(json.loads((plugin / ".mcp.json").read_text())["mcpServers"]["feedseek"]["url"], url)
+        canonical = json.loads((plugin / "mcp.json").read_text())["mcpServers"]["feedseek"]
+        url = canonical["url"]
+        self.assertEqual(json.loads((plugin / ".mcp.json").read_text())["mcpServers"]["feedseek"], canonical)
+        self.assertEqual(canonical["type"], "streamable-http")
         self.assertEqual(json.loads((plugin / "mcp_config.json").read_text())["mcpServers"]["feedseek"]["serverUrl"], url)
         gemini = json.loads((plugin / "gemini-extension.json").read_text())
         self.assertEqual(gemini["mcpServers"]["feedseek"]["httpUrl"], url)

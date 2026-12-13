@@ -53,7 +53,8 @@ def adapters() -> dict[Path, dict]:
     }
     return {
         PLUGIN_DIR / ".claude-plugin/plugin.json": claude,
-        PLUGIN_DIR / ".mcp.json": {"mcpServers": {n: {"type": "http", "url": s["url"]} for n, s in servers.items()}},
+        # Shared by Claude Code and the Codex overlay; Claude Code takes streamable-http as an alias of http.
+        PLUGIN_DIR / ".mcp.json": {"mcpServers": {n: {"type": s["type"], "url": s["url"]} for n, s in servers.items()}},
         PLUGIN_DIR / ".codex-plugin/plugin.json": codex,
         PLUGIN_DIR / ".antigravity-plugin/plugin.json": agy,
         PLUGIN_DIR / "mcp_config.json": {"mcpServers": {n: {"serverUrl": s["url"]} for n, s in servers.items()}},
