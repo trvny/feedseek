@@ -9,6 +9,7 @@ published_feeds:
   - memy
   # --- Communities ---
   - reddit
+  - bsky
   - wykop
   # --- Personal projects ---
   # --- Daily ---
@@ -76,6 +77,7 @@ published_feeds:
   - hp
   - apple
   - meta_newsroom
+  - cloud
   - cloudflare
   - oracle
   - redhat
@@ -280,6 +282,9 @@ feeds:
   oracle:
     script: oracle.py
     blog_url: https://blogs.oracle.com/
+  cloud:
+    script: cloud.py
+    blog_url: https://european.cloud/
   cloudflare:
     script: cloudflare.py
     blog_url: https://blog.cloudflare.com/
@@ -472,6 +477,9 @@ feeds:
   youtubs:
     script: youtubs.py
     blog_url: https://www.youtube.com/
+  bsky:
+    script: bsky.py
+    blog_url: https://bsky.social/about/blog
   reddit:
     script: reddit.py
     blog_url: https://redditinc.com/news
