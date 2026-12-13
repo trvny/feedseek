@@ -65,6 +65,7 @@ class FeedseekPluginTests(unittest.TestCase):
         skill = (plugin / "skills/feedseek-discovery/agents/openai.yaml").read_text(encoding="utf-8")
         self.assertIn("    value: feedseek\n", skill)
         self.assertIn(f"    url: {url}\n", skill)
+        self.assertIn("    transport: streamable_http\n", skill)
         market = read(ROOT / ".claude-plugin/marketplace.json")
         self.assertEqual(market["plugins"][0]["source"], "./plugins/feedseek")
 

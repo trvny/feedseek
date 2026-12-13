@@ -85,14 +85,17 @@ dependencies:
 SKILL_TOOL = """  - type: mcp
     value: {name}
     description: Public read-only Feedseek MCP
-    transport: streamable_http
+    transport: {transport}
     url: {url}
 """
 
 
 def skill_yaml(servers: dict) -> str:
     """Skill metadata whose MCP dependency mirrors mcp.json."""
-    tools = "".join(SKILL_TOOL.format(name=name, url=s["url"]) for name, s in servers.items())
+    tools = "".join(
+        SKILL_TOOL.format(name=name, url=s["url"], transport=s["type"].replace("-", "_"))
+        for name, s in servers.items()
+    )
     return SKILL_YAML.format(tools=tools)
 
 
