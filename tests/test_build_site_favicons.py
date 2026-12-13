@@ -24,6 +24,13 @@ class SiteFaviconTests(unittest.TestCase):
             path.write_text(xml, encoding="utf-8")
             return build_site.parse_feed(path)
 
+    def test_index_footer_links_to_canonical_google_favorites(self):
+        rendered = build_site.build_index([], "https://trvny.github.io/feedseek/")
+        link = 'href="https://www.google.com/preferences/favorites?q=rss.bartek.lol"'
+        self.assertEqual(rendered.count(link), 1)
+        self.assertIn("Add to favorites on Google", rendered)
+        self.assertNotIn("news.google.com/swg/", rendered)
+
     def test_atom_icon_and_logo_are_read(self):
         feed = self._parse(
             """<?xml version="1.0"?>
