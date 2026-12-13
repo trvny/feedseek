@@ -1,0 +1,18 @@
+interface:
+  display_name: Feedseek Discovery
+  short_description: Find feeds, recent articles and full text through Feedseek
+  icon_small: ./assets/icon.svg
+  icon_large: ./assets/icon.svg
+  default_prompt: Use $feedseek-discovery to find recent articles on this topic, with sources and links.
+policy:
+  products:
+  - CHAT
+  - CODEX
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+  - type: mcp
+    value: feedseek
+    description: Public read-only Feedseek MCP
+    transport: streamable_http
+    url: https://rss.bartek.lol/mcp

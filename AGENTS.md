@@ -5,7 +5,7 @@
 - `feeds/`: generated output, untracked; published on Pages only and restored from there before generation (`tools/restore_published_feeds.py`). `cache/`: local generated state restored from R2, untracked.
 - `site/`: static site and reader.
 - `feeds-proxy/`: supporting Cloudflare Worker; stays in this repo.
-- `plugins/feedseek/`: installable plugin and canonical discovery skill.
+- `plugins/feedseek/`: installable plugin and canonical discovery skill. Edit `plugin.json`/`mcp.json` only; host adapters come from `tools/sync_feedseek_plugin.py --write`.
 
 ## Project philosophy
 
