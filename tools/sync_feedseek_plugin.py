@@ -8,6 +8,7 @@ Generated and committed, so the directory installs as-is everywhere:
 - Codex legacy: .codex-plugin/plugin.json (shares .mcp.json)
 - Antigravity: .antigravity-plugin/plugin.json + mcp_config.json (serverUrl)
 - Gemini CLI: gemini-extension.json (httpUrl)
+- Skill MCP dependency: skills/feedseek-discovery/agents/openai.yaml
 Copilot CLI reads the portable root plugin.json + mcp.json directly.
 """
 
@@ -67,6 +68,34 @@ def _marketplace(manifest: dict) -> dict:
     return {"name": manifest["name"], "owner": owner, "plugins": [entry]}
 
 
+SKILL_YAML = """interface:
+  display_name: Feedseek Discovery
+  short_description: Find feeds, recent articles and full text through Feedseek
+  icon_small: ./assets/icon.svg
+  icon_large: ./assets/icon.svg
+  default_prompt: Use $feedseek-discovery to find recent articles on this topic, with sources and links.
+policy:
+  products:
+  - CHAT
+  - CODEX
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+{tools}"""
+SKILL_TOOL = """  - type: mcp
+    value: {name}
+    description: Public read-only Feedseek MCP
+    transport: streamable_http
+    url: {url}
+"""
+
+
+def skill_yaml(servers: dict) -> str:
+    """Skill metadata whose MCP dependency mirrors mcp.json."""
+    tools = "".join(SKILL_TOOL.format(name=name, url=s["url"]) for name, s in servers.items())
+    return SKILL_YAML.format(tools=tools)
+
+
 def adapters() -> dict[Path, dict]:
     """Path -> JSON document for every generated adapter."""
     manifest = _load("plugin.json")
@@ -97,10 +126,18 @@ def render(data: dict) -> str:
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
+def rendered() -> dict[Path, str]:
+    """Path -> exact committed text for every generated file."""
+    files = {path: render(data) for path, data in adapters().items()}
+    servers = _load("mcp.json")["mcpServers"]
+    files[PLUGIN_DIR / "skills/feedseek-discovery/agents/openai.yaml"] = skill_yaml(servers)
+    return files
+
+
 def stale_adapters() -> list[Path]:
-    """Adapters whose committed bytes differ from the generated ones."""
-    return [path for path, data in adapters().items()
-            if not path.is_file() or path.read_text(encoding="utf-8") != render(data)]
+    """Generated files whose committed bytes differ from the canonical sources."""
+    return [path for path, text in rendered().items()
+            if not path.is_file() or path.read_text(encoding="utf-8") != text]
 
 
 def main() -> int:
@@ -113,10 +150,10 @@ def main() -> int:
     args = parser.parse_args()
     stale = stale_adapters()
     if args.write:
-        generated = adapters()
+        generated = rendered()
         for path in stale:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(render(generated[path]), encoding="utf-8")
+            path.write_text(generated[path], encoding="utf-8")
             print(f"updated {path.relative_to(ROOT)}")
         return 0
     for path in stale:

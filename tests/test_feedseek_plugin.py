@@ -62,6 +62,9 @@ class FeedseekPluginTests(unittest.TestCase):
         codex = read(plugin / ".codex-plugin/plugin.json")
         for doc in (gemini, agy, claude, codex):
             self.assertEqual(doc["version"], manifest["version"])
+        skill = (plugin / "skills/feedseek-discovery/agents/openai.yaml").read_text(encoding="utf-8")
+        self.assertIn("    value: feedseek\n", skill)
+        self.assertIn(f"    url: {url}\n", skill)
         market = read(ROOT / ".claude-plugin/marketplace.json")
         self.assertEqual(market["plugins"][0]["source"], "./plugins/feedseek")
 
