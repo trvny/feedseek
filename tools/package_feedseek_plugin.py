@@ -2,14 +2,14 @@
 """Build a portable Feedseek plugin ZIP."""
 
 import argparse
+import importlib.util
 import json
 import re
-import subprocess
-import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 PLUGIN_DIR = Path(__file__).resolve().parents[1] / "plugins/feedseek"
+SYNC_SCRIPT = Path(__file__).resolve().with_name("sync_feedseek_plugin.py")
 CODEX_MANIFEST = ".codex-plugin/plugin.json"
 PACKAGE_FILES = (
     "plugin.json",
@@ -28,9 +28,17 @@ PACKAGE_FILES = (
 )
 
 
+def _sync():
+    """Load the adapter generator that sits next to this script."""
+    spec = importlib.util.spec_from_file_location("sync_feedseek_plugin", SYNC_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def build_zip(destination: Path, connection: str | None = None) -> None:
     """Zip the checked-in package and optionally bind a private ChatGPT app."""
-    if subprocess.run([sys.executable, str(PLUGIN_DIR.parents[1] / "tools/sync_feedseek_plugin.py"), "--check"]).returncode:
+    if _sync().stale_adapters():
         raise ValueError("host adapters are stale: run tools/sync_feedseek_plugin.py --write")
     overlays = {}
     if connection:
