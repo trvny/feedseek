@@ -1,20 +1,16 @@
+import card from "./server-card.json" with { type: "json" };
 import { READER_HTML, READER_URI } from "./reader.js";
 import { PROXY_ORIGIN, readLimited } from "./index.js";
 import { SKILL_ENTRY, SKILL_FILE } from "../.cache/skill.js";
 
 const CATALOG_URL = "https://trvny.github.io/feedseek/model-feeds.json";
 const INDEX_URL = "https://trvny.github.io/feedseek/feedseek-search-index.json";
-const FEEDSEEK_ICON_URL = "https://rss.bartek.lol/icons/android-chrome-192x192.png";
-const SERVER_INFO = {
-  name: "feedseek",
-  title: "Feedseek",
-  version: "1.0.0",
-  icons: [{ src: FEEDSEEK_ICON_URL, mimeType: "image/png", sizes: ["192x192"] }],
-};
+const { title, version, icons, description, websiteUrl } = card;
+const SERVER_INFO = { name: "feedseek", title, version, icons, description, websiteUrl };
 // Internal reads use Pages directly; public URLs come from the model catalog.
 const LIVE_FEEDS_BASE = "https://trvny.github.io/feedseek/";
 const RAW_FEEDS_BASE = "https://raw.githubusercontent.com/trvny/feedseek";
-const SUPPORTED_PROTOCOLS = new Set(["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"]);
+const SUPPORTED_PROTOCOLS = new Set(card.remotes[0].supportedProtocolVersions);
 const LATEST_PROTOCOL = "2026-07-28";
 const LATEST_HANDSHAKE_PROTOCOL = "2025-11-25";
 const HEADERLESS_PROTOCOL = "2025-03-26";

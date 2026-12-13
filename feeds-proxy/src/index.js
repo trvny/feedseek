@@ -53,6 +53,12 @@ User-agent: YandexFavicons
 User-agent: CCBot
 User-agent: SemanticScholarBot
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /.well-known/ai-catalog.json
+Allow: /.well-known/ard.json
+Allow: /.well-known/api-catalog
+Allow: /.well-known/mcp/server-card.json
+Allow: /mcp/server-card
+Allow: /openapi.json
 Allow: /index.md
 Allow: /llms.txt
 Allow: /llms-full.txt
@@ -60,6 +66,12 @@ Disallow: /
 
 User-agent: *
 Content-Signal: ai-train=yes, search=yes, ai-input=yes
+Allow: /.well-known/ai-catalog.json
+Allow: /.well-known/ard.json
+Allow: /.well-known/api-catalog
+Allow: /.well-known/mcp/server-card.json
+Allow: /mcp/server-card
+Allow: /openapi.json
 Allow: /index.md
 Allow: /llms.txt
 Allow: /llms-full.txt
@@ -209,6 +221,32 @@ async function readLimited(response, maxBytes = MAX_RESPONSE_BYTES) {
 
 /** @type {Record<string, {body: string, contentType: string, maxAge: number}>} */
 const DISCOVERY = {
+  "/.well-known/api-catalog": {
+    contentType: 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"', maxAge: 3600,
+    body: JSON.stringify({ linkset: [{
+      anchor: PROXY_ORIGIN + "/",
+      "service-desc": [{ href: PROXY_ORIGIN + "/openapi.json", type: "application/json" }],
+      "service-doc": [{ href: PROXY_ORIGIN + "/llms-full.txt", type: "text/plain" }],
+      "api-catalog": [{ href: "https://rss.bartek.lol/.well-known/api-catalog", type: "application/linkset+json" }],
+    }] }),
+  },
+  "/openapi.json": {
+    contentType: "application/json; charset=utf-8", maxAge: 3600,
+    body: JSON.stringify({
+      openapi: "3.1.0", info: { title: "Feedseek Reader proxy", version: "1.0.0",
+        description: "Bounded public HTTPS reads for Feedseek Reader. Feed search and history at https://rss.bartek.lol/openapi.json." },
+      servers: [{ url: PROXY_ORIGIN }],
+      paths: Object.fromEntries([
+        ["/", "readPublicFeed", "Read a public feed up to 2 MiB"],
+        ["/thumbnail", "readThumbnail", "Read a raster thumbnail"],
+        ["/favicon", "readFavicon", "Resolve the icon for a website URL"],
+      ].map(([path, operationId, summary]) => [path, { get: {
+        operationId, summary,
+        parameters: [{ name: "url", in: "query", required: true, schema: { type: "string", format: "uri", pattern: "^https://" } }],
+        responses: { 200: { description: "Feed or image bytes" }, default: { description: "Invalid, blocked or unavailable resource" } },
+      } }])),
+    }),
+  },
   "/robots.txt": { body: ROBOTS, contentType: "text/plain; charset=utf-8", maxAge: 86400 },
   "/index.md": { body: INDEX_MD, contentType: "text/markdown; charset=utf-8", maxAge: 3600 },
   "/llms.txt": { body: LLMS, contentType: "text/plain; charset=utf-8", maxAge: 3600 },

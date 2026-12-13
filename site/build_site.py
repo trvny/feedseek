@@ -531,23 +531,8 @@ def build_agent_catalog(base: str) -> dict:
 
 def build_mcp_server_card() -> dict:
     """Static connectivity only. Runtime tools remain discoverable over MCP."""
-    return {
-        "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/ext-server-card/main/schema.json",
-        "name": "feedseek",
-        "title": "Feedseek",
-        "version": "1.0.0",
-        "description": "Public read-only MCP search over Feedseek feeds, recent entries and Model Feeds.",
-        "websiteUrl": "https://rss.bartek.lol/",
-        "remotes": [
-            {
-                "type": "streamable-http",
-                "url": "https://rss.bartek.lol/mcp",
-                "supportedProtocolVersions": [
-                    "2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"
-                ],
-            }
-        ],
-    }
+    path = ROOT / "feeds-proxy" / "src" / "server-card.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def build_public_openapi() -> dict:

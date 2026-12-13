@@ -367,3 +367,18 @@ test("serves llms v2 discovery documents without a proxy target", async () => {
     assert.match(await response.text(), new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
 });
+
+test("proxy metadata never proxies a supplied target", async () => {
+  for (const path of ["/.well-known/api-catalog", "/openapi.json"]) {
+    const req = new Request("https://feeds.bartek.lol" + path + "?url=https://unused.example/");
+    const response = await worker.fetch(req);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("access-control-allow-origin"), "*");
+    const doc = await response.json();
+    if (path === "/openapi.json") {
+      assert.equal(doc.openapi, "3.1.0");
+      assert.ok(doc.paths["/thumbnail"].get);
+    } else assert.equal(doc.linkset[0]["service-desc"][0].href, "https://feeds.bartek.lol/openapi.json");
+    assert.equal((await worker.fetch(new Request(req, { method: "HEAD" }))).body, null);
+  }
+});
