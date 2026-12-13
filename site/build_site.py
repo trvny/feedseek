@@ -1012,6 +1012,15 @@ def build_index(feeds: list[dict], base: str) -> str:
     }}
     footer.site a {{ color: var(--accent-deep); text-decoration: none; }}
     footer.site a:hover {{ text-decoration: underline; }}
+    footer.site .google-favorites {{
+      display: inline-flex; align-items: center; gap: 7px; min-height: 36px;
+      padding: 4px 10px; border: 1px solid var(--ink-soft); border-radius: 4px;
+      color: var(--ink); line-height: 1.35;
+    }}
+    footer.site .google-favorites svg {{ flex: none; color: var(--accent-deep); }}
+    footer.site .google-favorites:hover {{ background: var(--paper-2); border-color: var(--accent-deep); text-decoration: none; }}
+    footer.site .google-favorites:focus-visible {{ outline: 2px solid var(--accent-deep); outline-offset: 3px; }}
+    @media (pointer: coarse) {{ footer.site .google-favorites {{ min-height: 44px; }} }}
 
     @media (max-width: 520px) {{
       .toolbar {{ flex-direction: column; align-items: stretch; }}
@@ -1053,6 +1062,7 @@ def build_index(feeds: list[dict], base: str) -> str:
       <span>Last build: {now}</span>
       <span>Source &amp; how it works · <a href="https://github.com/trvny/feedseek">github.com/trvny/feedseek</a></span>
       <span><a href="https://bartek.lol/">travny ↗</a></span>
+      <a class="google-favorites" href="https://www.google.com/preferences/favorites?q=rss.bartek.lol" rel="noreferrer"><svg aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3L12 17.4l-5.6 3 1.1-6.3L3 9.6l6.2-.9L12 3Z"/></svg><span>Add to favorites on Google</span></a>
     </footer>
   </main>
 
