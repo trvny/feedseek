@@ -38,6 +38,9 @@ class SourceTests(unittest.TestCase):
                         "/pl/newsroom/news/new/",
                         cloud.NEWS_URL + "new",
                         cloud.NEWS_URL + "old/",
+                        "/pl/newsroom/local_zone_launch_in_prague/",
+                        "/pl/ovhcloud-new-generation-advance-bare-metal-servers/",
+                        "https://other.example/pl/newsroom/news/new/",
                         "https://other.example/",
                         "/pl/newsroom/",
                     ],
@@ -47,7 +50,14 @@ class SourceTests(unittest.TestCase):
         )
         with patch.object(cloud, "get_html", return_value=html):
             rows = cloud.scrape_news({cloud.NEWS_URL + "old"})
-        self.assertEqual([r["link"] for r in rows], [cloud.NEWS_URL + "new/"])
+        self.assertEqual(
+            [r["link"] for r in rows],
+            [
+                cloud.NEWS_URL + "new/",
+                "https://corporate.ovhcloud.com/pl/newsroom/local_zone_launch_in_prague/",
+                "https://corporate.ovhcloud.com/pl/ovhcloud-new-generation-advance-bare-metal-servers/",
+            ],
+        )
         self.assertEqual(rows[0]["description"], "Detail")
 
     def test_changelog_release_links(self):

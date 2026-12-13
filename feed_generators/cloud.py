@@ -42,9 +42,11 @@ def _cards(known_links, url, selector, title_selector, summary_selector, label):
                 continue
         except ValueError:
             continue
-        if url == NEWS_URL and not (
-            link.startswith(NEWS_URL)
-            and parts.path.rstrip("/") != urlsplit(url).path.rstrip("/")
+        # Older news cards also link directly under /pl/ and /pl/newsroom/.
+        if url == NEWS_URL and (
+            parts.netloc != urlsplit(NEWS_URL).netloc
+            or not parts.path.startswith("/pl/")
+            or parts.path.rstrip("/") in {"/pl", "/pl/newsroom", "/pl/newsroom/news"}
         ):
             continue
         key = normalize_link(link)
