@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-120 Model Feeds.
+122 Model Feeds.
 
 ## Access
 
@@ -34,9 +34,11 @@
 | `baidubaike` | Baidu Baike 热搜词条 | [JSON](https://rss.bartek.lol/baidubaike.json) |
 | `beatport_top100` | Beatport Top 100 | [JSON](https://rss.bartek.lol/beatport_top100.json) |
 | `bethesda` | Bethesda News | [JSON](https://rss.bartek.lol/bethesda.json) |
+| `bsky` | bsky | [JSON](https://rss.bartek.lol/bsky.json) |
 | `canva` | Canva | [JSON](https://rss.bartek.lol/canva.json) |
 | `cheezburger` | Cheezburger Network | [JSON](https://rss.bartek.lol/cheezburger.json) |
 | `claude` | Claude | [JSON](https://rss.bartek.lol/claude.json) |
+| `cloud` | Cloud | [JSON](https://rss.bartek.lol/cloud.json) |
 | `cloudflare` | Cloudflare | [JSON](https://rss.bartek.lol/cloudflare.json) |
 | `czworka` | PR4 Czwórka | [JSON](https://rss.bartek.lol/czworka.json) |
 | `daily_digest` | Daily Digest | [JSON](https://rss.bartek.lol/daily_digest.json) |
