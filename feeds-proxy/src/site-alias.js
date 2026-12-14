@@ -4,7 +4,11 @@ const WEBMCP_SCRIPT_PATH = "/webmcp.js";
 export const UNCACHED_SITE_PATHS = new Set([...WEBSUB_PILOT_PATHS, WEBMCP_SCRIPT_PATH]);
 const PAGES = new URL("https://trvny.github.io/feedseek/");
 const READER_DISCOVERY = new Set(["/subscriptions.opml", "/model-feeds.json", "/index.md", "/llms.txt", "/llms-full.txt", "/reader/index.md"]);
-const XML_SITEMAPS = new Set(["/sitemap.xml", "/sitemap-atom.xml", "/sitemap-rss.xml"]);
+const CRAWL_DOCUMENTS = new Map([
+  ["/robots.txt", "text/plain"], ["/sitemap.txt", "text/plain"],
+  ["/sitemap.xml", "application/xml"], ["/sitemap-atom.xml", "application/xml"],
+  ["/sitemap-rss.xml", "application/xml"],
+]);
 const AGENT_DISCOVERY = new Map([
   ["/openapi.json", "application/json"],
   ["/.well-known/ard.json", "application/ard+json"],
@@ -24,22 +28,22 @@ export async function siteAliasResponse(request, fetchImpl = fetch) {
   }
 
   const alias = new URL(request.url);
-  if (alias.pathname === "/index.html" || alias.pathname === "/reader/index.html") {
-    alias.pathname = alias.pathname.slice(0, -"index.html".length);
+  if (["/index.html", "/reader", "/reader/index.html"].includes(alias.pathname)) {
+    alias.pathname = alias.pathname === "/index.html" ? "/" : "/reader/";
     return Response.redirect(alias.href, 301);
   }
   const source = new URL(PAGES);
   source.pathname += alias.pathname.slice(1);
   source.search = alias.search;
   const readerDiscovery = READER_DISCOVERY.has(alias.pathname);
-  const xmlSitemap = XML_SITEMAPS.has(alias.pathname);
+  const crawlMediaType = CRAWL_DOCUMENTS.get(alias.pathname);
   const agentMediaType = AGENT_DISCOVERY.get(alias.pathname);
   const uncached = UNCACHED_SITE_PATHS.has(alias.pathname);
   const cacheOptions = alias.pathname === WEBMCP_SCRIPT_PATH ? { cache: /** @type {const} */ ("no-store") }
     : uncached ? { cf: { cacheTtl: 0 } } : {};
   const headers = new Headers();
   // Full sitemap response to replace cached crawl headers.
-  for (const name of readerDiscovery || xmlSitemap || uncached || agentMediaType ? ["accept"] : REQUEST_HEADERS) {
+  for (const name of readerDiscovery || crawlMediaType || uncached || agentMediaType ? ["accept"] : REQUEST_HEADERS) {
     const value = request.headers.get(name);
     if (value !== null) headers.set(name, value);
   }
@@ -59,7 +63,11 @@ export async function siteAliasResponse(request, fetchImpl = fetch) {
     if (agentMediaType && alias.pathname === "/.well-known/api-catalog" && upstream.ok) {
       responseHeaders.append("link", '<https://rss.bartek.lol/.well-known/api-catalog>; rel="api-catalog"');
     }
-    if (xmlSitemap) {
+    if (crawlMediaType) {
+      if (upstream.ok) {
+        responseHeaders.set("content-type", `${crawlMediaType}; charset=utf-8`);
+        responseHeaders.delete("x-robots-tag");
+      }
       responseHeaders.delete("etag");
       responseHeaders.delete("last-modified");
       responseHeaders.delete("accept-ranges");

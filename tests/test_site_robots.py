@@ -90,9 +90,10 @@ class SiteRobotsTests(unittest.TestCase):
                 self.assertEqual(parsed.version, version)
                 self.assertEqual([entry.link for entry in parsed.entries], urls)
         robots = build_site.build_robots(base)
-        for name in ("sitemap.txt", "sitemap-atom.xml", "sitemap-rss.xml"):
-            self.assertIn(f"Sitemap: {base}{name}\n", robots)
-        self.assertNotIn("sitemap.json", robots)
+        self.assertEqual(
+            [line for line in robots.splitlines() if line.startswith("Sitemap:")],
+            [f"Sitemap: {base}sitemap.xml"],
+        )
 
     def test_directory_metadata_describes_curated_feeds_and_agent_access(self):
         """Check directory schema, feed links and agent discovery metadata."""

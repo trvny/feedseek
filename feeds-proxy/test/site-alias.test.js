@@ -54,8 +54,8 @@ test("preserves Pages canonicals and crawl directives", async () => {
   assert.equal(feed.headers.get("x-robots-tag"), "index");
 });
 
-test("passes through advertised sitemaps without adding noindex", async () => {
-  for (const name of ["sitemap.xml", "sitemap-atom.xml", "sitemap-rss.xml"]) {
+test("serves crawl documents with fresh validators and correct media types", async () => {
+  for (const name of ["robots.txt", "sitemap.txt", "sitemap.xml", "sitemap-atom.xml", "sitemap-rss.xml"]) {
     const request = new Request(`https://rss.bartek.lol/${name}`, {
       headers: {
         accept: "application/xml",
@@ -71,10 +71,12 @@ test("passes through advertised sitemaps without adding noindex", async () => {
           etag: '"cached"',
           "last-modified": "Fri, 20 Nov 2026 00:00:00 GMT",
           "accept-ranges": "bytes",
+          "x-robots-tag": "noindex",
         },
       });
     });
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), (name.endsWith(".txt") ? "text/plain" : "application/xml") + "; charset=utf-8");
     assert.equal(response.headers.get("x-robots-tag"), null, name);
     assert.equal(response.headers.get("etag"), null, name);
     assert.equal(response.headers.get("last-modified"), null, name);
@@ -84,7 +86,7 @@ test("passes through advertised sitemaps without adding noindex", async () => {
 });
 
 test("canonical HTML aliases redirect permanently without fetching Pages", async () => {
-  for (const [path, canonical] of [["/index.html", "/"], ["/reader/index.html", "/reader/"]]) {
+  for (const [path, canonical] of [["/index.html", "/"], ["/reader", "/reader/"], ["/reader/index.html", "/reader/"]]) {
     const response = await siteAliasResponse(new Request("https://rss.bartek.lol" + path + "?q=1"), async () => {
       assert.fail("HTML aliases must not reach Pages");
     });
@@ -94,10 +96,10 @@ test("canonical HTML aliases redirect permanently without fetching Pages", async
 });
 
 test("keeps Pages redirects on the alias and rejects unrelated destinations", async () => {
-  const request = new Request("https://rss.bartek.lol/reader?q=1", { method: "HEAD" });
-  const response = await siteAliasResponse(request, async () => Response.redirect("https://trvny.github.io/feedseek/reader/?q=1", 301));
+  const request = new Request("https://rss.bartek.lol/example?q=1", { method: "HEAD" });
+  const response = await siteAliasResponse(request, async () => Response.redirect("https://trvny.github.io/feedseek/example/?q=1", 301));
   assert.equal(response.status, 301);
-  assert.equal(response.headers.get("location"), "https://rss.bartek.lol/reader/?q=1");
+  assert.equal(response.headers.get("location"), "https://rss.bartek.lol/example/?q=1");
   assert.equal(await response.text(), "");
   const outside = await siteAliasResponse(request, async () => Response.redirect("https://trvny.github.io/elsewhere/"));
   assert.equal(outside.status, 502);
