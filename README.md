@@ -183,19 +183,19 @@ The Android reader/player for these feeds lives in **[travnie/kanarek](https://g
 ## 📰 Mini news
 
 <!--README_FEED:START-->
-- [Ex-Vikings DE Everson Griffen Told a Shorewood, Minn., Cop 'I Just Like to Compete,' Then Got Charged in an Alleged 100 MPH I-394 Hit-and-Run](https://sports.yahoo.com/nfl/articles/ex-vikings-everson-griffen-told-121200143.html)
-- [New York Giants vs. Seattle Seahawks: How to watch today's NFL game, plus TV channel and streaming info](https://sports.yahoo.com/nfl/article/new-york-giants-vs-seattle-seahawks-how-to-watch-todays-nfl-game-plus-tv-channel-and-streaming-info-121000303.html)
-- [UFC President Dana White promises to ‘wipe out’ Eddie Hearn following verbal clash](https://sports.yahoo.com/boxing/articles/ufc-president-dana-white-promises-121000964.html)
-- [2 Bears players fined by NFL for plays in Jaguars' game](https://sports.yahoo.com/nfl/articles/2-bears-players-fined-nfl-120617521.html)
-- [‘It Feels Horrible,’ ‘It Sucks — Donovan Mitchell Addresses Cavaliers Getting Booed off Home Floor Amid Frustrating 2–8 Run](https://sports.yahoo.com/nba/articles/feels-horrible-sucks-donovan-mitchell-120430557.html)
-- [Mauricio Pochettino told to exploit Manchester United fan fury to secure January transfer war chest](https://sports.yahoo.com/soccer/articles/mauricio-pochettino-told-exploit-manchester-120340153.html)
+- [Wojciech Balczun: W środę możliwy podpis pod umową z Foxconnem. W Jaworznie powstanie fabryka elektryków - netTG.pl](https://news.google.com/atom/articles/CBMiuwFBVV95cUxQVEFiZldhVWQyU2FtaW5wdGxkWUtNVjdrcTdUeUhLUUEtbDd3TFV1bVRKeTI4dFZsN0NuWTJHV2p0U0d4LTVMbzVFeV96bFotVXZxLUd3cTFuMmowekxtZ3ZtU1VadXhPMEMzUkYwemNhNWlabGFvUFhGYzRpVWM4ZmowVVVDNWJ5dDlKZ29WdXRWaEp2MlJiX1VwUjBuY2MyMmk5VFVzZVNENUNUdUp5MzRLTjg2UlVHLUhJ?oc=5)
+- [Wielkie starcie dwóch ogromnych filmów. Te megahity zobaczą miliony widzów](https://antyweb.pl/wielkie-starcie-dwoch-ogromnych-filmow-te-megahity-zobacza-miliony-widzow)
+- [Jarmark świąteczny w Krzeszowicach z wielką szopką na Rynku - Dziennik Polski](https://news.google.com/atom/articles/CBMijgJBVV95cUxNc00zWmpFSEZ2ZGpSVE5ZZmFFVlJoRmdid2t2MmdvT05STGpFdV9reEtsMHFET3RCOWlna1RvcC1MY1RGc2p2WXB3N1F3Q1ZuaHVwQVZvUDhIUkRMN2p3RzB3TWc3OEVyeVFJekNmOVZacFF4ZnpENUhWMkZDZzl6TG9wT25oRUxkbEs2LUF6YUpqeHVmLUgxTS1oZXpfbzIwMTlsVjlZVWpEU0VocVJxZmoxbU5mRzBudFBwZ2VxRmx1bXZ5NllBMEo0a2h5ZTZWby1BXzdGelVPZVhBTWNYa2VzZ0cya29hTTlUNkNEVXhINmFNeUJ4SHlra250cTc0NkVSTlljOWYtZTZUTXc?oc=5)
+- [Do gier, nauki i pracy. Jaki monitor Samsung pod choinkę?](https://antyweb.pl/do-gier-nauki-i-pracy-jaki-monitor-samsung-pod-choinke)
+- [W Oświęcimiu powstanie nowa hala lodowa. Podpisano umowę - LoveKraków.pl](https://news.google.com/atom/articles/CBMiiwFBVV95cUxNWTdqc196aVVNalUxRzZxZjdqSGYxV2NOVDdtWXJoYUQ5OW1VNmZkVGlaSW9MNjIzd1FfekJHSTJ5SGp1cmo3T193VTV1dGI3TXd5WDBWOWRYZEpta0NhZ0RMQlFJM0JCcWpIZV93UWc0X2E3M1ZxZkpWWnZEUWxpNWFqUmlEMDIyeHI4?oc=5)
+- [Dlaczego lepiej nie trzymać starego telefonu komórkowego latami w szufladzie](https://antyweb.pl/dlaczego-lepiej-nie-trzymac-starego-telefonu-komorkowego-latami-w-szufladzie)
 <!--README_FEED:END-->
 
 ## 💬 Quote from the drawer
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“Computers are good at following instructions, but not at reading your mind.”— Donald Knuth❞</i>
+<i>❝“Don’t document the problem, fix it.”— Atli Björgvin Oddsson❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
