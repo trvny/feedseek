@@ -72,3 +72,33 @@ class MetaAiSourcesTests(unittest.TestCase):
         with patch.object(meta, "fetch_text", return_value=None):
             self.assertEqual(meta.scrape_meta_ai_blog(set()), [])
             self.assertEqual(meta.scrape_muse_changelog(set()), [])
+
+    def test_muse_ai_blog_scraper(self):
+        html = """
+        <a href="/blog/">Blog</a>
+        <a href="/blog/introducing-muse-2">
+          <h3>Introducing Muse 2</h3>
+          <p>January 5, 2027</p>
+        </a>
+        <a href="/blog/new-features-january-2027-01-10">
+          <h3>New Features in January</h3>
+        </a>
+        <a href="/other-page"><h3>Not a blog post</h3></a>
+        """
+        with patch.object(meta, "fetch_text", return_value=html):
+            entries = meta.scrape_muse_ai_blog(set())
+        titles = [e["title"] for e in entries]
+        self.assertIn("Introducing Muse 2", titles)
+        self.assertIn("New Features in January", titles)
+        self.assertEqual(entries[0]["source"], "muse.ai Blog")
+        self.assertEqual(
+            entries[0]["link"], "https://muse.ai/blog/introducing-muse-2"
+        )
+
+    def test_muse_ai_blog_respects_known_links(self):
+        html = """
+        <a href="/blog/known-post"><h3>Known Muse Blog Post</h3></a>
+        """
+        with patch.object(meta, "fetch_text", return_value=html):
+            entries = meta.scrape_muse_ai_blog({"https://muse.ai/blog/known-post"})
+        self.assertEqual(entries, [])

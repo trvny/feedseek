@@ -26,6 +26,7 @@ GEFORCE_NEWS_URL = "https://www.nvidia.com/en-us/geforce/news/"
 GEFORCE_DRIVER_RESULTS_URL = (
     "https://www.nvidia.com/Download/processFind.aspx?dtcid=1&lang=en-us&lid=1"
 )
+NVIDIA_RESEARCH_URL = "https://www.nvidia.com/en-us/research/"
 _NVIDIA_BASE_URL = "https://www.nvidia.com"
 _MONTH_DATE = (
     r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
@@ -176,6 +177,74 @@ def scrape_geforce_driver_results(known_links):
     return parse_geforce_driver_results(html, known_links) if html else []
 
 
+_RESEARCH_PATH_RE = re.compile(r"^/en-us/research/[^/?#]+/?$")
+
+
+def parse_nvidia_research(html, known_links=None):
+    """Research area / publication cards under /en-us/research/."""
+    known = set(known_links or set())
+    soup = BeautifulSoup(html or "", "html.parser")
+    seen = set()
+    entries = []
+
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"].split("?", 1)[0].split("#", 1)[0]
+        if not _RESEARCH_PATH_RE.match(href):
+            continue
+        link = _absolute_nvidia_url(href).rstrip("/")
+        if link in known or link in seen:
+            continue
+
+        heading = anchor.find(["h1", "h2", "h3", "h4"])
+        title = (
+            heading.get_text(" ", strip=True)
+            if heading
+            else anchor.get_text(" ", strip=True)
+        )
+        title = re.sub(r"\s+", " ", title).strip()
+        if len(title) < 8:
+            continue
+
+        card = anchor.find_parent(["article", "li", "div"])
+        date = None
+        description = ""
+        if card is not None:
+            for _ in range(6):
+                if card is None or getattr(card, "name", None) in {"main", "body", "html"}:
+                    break
+                text = re.sub(r"\s+", " ", card.get_text(" ", strip=True)).strip()
+                match = _DATE_RE.search(text)
+                if match:
+                    date = parse_date(match.group(1))
+                    for paragraph in card.find_all("p"):
+                        value = re.sub(
+                            r"\s+", " ", paragraph.get_text(" ", strip=True)
+                        ).strip()
+                        if value and value != title and not _DATE_RE.fullmatch(value):
+                            description = value
+                            break
+                    break
+                card = card.parent
+
+        seen.add(link)
+        entries.append(
+            {
+                "title": sanitize_xml(title[:200]),
+                "link": link,
+                "date": date,
+                "description": sanitize_xml((description or title)[:500]),
+                "source": "NVIDIA Research",
+            }
+        )
+
+    return entries[:40]
+
+
+def scrape_nvidia_research(known_links):
+    html = get_html(NVIDIA_RESEARCH_URL)
+    return parse_nvidia_research(html, known_links) if html else []
+
+
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
@@ -190,12 +259,14 @@ def main(full=False):
         extra_scrapers=[
             scrape_geforce_driver_news,
             scrape_geforce_driver_results,
+            scrape_nvidia_research,
         ],
         max_entries=240,
         per_source_cap={
             "": 60,
             "GeForce Driver News": 40,
             "GeForce Driver Changelog": 50,
+            "NVIDIA Research": 40,
         },
         full=full,
     )

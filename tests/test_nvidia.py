@@ -94,6 +94,54 @@ class NvidiaTests(unittest.TestCase):
 
         self.assertEqual(nvidia.parse_geforce_driver_results(html, known), [])
 
+    def test_research_parser_extracts_publication_cards(self):
+        html = """
+        <main>
+          <article>
+            <a href="/en-us/research/robotics-foundation-models/">
+              <h3>Scaling Robotics Foundation Models</h3>
+            </a>
+            <p>July 15, 2026</p>
+            <p>How we trained general-purpose robot policies.</p>
+          </article>
+          <article>
+            <a href="/en-us/research/">
+              <h3>NVIDIA Research</h3>
+            </a>
+          </article>
+          <article>
+            <a href="/en-us/research/diffusion-transformers/">
+              <h3>Diffusion Transformers for Video</h3>
+            </a>
+          </article>
+        </main>
+        """
+
+        entries = nvidia.parse_nvidia_research(html)
+
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(
+            entries[0]["link"],
+            "https://www.nvidia.com/en-us/research/robotics-foundation-models",
+        )
+        self.assertEqual(entries[0]["source"], "NVIDIA Research")
+        self.assertEqual(
+            entries[0]["date"], datetime(2026, 7, 15, tzinfo=timezone.utc)
+        )
+        self.assertIn("general-purpose robot", entries[0]["description"])
+        self.assertEqual(
+            entries[1]["link"],
+            "https://www.nvidia.com/en-us/research/diffusion-transformers",
+        )
+        self.assertIsNone(entries[1]["date"])
+
+    def test_research_respects_known_links(self):
+        html = """
+        <a href="/en-us/research/robotics/"><h3>Robotics at NVIDIA</h3></a>
+        """
+        known = {"https://www.nvidia.com/en-us/research/robotics"}
+        self.assertEqual(nvidia.parse_nvidia_research(html, known), [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -458,6 +458,51 @@ def scrape_instagram_blog(known_links):
     return [e for e in raw if len([p for p in e["link"].split("/blog/")[-1].split("/") if p]) >= 2]
 
 
+MUSE_AI_BLOG_URL = "https://muse.ai/blog"
+
+
+def scrape_muse_ai_blog(known_links):
+    """muse.ai blog cards; links under /blog/<slug> with a date in the card."""
+    html = fetch_text(MUSE_AI_BLOG_URL)
+    if not html:
+        logger.warning("[muse.ai Blog] fetch failed -- skipping this source")
+        return []
+    soup = BeautifulSoup(html, "html.parser")
+    seen, entries = set(), []
+    for a in soup.find_all("a", href=True):
+        href = a["href"].split("?")[0].split("#")[0]
+        if not href.startswith("/blog/") or href == "/blog/":
+            continue
+        link = urljoin(MUSE_AI_BLOG_URL, href)
+        if link in seen or link in known_links:
+            continue
+        text = a.get_text(" ", strip=True)
+        if not text or text.lower() in ("read more", "learn more", "blog"):
+            continue
+        date_obj = None
+        m = _TEXT_DATE_RE.search(text)
+        if m:
+            date_obj = parse_date(m.group(1))
+            text = _TEXT_DATE_RE.sub("", text).strip(" \u2014-|\u00b7")
+        if date_obj is None:
+            mu = _URL_DATE_RE.search(href)
+            if mu:
+                date_obj = parse_date(f"{mu.group(1)}-{mu.group(2)}-{mu.group(3)}")
+        title = re.sub(r"\s+", " ", text).strip()
+        if len(title) < 12:
+            continue
+        seen.add(link)
+        entries.append({
+            "title": sanitize_xml(title[:200]),
+            "link": link,
+            "date": date_obj,
+            "description": sanitize_xml(title[:200]),
+            "source": "muse.ai Blog",
+        })
+    logger.info("[muse.ai Blog] scraped %s entries", len(entries))
+    return entries
+
+
 def collect_all():
     """Collect entries from every source. A failure in one source is logged and
     skipped so the others still contribute."""
@@ -476,7 +521,7 @@ def collect_all():
         except Exception as e:
             logger.warning("[%s] unexpected error: %s", label, e)
     for scraper in (scrape_devfb_blog, scrape_devmeta_blog, scrape_instagram_blog,
-                    scrape_meta_ai_blog, scrape_muse_changelog):
+                    scrape_meta_ai_blog, scrape_muse_changelog, scrape_muse_ai_blog):
         try:
             entries += scraper(known)
         except Exception as e:
