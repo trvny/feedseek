@@ -45,7 +45,7 @@ SITE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "feed_generators"))
 sys.path.insert(0, str(SITE_DIR))
 
-from sitemap_variants import SEARCH_VARIANTS, build_sitemap_variants  # noqa: E402
+from sitemap_variants import build_sitemap_variants  # noqa: E402
 
 from validate_feeds import validate_model_sidecar  # noqa: E402
 from models import (  # noqa: E402
@@ -1220,7 +1220,6 @@ def build_robots(base: str) -> str:
         "Content-Signal: ai-train=yes, search=yes, ai-input=yes\n"
         "Allow: /\n"
         f"Sitemap: {page_base}sitemap.xml\n"
-        + "".join(f"Sitemap: {page_base}{name}\n" for name in SEARCH_VARIANTS)
     )
 
 

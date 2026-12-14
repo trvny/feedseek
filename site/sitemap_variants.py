@@ -4,7 +4,6 @@ import html
 import json
 from datetime import datetime, timezone
 
-SEARCH_VARIANTS = ("sitemap.txt", "sitemap-atom.xml", "sitemap-rss.xml")
 XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>\n'
 
 
