@@ -1005,6 +1005,8 @@ def build_index(feeds: list[dict], base: str) -> str:
     .answer-guide h2 {{ margin: 14px 0 4px; font-size: 14px; }}
     .answer-guide p {{ margin: 0 0 12px; font-size: 13px; line-height: 1.6; color: var(--ink-soft); }}
     .answer-guide a {{ color: var(--accent-deep); }}
+    .answer-guide .opml-readers {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
+    .opml-readers img {{ display: block; }}
     footer.site {{
       margin-top: 56px; padding-top: 22px; border-top: 2px solid var(--ink);
       font-family: "IBM Plex Mono", monospace; font-size: 12.5px; color: var(--ink-soft);
@@ -1056,6 +1058,12 @@ def build_index(feeds: list[dict], base: str) -> str:
       <p>Use the <a href="model-feeds.json">complete JSON catalog</a> to find direct source URLs and full published Model Feed history; use the <a href="https://github.com/trvny/feedseek/blob/main/docs/agents.md">agent guide</a> for browser WebMCP and remote MCP search over recent entries. The <a href="llms.txt">LLM directory</a> lists all published feeds, not just the curated cards above.</p>
       <h2>How can I follow the feeds?</h2>
       <p>Use a feed URL with any compatible RSS/Atom reader, <a href="subscriptions.opml">import the OPML directory</a>, or open the <a href="reader/">browser Reader</a>. <a href="https://github.com/trvny/feedseek">See how Feedseek works</a>.</p>
+      <p class="opml-readers">
+        <span>OPML import in self-hosted readers</span>
+        <a href="https://freshrss.github.io/FreshRSS/en/users/04_Subscriptions.html#import"><img src="https://bartek.lol/badge/selfhst/freshrss.svg" alt="FreshRSS import guide" width="121" height="28" loading="lazy" referrerpolicy="no-referrer"></a>
+        <a href="https://miniflux.app/docs/migration.html#opml-import"><img src="https://bartek.lol/badge/selfhst/miniflux.svg" alt="Miniflux import guide" width="111" height="28" loading="lazy" referrerpolicy="no-referrer"></a>
+      </p>
+      <p>Icons by <a href="https://selfh.st/icons/">selfh.st</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · composed into badges.</p>
     </details>
 
     <footer class="site">
