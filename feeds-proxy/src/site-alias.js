@@ -28,8 +28,10 @@ export async function siteAliasResponse(request, fetchImpl = fetch) {
   }
 
   const alias = new URL(request.url);
-  if (["/index.html", "/reader", "/reader/index.html"].includes(alias.pathname)) {
-    alias.pathname = alias.pathname === "/index.html" ? "/" : "/reader/";
+  if (["/index.html", "/feedseek", "/feedseek/", "/reader", "/reader/index.html"].includes(alias.pathname)) {
+    // /feedseek/ is the GitHub Pages project path; on the alias host it is a
+    // dead URL that Search Console reports as the property's only 404.
+    alias.pathname = alias.pathname.startsWith("/reader") ? "/reader/" : "/";
     return Response.redirect(alias.href, 301);
   }
   const source = new URL(PAGES);

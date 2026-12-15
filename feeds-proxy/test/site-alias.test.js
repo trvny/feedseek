@@ -86,7 +86,7 @@ test("serves crawl documents with fresh validators and correct media types", asy
 });
 
 test("canonical HTML aliases redirect permanently without fetching Pages", async () => {
-  for (const [path, canonical] of [["/index.html", "/"], ["/reader", "/reader/"], ["/reader/index.html", "/reader/"]]) {
+  for (const [path, canonical] of [["/index.html", "/"], ["/feedseek", "/"], ["/feedseek/", "/"], ["/reader", "/reader/"], ["/reader/index.html", "/reader/"]]) {
     const response = await siteAliasResponse(new Request("https://rss.bartek.lol" + path + "?q=1"), async () => {
       assert.fail("HTML aliases must not reach Pages");
     });
