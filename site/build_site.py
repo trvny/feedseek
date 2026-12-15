@@ -791,6 +791,7 @@ def build_skill_index(skill_data: bytes) -> dict:
 
 
 def build_index(feeds: list[dict], base: str) -> str:
+    reader_badges = "https://cdn.jsdelivr.net/gh/travnie/.github@b4036fe93477223673ef8ecc0e5d66a00b677598/assets/badges"
     page_base = search_page_base(base)
     count = len(feeds)
     cards = "\n".join(render_card(f, base) for f in feeds)
@@ -1060,8 +1061,8 @@ def build_index(feeds: list[dict], base: str) -> str:
       <p>Use a feed URL with any compatible RSS/Atom reader, <a href="subscriptions.opml">import the OPML directory</a>, or open the <a href="reader/">browser Reader</a>. <a href="https://github.com/trvny/feedseek">See how Feedseek works</a>.</p>
       <p class="opml-readers">
         <span>OPML import in self-hosted readers</span>
-        <a href="https://freshrss.github.io/FreshRSS/en/users/04_Subscriptions.html#import"><img src="https://bartek.lol/badge/selfhst/freshrss.svg" alt="FreshRSS import guide" width="121" height="28" loading="lazy" referrerpolicy="no-referrer"></a>
-        <a href="https://miniflux.app/docs/migration.html#opml-import"><img src="https://bartek.lol/badge/selfhst/miniflux.svg" alt="Miniflux import guide" width="111" height="28" loading="lazy" referrerpolicy="no-referrer"></a>
+        <a href="https://freshrss.github.io/FreshRSS/en/users/04_Subscriptions.html#import"><img src="{reader_badges}/selfhst-freshrss.svg" alt="FreshRSS import guide" width="121" height="28" loading="lazy" referrerpolicy="no-referrer"></a>
+        <a href="https://miniflux.app/docs/migration.html#opml-import"><img src="{reader_badges}/selfhst-miniflux.svg" alt="Miniflux import guide" width="111" height="28" loading="lazy" referrerpolicy="no-referrer"></a>
       </p>
       <p>Icons by <a href="https://selfh.st/icons/">selfh.st</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · composed into badges.</p>
     </details>
