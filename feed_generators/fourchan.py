@@ -43,14 +43,6 @@ NSFW_BOARDS = [
     ("b", "/b/ Random [NSFW]"),
     ("gif", "/gif/ Adult GIF [NSFW]"),
     ("s", "/s/ Sexy Beautiful Women [NSFW]"),
-    ("hc", "/hc/ Hardcore [NSFW]"),
-    ("h", "/h/ Hentai [NSFW]"),
-    ("e", "/e/ Ecchi [NSFW]"),
-    ("u", "/u/ Yuri [NSFW]"),
-    ("y", "/y/ Yaoi [NSFW]"),
-    ("d", "/d/ Hentai Alternative [NSFW]"),
-    ("aco", "/aco/ Adult Cartoons [NSFW]"),
-    ("hm", "/hm/ Handsome Men [NSFW]"),
 ]
 NSFW_BOARD_CODES = frozenset(board for board, _ in NSFW_BOARDS)
 BOARDS = WORKSAFE_BOARDS + NSFW_BOARDS

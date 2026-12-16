@@ -12,7 +12,7 @@ import fourchan  # noqa: E402
 class FourchanCapTests(unittest.TestCase):
     def test_curated_nsfw_boards_are_admitted_and_visible_in_docs(self):
         self.assertIn("b", fourchan.NSFW_BOARD_CODES)
-        self.assertIn("h", fourchan.NSFW_BOARD_CODES)
+        self.assertIn("s", fourchan.NSFW_BOARD_CODES)
         self.assertIn("gif", fourchan.NSFW_BOARD_CODES)
         self.assertTrue(fourchan.NSFW_BOARD_CODES)
         self.assertEqual(len(set(board for board, _ in fourchan.BOARDS)), len(fourchan.BOARDS))
@@ -21,7 +21,7 @@ class FourchanCapTests(unittest.TestCase):
                 if board in fourchan.NSFW_BOARD_CODES)
         )
         sources = fourchan.doc_sources()
-        self.assertTrue(any(label.startswith("/h/") for label, _ in sources))
+        self.assertTrue(any(label.startswith("/s/") for label, _ in sources))
         self.assertTrue(all(fourchan.BOARDS_BASE in url for _, url in sources))
 
     def test_nsfw_threads_are_labelled_and_still_text_only(self):
@@ -35,9 +35,9 @@ class FourchanCapTests(unittest.TestCase):
         with patch.object(fourchan.requests, "get", return_value=response), patch.object(
             fourchan.time, "sleep"
         ):
-            entries = fourchan.scrape_board("h", "/h/ Hentai [NSFW]", set())
+            entries = fourchan.scrape_board("s", "/s/ Sexy Beautiful Women [NSFW]", set())
         self.assertEqual(len(entries), 1)
-        self.assertTrue(entries[0]["title"].startswith("[NSFW] /h/"))
+        self.assertTrue(entries[0]["title"].startswith("[NSFW] /s/"))
         self.assertEqual(entries[0]["description"], "Body with markup")
         self.assertNotIn("<img", entries[0]["description"])
         self.assertTrue(fourchan._keep_allowed_source(entries[0]))
