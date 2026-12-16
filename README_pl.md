@@ -64,19 +64,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [Wojciech Balczun: W środę możliwy podpis pod umową z Foxconnem. W Jaworznie powstanie fabryka elektryków - netTG.pl](https://news.google.com/atom/articles/CBMiuwFBVV95cUxQVEFiZldhVWQyU2FtaW5wdGxkWUtNVjdrcTdUeUhLUUEtbDd3TFV1bVRKeTI4dFZsN0NuWTJHV2p0U0d4LTVMbzVFeV96bFotVXZxLUd3cTFuMmowekxtZ3ZtU1VadXhPMEMzUkYwemNhNWlabGFvUFhGYzRpVWM4ZmowVVVDNWJ5dDlKZ29WdXRWaEp2MlJiX1VwUjBuY2MyMmk5VFVzZVNENUNUdUp5MzRLTjg2UlVHLUhJ?oc=5)
-- [Wielkie starcie dwóch ogromnych filmów. Te megahity zobaczą miliony widzów](https://antyweb.pl/wielkie-starcie-dwoch-ogromnych-filmow-te-megahity-zobacza-miliony-widzow)
-- [Jarmark świąteczny w Krzeszowicach z wielką szopką na Rynku - Dziennik Polski](https://news.google.com/atom/articles/CBMijgJBVV95cUxNc00zWmpFSEZ2ZGpSVE5ZZmFFVlJoRmdid2t2MmdvT05STGpFdV9reEtsMHFET3RCOWlna1RvcC1MY1RGc2p2WXB3N1F3Q1ZuaHVwQVZvUDhIUkRMN2p3RzB3TWc3OEVyeVFJekNmOVZacFF4ZnpENUhWMkZDZzl6TG9wT25oRUxkbEs2LUF6YUpqeHVmLUgxTS1oZXpfbzIwMTlsVjlZVWpEU0VocVJxZmoxbU5mRzBudFBwZ2VxRmx1bXZ5NllBMEo0a2h5ZTZWby1BXzdGelVPZVhBTWNYa2VzZ0cya29hTTlUNkNEVXhINmFNeUJ4SHlra250cTc0NkVSTlljOWYtZTZUTXc?oc=5)
-- [Do gier, nauki i pracy. Jaki monitor Samsung pod choinkę?](https://antyweb.pl/do-gier-nauki-i-pracy-jaki-monitor-samsung-pod-choinke)
-- [W Oświęcimiu powstanie nowa hala lodowa. Podpisano umowę - LoveKraków.pl](https://news.google.com/atom/articles/CBMiiwFBVV95cUxNWTdqc196aVVNalUxRzZxZjdqSGYxV2NOVDdtWXJoYUQ5OW1VNmZkVGlaSW9MNjIzd1FfekJHSTJ5SGp1cmo3T193VTV1dGI3TXd5WDBWOWRYZEpta0NhZ0RMQlFJM0JCcWpIZV93UWc0X2E3M1ZxZkpWWnZEUWxpNWFqUmlEMDIyeHI4?oc=5)
-- [Dlaczego lepiej nie trzymać starego telefonu komórkowego latami w szufladzie](https://antyweb.pl/dlaczego-lepiej-nie-trzymac-starego-telefonu-komorkowego-latami-w-szufladzie)
+- [International Institutions and Declining American Structural Power](https://carnegieendowment.org/research/2026/12/international-institutions-and-declining-american-structural-power)
+- [Biegnij do Action po świetny gadżet za grosze. Będzie hitem sprzedaży](https://antyweb.pl/biegnij-do-action-po-swietny-gadzet-za-grosze-bedzie-hitem-sprzedazy)
+- [„Bezpieczna Granica” – podsumowanie wspólnych działań i dalsza współpraca - Przegląd Olkuski](https://news.google.com/atom/articles/CBMinAFBVV95cUxOb0R6N3ZoXzNlTnpWQlo1QXZfelpjYkhvNTlyZngwRk51c1JvdjNyWGdtcF82dnhOUmVPNXlwdGNZN0tiYVBEV0Y2OXRBei1zR2lLS2xOQmFmRXZVMllNTUJiV0ZkSlFnWnVBTFpfSzZ1eGY0Vk9MbE5hMmtZZnVPM3NYVC1fODV1eWo1WjBpNU8xcXYtdUZFaXZHSmY?oc=5)
+- [Microsoft gasi światło. Relikt przeszłości bez dalszego wsparcia](https://antyweb.pl/microsoft-gasi-swiatlo-relikt-przeszlosci-bez-dalszego-wsparcia)
+- [Bieruńska drogówka zabezpieczała „MotoMikołaje 2026” w Lędzinach - Komenda Powiatowa Policji w Bieruniu](https://news.google.com/atom/articles/CBMiygFBVV95cUxNNEpQc0J4aE9ZeFBZaGlmRV9HbFZKN25oZmtLOHV1dTdBNmRVRXhwbDI1cy01c0Mxc2pQbjRUVDVkaVE2eVk3RDM5YzRyaE5oRlVDYkdQUzJnZUg4SnM3NHNuUWFZQnRKQVBkMmI5RUpjU2laVm85ZkJjeVdtNGlOMklxTVZ1cVQwUlRLd3dLaHF2aTlZNllVcmRjUnhhamE3QXdWLXRZUDRhLV9vVC05QW4wSmRkLUpZLXIzYlVfTWViZGlNREMzcXV3?oc=5)
+- [Kolejny zakaz alkoholu w Polsce? W Sejmie szykuje się polityczny przełom - Radio Zet](https://news.google.com/atom/articles/CBMirgFBVV95cUxOMXpVdy1yWUZQSEZfZkdzaTFfZ1N3NFc3Mlk3eHhGMXNvOGo1N1FOTmdTd2ZIbkxJMGZBUm52RU5aUTdKTGg4ZGhCajV3VjlaRnhtc2dudFhxTGRRYk9naWZ6VTM0TzdqS183VG0tTS1QVC1mNl9TNk5YS2FyNUNYd0FfQlBLM0ozcldBVm5tUDNmd3JIYU9qbTQtNGJobmI5SV9Ha3Q4QUI3Z0hIU3c?oc=5)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“Don’t document the problem, fix it.”— Atli Björgvin Oddsson❞</i>
+<i>❝When I had money everyone called me brother. — Proverb❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
