@@ -23,6 +23,7 @@ class NewAnthropicClaudeSourcesTests(unittest.TestCase):
         rss = [url for _, url in claude.RSS_SOURCES]
         for url in (
             "https://claude.dev/rss.xml",
+            "https://claude.com/changelog/rss.xml",
             "https://claude.com/docs/cowork/changelog/rss.xml",
             "https://claude.com/docs/claude-science/changelog/rss.xml",
             "https://claude.com/docs/third-party/claude-desktop/configuration-changelog/rss.xml",

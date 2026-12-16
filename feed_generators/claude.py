@@ -7,6 +7,7 @@ written to ``feeds/feed_claude.xml``:
 
     - Claude Blog                 https://claude.com/blog
     - Claude Changelog            https://claude.com/changelog              (HTML)
+                                   https://claude.com/changelog/rss.xml      (native RSS)
     - Claude Cowork / Science / Desktop configuration changelogs            (native RSS)
     - Claude Developer            https://claude.dev/rss.xml                 (native RSS)
     - Claude Code                  https://code.claude.com/docs/en/whats-new/rss.xml   (native RSS)
@@ -68,8 +69,11 @@ CLAUDE_BLOG_BASE = "https://claude.com"
 
 # Both Claude Code RSS sources fold under one "Claude Code" category. Each item
 # keeps its own distinct title (e.g. "Week 22" vs "2.1.160") and link, so they
-# stay separate entries; only the category label is shared.
+# stay separate entries; only the category label is shared. The changelog RSS
+# shares the "Claude Changelog" label with the HTML scrape; permalink links
+# dedupe by link, so the two never double-post.
 RSS_SOURCES = [
+    (CHANGELOG_LABEL, "https://claude.com/changelog/rss.xml"),
     ("Claude Developer", "https://claude.dev/rss.xml"),
     ("Claude Code", "https://code.claude.com/docs/en/whats-new/rss.xml"),
     ("Claude Code", "https://code.claude.com/docs/en/changelog/rss.xml"),
