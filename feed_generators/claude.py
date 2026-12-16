@@ -6,8 +6,7 @@ Aggregates the various Claude product update sources into one **Atom** feed
 written to ``feeds/feed_claude.xml``:
 
     - Claude Blog                 https://claude.com/blog
-    - Claude Changelog            https://claude.com/changelog              (HTML)
-                                   https://claude.com/changelog/rss.xml      (native RSS)
+    - Claude Changelog            https://claude.com/changelog/rss.xml      (native RSS)
     - Claude Cowork / Science / Desktop configuration changelogs            (native RSS)
     - Claude Developer            https://claude.dev/rss.xml                 (native RSS)
     - Claude Code                  https://code.claude.com/docs/en/whats-new/rss.xml   (native RSS)
@@ -63,15 +62,12 @@ FEED_NAME = "claude"
 BLOG_URL = "https://claude.com/blog"
 
 CLAUDE_BLOG_LISTING = "https://claude.com/blog"
-CLAUDE_CHANGELOG = "https://claude.com/changelog"
 CHANGELOG_LABEL = "Claude Changelog"
 CLAUDE_BLOG_BASE = "https://claude.com"
 
 # Both Claude Code RSS sources fold under one "Claude Code" category. Each item
 # keeps its own distinct title (e.g. "Week 22" vs "2.1.160") and link, so they
-# stay separate entries; only the category label is shared. The changelog RSS
-# shares the "Claude Changelog" label with the HTML scrape; permalink links
-# dedupe by link, so the two never double-post.
+# stay separate entries; only the category label is shared.
 RSS_SOURCES = [
     (CHANGELOG_LABEL, "https://claude.com/changelog/rss.xml"),
     ("Claude Developer", "https://claude.dev/rss.xml"),
@@ -206,54 +202,6 @@ def scrape_claude_blog(known_links):
             "source": "Claude Blog",
         })
         logger.info("  [Claude Blog] %s", title)
-    return entries
-
-
-# --------------------------------------------------------------------------- #
-# Claude product changelog (static HTML; one <article> per post)
-# --------------------------------------------------------------------------- #
-
-
-def scrape_claude_changelog(known_links):
-    """Each <article> carries a date, an <h2> title linking /changelog/<slug> and a summary."""
-    entries = []
-    try:
-        soup = BeautifulSoup(fetch_page(CLAUDE_CHANGELOG), "html.parser")
-    except Exception as e:
-        logger.warning("Could not fetch %s: %s", CLAUDE_CHANGELOG, e)
-        return entries
-
-    seen = set()
-    for article in soup.find_all("article"):
-        a = article.find("a", href=re.compile(r"^/changelog/[^/?#]+"))
-        if not a:
-            continue
-        link = CLAUDE_BLOG_BASE + a["href"]
-        if link in seen:
-            continue
-        seen.add(link)
-        if link in known_links:
-            continue
-        heading = article.find(["h2", "h3"])
-        title = sanitize_xml((heading or a).get_text(" ", strip=True))
-        title = title or title_from_slug(a["href"])
-        text = article.get_text(" ", strip=True)
-        m = DATE_RE.search(text)
-        date_obj = parse_date(m.group(1)) if m else None
-        summary = ""
-        para = article.find("p")
-        if para:
-            summary = sanitize_xml(para.get_text(" ", strip=True))[:500]
-        entries.append({
-            "title": title,
-            "link": link,
-            "date": date_obj,
-            "description": summary or title,
-            "source": CHANGELOG_LABEL,
-        })
-        logger.info("  [%s] %s", CHANGELOG_LABEL, title)
-    if not seen:
-        logger.warning("Claude changelog yielded no posts: %s", CLAUDE_CHANGELOG)
     return entries
 
 
@@ -456,8 +404,6 @@ def scrape_all(known_links):
     new_entries = []
     logger.info("Scraping Claude Blog ...")
     new_entries += scrape_claude_blog(known_links)
-    logger.info("Scraping %s ...", CHANGELOG_LABEL)
-    new_entries += scrape_claude_changelog(known_links)
     for label, url in RSS_SOURCES:
         logger.info("Scraping %s ...", label)
         new_entries += scrape_rss(label, url, known_links)

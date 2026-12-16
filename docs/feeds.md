@@ -56,7 +56,7 @@ and skips the undated featured cards.
 The `claude` aggregate includes the official
 [claude.dev developer blog](https://claude.dev/) via its native
 [`rss.xml`](https://claude.dev/rss.xml), alongside Claude product, Code and
-Platform updates, the [product changelog](https://claude.com/changelog) (HTML) and the
+Platform updates, the [product changelog](https://claude.com/changelog/rss.xml) (native RSS) and the
 Cowork, Claude Science and Claude Desktop configuration changelog RSS feeds. The Mintlify
 changelog feeds carry entry bodies only in `content:encoded`, which the collector reads
 when `<description>` is missing. Already-seen article URLs are ignored via the existing
