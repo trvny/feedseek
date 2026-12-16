@@ -203,10 +203,10 @@ Upstream source links for each generated feed. Source lists come from the genera
 `claude` · [XML](https://rss.bartek.lol/claude.xml) · [JSON](https://rss.bartek.lol/claude.json)
 
 - ![](https://www.google.com/s2/favicons?domain=claude.com&sz=16) Blog — <https://claude.com/blog>
+- ![](https://www.google.com/s2/favicons?domain=claude.com&sz=16) Claude Changelog — <https://claude.com/changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=claude.com&sz=16) Claude Cowork — <https://claude.com/docs/cowork/changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=claude.com&sz=16) Claude Desktop configuration — <https://claude.com/docs/third-party/claude-desktop/configuration-changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=claude.com&sz=16) Claude Science — <https://claude.com/docs/claude-science/changelog/rss.xml>
-- ![](https://www.google.com/s2/favicons?domain=claude.com&sz=16) Claude changelog — <https://claude.com/changelog>
 - ![](https://www.google.com/s2/favicons?domain=platform.claude.com&sz=16) platform.claude.com (system-prompts) — <https://platform.claude.com/docs/en/release-notes/system-prompts>
 - ![](https://www.google.com/s2/favicons?domain=platform.claude.com&sz=16) platform.claude.com — <https://platform.claude.com/docs/en/release-notes/system-prompts.md>
 - ![](https://www.google.com/s2/favicons?domain=code.claude.com&sz=16) Claude Code — <https://code.claude.com/docs/en/whats-new/rss.xml>
