@@ -570,7 +570,6 @@ def merge_entries(
 
 FAVICON_PROXY_ORIGIN = "https://feeds.bartek.lol/favicon"
 LEGACY_FAVICON_PROXY_ORIGINS = (
-    "https://feeds.trfny.com/favicon",
     "https://feeds-proxy.travny.workers.dev/favicon",
 )
 

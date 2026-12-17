@@ -140,7 +140,7 @@ class SiteFaviconTests(unittest.TestCase):
             "https://feeds.example/",
         )
 
-        self.assertIn('href="reader/?feed=test.xml"', card)
+        self.assertIn('href="reader/#feed=test.xml"', card)
         marker = 'data-fallbacks="'
         start = card.index(marker) + len(marker)
         encoded = card[start : card.index('"', start)]
@@ -308,11 +308,10 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertIn('href="https://rss.bartek.lol/index.md"', index)
         reader = build_site.build_reader_html(base)
         self.assertIn('rel="canonical" href="https://rss.bartek.lol/reader/"', reader)
-        self.assertLess(reader.index('id="legacyReaderNotice"'), reader.index('id="list"'))
         self.assertIn('id="legacyReaderRecovery"', reader)
         for rendered in (index, reader):
-            self.assertIn('location.origin !== "https://trvny.github.io"', rendered)
-            self.assertIn("location.replace(", rendered)
+            # GitHub Pages stays a working fallback; canonical link only, no redirect.
+            self.assertNotIn("location.replace(", rendered)
         self.assertIn('property="og:url" content="https://rss.bartek.lol/reader/"', reader)
         self.assertIn('"url":"https://rss.bartek.lol/reader/"', reader)
         robots = build_site.build_robots(base)
@@ -342,7 +341,7 @@ class SiteFaviconTests(unittest.TestCase):
         rendered = build_site.build_reader_html("https://feedseek.pages.dev/")
         self.assertIn("https://feedseek.pages.dev/reader/", rendered)
         self.assertIn('rel="canonical" href="https://feedseek.pages.dev/reader/"', rendered)
-        self.assertIn('href="https://trvny.github.io/feedseek/reader/?legacy=1"', rendered)
+        self.assertIn('href="https://trvny.github.io/feedseek/reader/"', rendered)
 
     def test_index_advertises_llms_alternate(self):
         rendered = build_site.build_index([], "https://feeds.example/")
@@ -355,7 +354,6 @@ class SiteFaviconTests(unittest.TestCase):
         rendered = build_site.build_sitemap("https://trvny.github.io/feedseek/")
         self.assertIn("<loc>https://rss.bartek.lol/</loc>", rendered)
         self.assertIn("<loc>https://rss.bartek.lol/reader/</loc>", rendered)
-        self.assertNotIn("https://trfny.com/", rendered)
 
     def test_website_schema_uses_durable_hub_identity(self):
         """Use the hub's published schema identities."""
@@ -363,7 +361,6 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertIn("https://bartek.lol/#creator", rendered)
         self.assertIn("https://bartek.lol/#website", rendered)
         self.assertIn('href="https://bartek.lol/"', rendered)
-        self.assertNotIn('href="https://trfny.com/"', rendered)
 
     def test_directory_explains_feeds_without_javascript(self):
         """Keep the directory guide available without scripts."""

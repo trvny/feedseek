@@ -121,7 +121,7 @@ class WeatherFeedTests(unittest.TestCase):
             weather._redirect_target(weather.SOURCE_URL, "https://example.com/feed.atom")
         )
         self.assertIsNone(
-            weather._redirect_target(weather.SOURCE_URL, "http://weather.trfny.com/feed.atom")
+            weather._redirect_target(weather.SOURCE_URL, "http://weather.travny.workers.dev/feed.atom")
         )
 
     def test_main_keeps_last_good_output_on_empty_source(self):

@@ -349,7 +349,7 @@ test("answers preflight and rejects non-GET methods", async () => {
 
 
 test("supports HEAD for public discovery documents", async () => {
-  const response = await worker.fetch(new Request("https://feeds.trfny.com/llms-full.txt", { method: "HEAD" }));
+  const response = await worker.fetch(new Request("https://feeds.bartek.lol/llms-full.txt", { method: "HEAD" }));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "text/plain; charset=utf-8");
   assert.equal(await response.text(), "");
@@ -362,7 +362,7 @@ test("serves llms v2 discovery documents without a proxy target", async () => {
     ["/llms-full.txt", "# Feedseek fetch proxy full documentation"],
     ["/robots.txt", "Disallow: /"],
   ]) {
-    const response = await worker.fetch(new Request(`https://feeds.trfny.com${path}`));
+    const response = await worker.fetch(new Request(`https://feeds.bartek.lol${path}`));
     assert.equal(response.status, 200);
     assert.match(await response.text(), new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }

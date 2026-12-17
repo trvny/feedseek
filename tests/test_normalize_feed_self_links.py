@@ -171,7 +171,7 @@ class NormalizeFeedSelfLinksTests(unittest.TestCase):
 
     def test_preserves_managed_icon_domain_override_across_normalization(self):
         for origin in (
-            "https://feeds.trfny.com/favicon",
+            "https://feeds-proxy.travny.workers.dev/favicon",
             FAVICON_PROXY_ORIGIN,
         ):
             with self.subTest(origin=origin), tempfile.TemporaryDirectory() as tmp:
@@ -218,8 +218,8 @@ class NormalizeFeedSelfLinksTests(unittest.TestCase):
   <id>https://ubuntu.com/blog</id>
   <title>Ubuntu</title>
   <link href="https://ubuntu.com/blog" rel="alternate"/>
-  <icon>https://feeds.trfny.com/favicon?domain=ubuntu.com&amp;sz=64</icon>
-  <logo>https://feeds.trfny.com/favicon?domain=ubuntu.com&amp;sz=256</logo>
+  <icon>https://feeds-proxy.travny.workers.dev/favicon?domain=ubuntu.com&amp;sz=64</icon>
+  <logo>https://feeds-proxy.travny.workers.dev/favicon?domain=ubuntu.com&amp;sz=256</logo>
 </feed>
 """,
                 encoding="utf-8",
@@ -230,7 +230,7 @@ class NormalizeFeedSelfLinksTests(unittest.TestCase):
             first = feed.read_text(encoding="utf-8")
             self.assertIn("xmlns:webfeeds=", first)
             self.assertIn(f"{FAVICON_PROXY_ORIGIN}?", first)
-            self.assertNotIn("https://feeds.trfny.com/favicon?", first)
+            self.assertNotIn("https://feeds-proxy.travny.workers.dev/favicon?", first)
             self.assertIn("<webfeeds:icon>", first)
             self.assertIn("<webfeeds:logo>", first)
 
@@ -245,10 +245,10 @@ class NormalizeFeedSelfLinksTests(unittest.TestCase):
             sidecar = feeds_dir / "feed_weather.json"
             feed.write_text(
                 """<feed xmlns="http://www.w3.org/2005/Atom">
-  <id>https://weather.trfny.com/</id>
+  <id>https://weather.bartek.lol/</id>
   <title>Weather</title>
-  <link href="https://weather.trfny.com/" rel="alternate"/>
-  <icon>https://weather.trfny.com/favicon.ico</icon>
+  <link href="https://weather.bartek.lol/" rel="alternate"/>
+  <icon>https://weather.bartek.lol/favicon.ico</icon>
 </feed>
 """,
                 encoding="utf-8",
@@ -258,8 +258,8 @@ class NormalizeFeedSelfLinksTests(unittest.TestCase):
                     {
                         "version": "https://jsonfeed.org/version/1.1",
                         "title": "Weather",
-                        "favicon": "https://weather.trfny.com/favicon.ico",
-                        "icon": "https://weather.trfny.com/favicon.ico",
+                        "favicon": "https://weather.bartek.lol/favicon.ico",
+                        "icon": "https://weather.bartek.lol/favicon.ico",
                         "items": [
                             {
                                 "id": "tag:weather,2026:entry",

@@ -81,10 +81,16 @@ function makeFav(iconUrl, siteUrl){
 
 // ── feed parsing ───────────────────────────
 const $ = s => document.querySelector(s);
-const linkedName = new URL(location.href || document.baseURI).searchParams.get('feed');
+// Directory links use #feed=; ?feed= stays readable for old bookmarks.
+const linkParams = value => new URLSearchParams(String(value).replace(/^[?#]/,''));
 const canonicalFeed = window.FeedseekReaderCache.canonicalFeedUrl;
-let linkedFeed = /^[A-Za-z0-9_-]+\.xml$/.test(linkedName || '')
-  ? canonicalFeed(new URL('../' + linkedName, document.baseURI).href) : null;
+function readLinkedFeed(){
+  const url = new URL(location.href || document.baseURI);
+  const name = linkParams(url.hash).get('feed') || url.searchParams.get('feed');
+  return /^[A-Za-z0-9_-]+\.xml$/.test(name || '')
+    ? canonicalFeed(new URL('../' + name, document.baseURI).href) : null;
+}
+let linkedFeed = readLinkedFeed();
 let ITEMS = [], FILTER = null, FAILED = [], SOURCES = [], LOADED = 0, FEEDS = [];
 let visibleCount = PAGE_SIZE;
 let STATUS_ERROR = '', activeRun = null, runVersion = 0;
@@ -565,6 +571,7 @@ document.addEventListener('click',e=>{
         linkedFeed=null;
         const url=new URL(location.href);
         url.searchParams.delete('feed');
+        if(linkParams(url.hash).has('feed')) url.hash='';
         history.replaceState(history.state,'',url.href);
       }
       FILTER=next; visibleCount=PAGE_SIZE; render();
@@ -577,6 +584,11 @@ document.addEventListener('click',e=>{
     visibleCount+=PAGE_SIZE; render();
     document.querySelectorAll('#list .item')[before]?.focus();
   }
+});
+window.addEventListener?.('hashchange',()=>{
+  const next=readLinkedFeed();
+  if(next===linkedFeed) return;
+  linkedFeed=next; FILTER=null; visibleCount=PAGE_SIZE; render();
 });
 $('#refresh').onclick=()=>void run();
 $('#sourceSearch').oninput=filterSourceChips;
@@ -672,7 +684,6 @@ $('#save').onclick=()=>{
 
 // ── init ──────────────────────────
 const startupPromise=(async()=>{
-  if(await globalThis.FeedseekCanonicalRedirect) return;
   const items=await window.FeedseekReaderCache.load();
   if(items.length){ ITEMS=items; render(); }
   await run();

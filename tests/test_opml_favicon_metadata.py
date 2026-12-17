@@ -14,14 +14,14 @@ class OpmlFaviconMetadataTests(unittest.TestCase):
                 "title": "Example",
                 "filename": "feed_example.xml",
                 "source": "https://example.com/news",
-                "icon": "https://feeds.trfny.com/favicon?domain=example.com&sz=64",
+                "icon": "https://feeds-proxy.travny.workers.dev/favicon?domain=example.com&sz=64",
             }
         ]
 
         rendered = build_opml(feeds, "https://trvny.github.io/feedseek/")
 
         escaped = (
-            "https://feeds.trfny.com/favicon?domain=example.com&amp;sz=64"
+            "https://feeds-proxy.travny.workers.dev/favicon?domain=example.com&amp;sz=64"
         )
         self.assertIn(f'icon="{escaped}"', rendered)
         self.assertIn(f'favicon="{escaped}"', rendered)
