@@ -64,19 +64,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [International Institutions and Declining American Structural Power](https://carnegieendowment.org/research/2026/12/international-institutions-and-declining-american-structural-power)
-- [Biegnij do Action po świetny gadżet za grosze. Będzie hitem sprzedaży](https://antyweb.pl/biegnij-do-action-po-swietny-gadzet-za-grosze-bedzie-hitem-sprzedazy)
-- [„Bezpieczna Granica” – podsumowanie wspólnych działań i dalsza współpraca - Przegląd Olkuski](https://news.google.com/atom/articles/CBMinAFBVV95cUxOb0R6N3ZoXzNlTnpWQlo1QXZfelpjYkhvNTlyZngwRk51c1JvdjNyWGdtcF82dnhOUmVPNXlwdGNZN0tiYVBEV0Y2OXRBei1zR2lLS2xOQmFmRXZVMllNTUJiV0ZkSlFnWnVBTFpfSzZ1eGY0Vk9MbE5hMmtZZnVPM3NYVC1fODV1eWo1WjBpNU8xcXYtdUZFaXZHSmY?oc=5)
-- [Microsoft gasi światło. Relikt przeszłości bez dalszego wsparcia](https://antyweb.pl/microsoft-gasi-swiatlo-relikt-przeszlosci-bez-dalszego-wsparcia)
-- [Bieruńska drogówka zabezpieczała „MotoMikołaje 2026” w Lędzinach - Komenda Powiatowa Policji w Bieruniu](https://news.google.com/atom/articles/CBMiygFBVV95cUxNNEpQc0J4aE9ZeFBZaGlmRV9HbFZKN25oZmtLOHV1dTdBNmRVRXhwbDI1cy01c0Mxc2pQbjRUVDVkaVE2eVk3RDM5YzRyaE5oRlVDYkdQUzJnZUg4SnM3NHNuUWFZQnRKQVBkMmI5RUpjU2laVm85ZkJjeVdtNGlOMklxTVZ1cVQwUlRLd3dLaHF2aTlZNllVcmRjUnhhamE3QXdWLXRZUDRhLV9vVC05QW4wSmRkLUpZLXIzYlVfTWViZGlNREMzcXV3?oc=5)
-- [Kolejny zakaz alkoholu w Polsce? W Sejmie szykuje się polityczny przełom - Radio Zet](https://news.google.com/atom/articles/CBMirgFBVV95cUxOMXpVdy1yWUZQSEZfZkdzaTFfZ1N3NFc3Mlk3eHhGMXNvOGo1N1FOTmdTd2ZIbkxJMGZBUm52RU5aUTdKTGg4ZGhCajV3VjlaRnhtc2dudFhxTGRRYk9naWZ6VTM0TzdqS183VG0tTS1QVC1mNl9TNk5YS2FyNUNYd0FfQlBLM0ozcldBVm5tUDNmd3JIYU9qbTQtNGJobmI5SV9Ha3Q4QUI3Z0hIU3c?oc=5)
+- [Miliardowa inwestycja Samsunga. Powstaną fabryki najważniejszych komponentów](https://antyweb.pl/miliardowa-inwestycja-samsunga-powstana-fabryki-najwazniejszych-komponentow)
+- [Czy smartwatch naprawdę wykrywa bezdech senny? Naukowcy już to sprawdzili](https://antyweb.pl/czy-smartwatch-naprawde-wykrywa-bezdech-senny-naukowcy-juz-to-sprawdzili)
+- [cursor/plugins](https://github.com/cursor/plugins)
+- [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything)
+- [Był skreślony, a teraz notuje wielki powrót w filmie Nienasycony. Tego aktora znają wszyscy](https://antyweb.pl/byl-skreslony-i-anulowany-a-teraz-notuje-wielki-powrot-tego-aktora-znaja-wszyscy)
+- [AI’s best case scenario is wildly unpopular](https://www.transformernews.ai/p/ais-best-case-scenario-is-unpopular-utopia-dystopia-democracy)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝When I had money everyone called me brother. — Proverb❞</i>
+<i>❝In a relationship, you need somebody who's going to call you out, not somebody who's going to let everything slide. You need somebody who doesn't want to live without you, but can. Not somebody that is dependent, but somebody who is stronger with you. A relationship is two people, not one — Elizabeth Olsen❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
