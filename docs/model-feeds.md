@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-122 Model Feeds.
+123 Model Feeds.
 
 ## Access
 
@@ -50,6 +50,7 @@
 | `download-soundtracks` | Download Soundtracks | [JSON](https://rss.bartek.lol/download-soundtracks.json) |
 | `dwutygodnik` | Dwutygodnik | [JSON](https://rss.bartek.lol/dwutygodnik.json) |
 | `ea` | Electronic Arts | [JSON](https://rss.bartek.lol/ea.json) |
+| `elevenlabs` | ElevenLabs | [JSON](https://rss.bartek.lol/elevenlabs.json) |
 | `esa` | ESA | [JSON](https://rss.bartek.lol/esa.json) |
 | `euronews` | Euronews | [JSON](https://rss.bartek.lol/euronews.json) |
 | `europa` | Europa | [JSON](https://rss.bartek.lol/europa.json) |
