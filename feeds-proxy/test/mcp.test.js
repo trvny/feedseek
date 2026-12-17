@@ -8,7 +8,7 @@ import { htmlToText, legacyTextToText, mcpResponse, parseWhen, recentEntries } f
 
 const call = (method, params = {}, id = 1, protocol = "2026-07-28", headers = {}, query = "") =>
   mcpResponse(
-    new Request(`https://feeds.trfny.com/mcp${query}`, {
+    new Request(`https://feeds.bartek.lol/mcp${query}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -211,7 +211,7 @@ test("supports modern server discovery", async () => {
 
 test("checks modern request metadata and allows the standard browser preflight headers", async () => {
   const origin = "https://example.com";
-  const options = await mcpResponse(new Request("https://feeds.trfny.com/mcp", {
+  const options = await mcpResponse(new Request("https://feeds.bartek.lol/mcp", {
     method: "OPTIONS", headers: { origin },
   }));
   assert.equal(options.status, 204);
@@ -571,14 +571,14 @@ test("tool errors are model-visible and preflight permits POST", async () => {
     await call("tools/call", { name: "fetch", arguments: { id: "nope" } })
   ).json();
   assert.equal(malformed.result.isError, true);
-  const options = await mcpResponse(new Request("https://feeds.trfny.com/mcp", { method: "OPTIONS" }));
+  const options = await mcpResponse(new Request("https://feeds.bartek.lol/mcp", { method: "OPTIONS" }));
   assert.equal(options.status, 204);
   assert.match(options.headers.get("access-control-allow-methods"), /POST/);
 });
 
 test("notifications are accepted without a JSON-RPC response body", async () => {
   for (const protocol of ["", "2026-07-28"]) {
-    const response = await mcpResponse(new Request("https://feeds.trfny.com/mcp", {
+    const response = await mcpResponse(new Request("https://feeds.bartek.lol/mcp", {
       method: "POST",
       headers: {
         "content-type": "application/json",

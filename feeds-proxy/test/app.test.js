@@ -5,7 +5,7 @@ import { unstable_readConfig } from "wrangler";
 
 import app from "../src/app.js";
 
-const challengeUrl = "https://feeds.trfny.com/.well-known/openai-apps-challenge";
+const challengeUrl = "https://feeds.bartek.lol/.well-known/openai-apps-challenge";
 
 test("serves the OpenAI domain verification token as plain text", async () => {
   const response = await app.fetch(new Request(challengeUrl), {

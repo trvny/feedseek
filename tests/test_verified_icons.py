@@ -41,7 +41,7 @@ class ManagedIconTests(unittest.TestCase):
         from utils import _managed_explicit_icon
 
         legacy = (
-            "https://feeds.trfny.com/favicon?domain=wykop.pl&sz=64"
+            "https://feeds-proxy.travny.workers.dev/favicon?domain=wykop.pl&sz=64"
             "&provider=duckduckgo&url=https%3A%2F%2Fwykop.pl%2Ffavicon.png"
         )
         migrated = _managed_explicit_icon("https://wykop.pl/", legacy)
@@ -49,14 +49,14 @@ class ManagedIconTests(unittest.TestCase):
         self.assertTrue(migrated.startswith(FAVICON_PROXY_ORIGIN))
         self.assertEqual(query["url"], ["https://wykop.pl/favicon.png"])
         self.assertEqual(query["provider"], ["duckduckgo"])
-        self.assertNotIn("feeds.trfny.com", query["url"][0])
+        self.assertNotIn("feeds-proxy.travny.workers.dev", query["url"][0])
 
     def test_legacy_managed_icon_preserves_override_domain(self):
         """Keep the requested domain across host migration."""
         from utils import _managed_explicit_icon
 
         icon = (
-            "https://feeds.trfny.com/favicon?domain=en.wikiquote.org"
+            "https://feeds-proxy.travny.workers.dev/favicon?domain=en.wikiquote.org"
             "&sz=64&provider=duckduckgo"
         )
         migrated = _managed_explicit_icon(

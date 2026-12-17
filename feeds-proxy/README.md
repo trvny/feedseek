@@ -33,12 +33,10 @@ npm run deploy
 ```
 
 Live proxy: `https://feeds.bartek.lol`. MCP: `https://rss.bartek.lol/mcp`.
-The `feeds.trfny.com` compatibility alias remains protected. Direct
-`workers.dev` access is disabled to prevent bypassing the zone WAF.
+Direct `workers.dev` access is disabled to prevent bypassing the zone WAF.
 Edge rate limit: 30 requests per 10s per IP/colo across the Feedseek hosts
-within each zone; mitigates bursts, not a hard account-wide quota.
-Cloudflare dashboard: WAF → Rate limiting rules, `Feedseek edge request guard`
-(bartek.lol) and `Legacy Feedseek edge request guard` (trfny.com).
+within the zone; mitigates bursts, not a hard account-wide quota.
+Cloudflare dashboard: WAF → Rate limiting rules, `Feedseek edge request guard`.
 Directory and Reader favicon probes share the protected-host request pacer
 with feed requests: 500ms between starts per tab. Preload within 200px of the
 viewport, including scroll/resize fallback without IntersectionObserver. Only

@@ -143,7 +143,7 @@ test("reader favicon candidates prefer explicit feed assets, then managed resolv
 test("reader favicon candidates move legacy managed icons to protected proxy URL", () => {
   const window = makeContext(() => Promise.resolve(new Response("ok")));
   const { faviconCandidates } = window.FeedseekReaderUtils;
-  const managed = "https://feeds.trfny.com/favicon?domain=jbzd.com.pl&sz=64";
+  const managed = "https://feeds-proxy.travny.workers.dev/favicon?domain=jbzd.com.pl&sz=64";
 
   const candidates = Array.from(faviconCandidates(
     managed,
@@ -154,21 +154,22 @@ test("reader favicon candidates move legacy managed icons to protected proxy URL
   assert.match(candidates[0], /^https:\/\/feeds\.bartek\.lol\/favicon\?/);
   assert.match(candidates[0], /domain=jbzd\.com\.pl/);
   assert.match(candidates[0], /sz=32/);
-  assert.equal(candidates[1], managed);
+  assert.ok(!candidates.includes(managed));
 });
 
 test("managed favicon migration preserves explicit asset and provider", () => {
   const window = makeContext(() => Promise.resolve(new Response("ok")));
   const { faviconCandidates } = window.FeedseekReaderUtils;
-  const legacy = "https://feeds.trfny.com/favicon?domain=wykop.pl&sz=64&provider=duckduckgo&url=https%3A%2F%2Fwykop.pl%2Ffavicon.png";
-  const [migrated, fallback] = faviconCandidates(legacy, "https://wykop.pl/", 32);
+  const legacy = "https://feeds-proxy.travny.workers.dev/favicon?domain=wykop.pl&sz=64&provider=duckduckgo&url=https%3A%2F%2Fwykop.pl%2Ffavicon.png";
+  const candidates = Array.from(faviconCandidates(legacy, "https://wykop.pl/", 32));
+  const [migrated] = candidates;
   const url = new URL(migrated);
   assert.equal(url.origin, "https://feeds.bartek.lol");
   assert.equal(url.searchParams.get("url"), "https://wykop.pl/favicon.png");
   assert.equal(url.searchParams.get("provider"), "duckduckgo");
   assert.equal(url.searchParams.get("domain"), "wykop.pl");
   assert.equal(url.searchParams.get("sz"), "32");
-  assert.equal(fallback, legacy);
+  assert.ok(!candidates.includes(legacy));
 
   const noSite = faviconCandidates(legacy, "", 32);
   assert.equal(new URL(noSite[0]).searchParams.get("domain"), "wykop.pl");
@@ -178,7 +179,6 @@ test("managed favicon domain override wins over the feed homepage", () => {
   const window = makeContext(() => Promise.resolve(new Response("ok")));
   const { faviconCandidates } = window.FeedseekReaderUtils;
   const origins = [
-    "https://feeds.trfny.com/favicon",
     "https://feeds.bartek.lol/favicon",
     "https://feeds-proxy.travny.workers.dev/favicon",
   ];

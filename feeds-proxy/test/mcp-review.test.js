@@ -8,7 +8,7 @@ const opaqueId = `${revision}.openai:dGFnOmV4YW1wbGU`;
 
 const call = (params) =>
   mcpResponse(
-    new Request("https://feeds.trfny.com/mcp", {
+    new Request("https://feeds.bartek.lol/mcp", {
       method: "POST",
       headers: {
         "content-type": "application/json",

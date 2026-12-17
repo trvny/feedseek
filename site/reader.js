@@ -81,7 +81,10 @@ function makeFav(iconUrl, siteUrl){
 
 // ── feed parsing ───────────────────────────
 const $ = s => document.querySelector(s);
-const linkedName = new URL(location.href || document.baseURI).searchParams.get('feed');
+// Directory links use #feed=; ?feed= stays readable for old bookmarks.
+const linkParams = value => new URLSearchParams(String(value).replace(/^[?#]/,''));
+const pageUrl = new URL(location.href || document.baseURI);
+const linkedName = linkParams(pageUrl.hash).get('feed') || pageUrl.searchParams.get('feed');
 const canonicalFeed = window.FeedseekReaderCache.canonicalFeedUrl;
 let linkedFeed = /^[A-Za-z0-9_-]+\.xml$/.test(linkedName || '')
   ? canonicalFeed(new URL('../' + linkedName, document.baseURI).href) : null;
@@ -565,6 +568,7 @@ document.addEventListener('click',e=>{
         linkedFeed=null;
         const url=new URL(location.href);
         url.searchParams.delete('feed');
+        if(linkParams(url.hash).has('feed')) url.hash='';
         history.replaceState(history.state,'',url.href);
       }
       FILTER=next; visibleCount=PAGE_SIZE; render();
@@ -672,7 +676,6 @@ $('#save').onclick=()=>{
 
 // ── init ──────────────────────────
 const startupPromise=(async()=>{
-  if(await globalThis.FeedseekCanonicalRedirect) return;
   const items=await window.FeedseekReaderCache.load();
   if(items.length){ ITEMS=items; render(); }
   await run();

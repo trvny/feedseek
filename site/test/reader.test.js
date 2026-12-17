@@ -51,7 +51,7 @@ async function makeReader(feeds, entries, snapshotQuota = Infinity, initialStora
   ).join("")}</body></opml>`;
   const window = { fetch: async () => new Response(opml) };
   const context = vm.createContext({
-    document, window, URL, Request, TextDecoder, AbortController, setTimeout, clearTimeout, console,
+    document, window, URL, URLSearchParams, Request, TextDecoder, AbortController, setTimeout, clearTimeout, console,
     location: { origin: "https://reader.test", href: `https://reader.test/reader/${search}` },
     localStorage: {
       getItem: key => storage.get(key) ?? null,
@@ -666,6 +666,18 @@ test("directory deep link opens the requested source and All clears it", async (
   r.filter("All");
   assert.equal(r.articles().length, 5);
   assert.equal(r.context.location.href, "https://reader.test/reader/?legacy=1#test");
+});
+
+test("fragment deep link opens the requested source and All clears it", async () => {
+  const { feeds, entries } = fixture([2, 3]);
+  const oldUrl = feeds[0].xmlUrl;
+  feeds[0].xmlUrl = "https://reader.test/0.xml";
+  entries.set(feeds[0].xmlUrl, entries.get(oldUrl).map(i => ({...i, feedUrl: feeds[0].xmlUrl})));
+  const r = await makeReader(feeds, entries, Infinity, null, "#feed=0.xml");
+  assert.equal(r.articles().length, 2);
+  r.filter("All");
+  assert.equal(r.articles().length, 5);
+  assert.equal(r.context.location.href, "https://reader.test/reader/");
 });
 
 test("missing linked source does not silently show unrelated articles", async () => {

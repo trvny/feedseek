@@ -18,7 +18,7 @@
     const icon = httpUrl(iconUrl);
     const site = httpUrl(siteUrl);
     const isManagedResolver = icon?.pathname === "/favicon"
-      && [RETIRED_PROXY_HOST, "feeds.bartek.lol", "feeds.trfny.com"].includes(icon.hostname);
+      && [RETIRED_PROXY_HOST, "feeds.bartek.lol"].includes(icon.hostname);
     const domain = (isManagedResolver ? icon.searchParams.get("domain") : null)
       || site?.hostname || icon?.hostname || "";
     if (!domain) return icon ? [icon.href] : [];
@@ -282,7 +282,7 @@
   }
 
   const pace = createRequestPacer();
-  const guardedHosts = new Set(["rss.bartek.lol", "feeds.bartek.lol", "feeds.trfny.com"]);
+  const guardedHosts = new Set(["rss.bartek.lol", "feeds.bartek.lol"]);
 
   /** Share the zone budget between catalog, local feeds and proxied feeds. */
   async function waitForFeedRequest(input, signal) {
