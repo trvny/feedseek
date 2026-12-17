@@ -83,11 +83,14 @@ function makeFav(iconUrl, siteUrl){
 const $ = s => document.querySelector(s);
 // Directory links use #feed=; ?feed= stays readable for old bookmarks.
 const linkParams = value => new URLSearchParams(String(value).replace(/^[?#]/,''));
-const pageUrl = new URL(location.href || document.baseURI);
-const linkedName = linkParams(pageUrl.hash).get('feed') || pageUrl.searchParams.get('feed');
 const canonicalFeed = window.FeedseekReaderCache.canonicalFeedUrl;
-let linkedFeed = /^[A-Za-z0-9_-]+\.xml$/.test(linkedName || '')
-  ? canonicalFeed(new URL('../' + linkedName, document.baseURI).href) : null;
+function readLinkedFeed(){
+  const url = new URL(location.href || document.baseURI);
+  const name = linkParams(url.hash).get('feed') || url.searchParams.get('feed');
+  return /^[A-Za-z0-9_-]+\.xml$/.test(name || '')
+    ? canonicalFeed(new URL('../' + name, document.baseURI).href) : null;
+}
+let linkedFeed = readLinkedFeed();
 let ITEMS = [], FILTER = null, FAILED = [], SOURCES = [], LOADED = 0, FEEDS = [];
 let visibleCount = PAGE_SIZE;
 let STATUS_ERROR = '', activeRun = null, runVersion = 0;
@@ -581,6 +584,11 @@ document.addEventListener('click',e=>{
     visibleCount+=PAGE_SIZE; render();
     document.querySelectorAll('#list .item')[before]?.focus();
   }
+});
+window.addEventListener?.('hashchange',()=>{
+  const next=readLinkedFeed();
+  if(next===linkedFeed) return;
+  linkedFeed=next; FILTER=null; visibleCount=PAGE_SIZE; render();
 });
 $('#refresh').onclick=()=>void run();
 $('#sourceSearch').oninput=filterSourceChips;

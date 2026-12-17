@@ -49,7 +49,10 @@ async function makeReader(feeds, entries, snapshotQuota = Infinity, initialStora
   const opml = `<opml><body>${feeds.map(f =>
     `<outline title="${f.title}" xmlUrl="${f.xmlUrl}"/>`
   ).join("")}</body></opml>`;
-  const window = { fetch: async () => new Response(opml) };
+  const window = {
+    fetch: async () => new Response(opml),
+    addEventListener: (name, handler) => { listeners[name] = handler; },
+  };
   const context = vm.createContext({
     document, window, URL, URLSearchParams, Request, TextDecoder, AbortController, setTimeout, clearTimeout, console,
     location: { origin: "https://reader.test", href: `https://reader.test/reader/${search}` },
@@ -81,7 +84,7 @@ async function makeReader(feeds, entries, snapshotQuota = Infinity, initialStora
     if (source === "All") chip.dataset.all = "true";
     click(chip);
   };
-  return { context, storage, nodes, articles, click, filter, nativeLoadFeed };
+  return { context, storage, nodes, articles, click, filter, nativeLoadFeed, listeners };
 }
 
 function fixture(counts) {
@@ -678,6 +681,27 @@ test("fragment deep link opens the requested source and All clears it", async ()
   r.filter("All");
   assert.equal(r.articles().length, 5);
   assert.equal(r.context.location.href, "https://reader.test/reader/");
+});
+
+test("fragment changes switch the source in an open reader", async () => {
+  const { feeds, entries } = fixture([2, 3]);
+  feeds.forEach((feed, index) => {
+    const items = entries.get(feed.xmlUrl);
+    feed.xmlUrl = `https://reader.test/${index}.xml`;
+    entries.set(feed.xmlUrl, items.map(i => ({...i, feedUrl: feed.xmlUrl})));
+  });
+  const r = await makeReader(feeds, entries, Infinity, null, "#feed=0.xml");
+  const go = hash => {
+    r.context.location.href = "https://reader.test/reader/" + hash;
+    r.listeners.hashchange();
+  };
+  assert.equal(r.articles().length, 2);
+  go("#feed=1.xml");
+  assert.equal(r.articles().length, 3);
+  go("");
+  assert.equal(r.articles().length, 5);
+  go("#feed=0.xml");
+  assert.equal(r.articles().length, 2);
 });
 
 test("missing linked source does not silently show unrelated articles", async () => {
