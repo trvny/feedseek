@@ -4,6 +4,8 @@ const WEBMCP_SCRIPT_PATH = "/webmcp.js";
 export const UNCACHED_SITE_PATHS = new Set([...WEBSUB_PILOT_PATHS, WEBMCP_SCRIPT_PATH]);
 const PAGES = new URL("https://trvny.github.io/feedseek/");
 const READER_DISCOVERY = new Set(["/subscriptions.opml", "/model-feeds.json", "/index.md", "/llms.txt", "/llms-full.txt", "/reader/index.md"]);
+// Markdown twins point at their HTML page; same content, one indexable URL.
+const MARKDOWN_CANONICAL = new Map([["/index.md", "/"], ["/reader/index.md", "/reader/"]]);
 const CRAWL_DOCUMENTS = new Map([
   ["/robots.txt", "text/plain"], ["/sitemap.txt", "text/plain"],
   ["/sitemap.xml", "application/xml"], ["/sitemap-atom.xml", "application/xml"],
@@ -64,6 +66,10 @@ export async function siteAliasResponse(request, fetchImpl = fetch) {
     }
     if (agentMediaType && alias.pathname === "/.well-known/api-catalog" && upstream.ok) {
       responseHeaders.append("link", '<https://rss.bartek.lol/.well-known/api-catalog>; rel="api-catalog"');
+    }
+    const canonicalPath = MARKDOWN_CANONICAL.get(alias.pathname);
+    if (canonicalPath && upstream.ok) {
+      responseHeaders.append("link", `<https://${SITE_ALIAS_HOST}${canonicalPath}>; rel="canonical"`);
     }
     if (crawlMediaType) {
       if (upstream.ok) {
