@@ -184,19 +184,19 @@ The Android reader/player for these feeds lives in **[travnie/kanarek](https://g
 ## 📰 Mini news
 
 <!--README_FEED:START-->
-- [Miliardowa inwestycja Samsunga. Powstaną fabryki najważniejszych komponentów](https://antyweb.pl/miliardowa-inwestycja-samsunga-powstana-fabryki-najwazniejszych-komponentow)
-- [Czy smartwatch naprawdę wykrywa bezdech senny? Naukowcy już to sprawdzili](https://antyweb.pl/czy-smartwatch-naprawde-wykrywa-bezdech-senny-naukowcy-juz-to-sprawdzili)
-- [cursor/plugins](https://github.com/cursor/plugins)
-- [HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything)
-- [Był skreślony, a teraz notuje wielki powrót w filmie Nienasycony. Tego aktora znają wszyscy](https://antyweb.pl/byl-skreslony-i-anulowany-a-teraz-notuje-wielki-powrot-tego-aktora-znaja-wszyscy)
-- [AI’s best case scenario is wildly unpopular](https://www.transformernews.ai/p/ais-best-case-scenario-is-unpopular-utopia-dystopia-democracy)
+- [Aktualności i wiadomości \* Zabrze, Chorzów, Bytom - dwakwadranse.pl](https://news.google.com/atom/articles/CBMiyAFBVV95cUxQOHNfRVB6cnd0T01ZRktuRG4wbFlGRHA3SWx3S1BCQ3RUVFF6bUU3bGU2Mms2RHcwcVowS3BYMUtHckxfQXdjbF9jRzR0TTRkQjZjeXVqdFNUQ0Znd1J0VzFxVFFlbEJ6V1Q2bzJWdGNVQmRFeXdlaHVjSkVRSW02cUFxQ1E2eTc1SGhwTTA2NXFWWFc4cGRScm8zeVMwTG1lNkFHRzBZR2xUd2FIb3JoeFh6eXdibnlnTzJmLWpBaEY2cVQ5T2Vzbw?oc=5)
+- [NFL playoff picture Week 15: 49ers look to strengthen grip on NFC's No. 1 seed](https://sports.yahoo.com/nfl/articles/nfl-playoff-picture-week-15-222522072.html)
+- [49ers nightmare playoff scenario with 4 weeks left in 2026 NFL regular season](https://sports.yahoo.com/nfl/articles/49ers-nightmare-playoff-scenario-4-222455482.html)
+- [Chargers get major reinforcement ahead of 'Thursday Night Football' clash vs. 49ers](https://sports.yahoo.com/nfl/articles/chargers-major-reinforcement-ahead-thursday-222447051.html)
+- [Everton drawn against Manchester City in Carabao Cup Semi Finals](https://sports.yahoo.com/soccer/articles/everton-drawn-against-manchester-city-222440037.html)
+- [Luka Doncic Jokes He ‘Put Words in JJ Redick’s Mind’ on Key Late-Game Call](https://sports.yahoo.com/nba/articles/luka-doncic-jokes-put-words-222408345.html)
 <!--README_FEED:END-->
 
 ## 💬 Quote from the drawer
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝In a relationship, you need somebody who's going to call you out, not somebody who's going to let everything slide. You need somebody who doesn't want to live without you, but can. Not somebody that is dependent, but somebody who is stronger with you. A relationship is two people, not one — Elizabeth Olsen❞</i>
+<i>❝There was a time when AMD and Intel CPUs used the same socket (Socket 7) and could run on the same motherboard.❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
