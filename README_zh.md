@@ -63,19 +63,19 @@ Feed 列表会持续变化，因此中文 README 不复制整张动态表。完�
 ## 📰 小新闻
 
 <!--README_FEED:START-->
-- [Aktualności i wiadomości \* Zabrze, Chorzów, Bytom - dwakwadranse.pl](https://news.google.com/atom/articles/CBMiyAFBVV95cUxQOHNfRVB6cnd0T01ZRktuRG4wbFlGRHA3SWx3S1BCQ3RUVFF6bUU3bGU2Mms2RHcwcVowS3BYMUtHckxfQXdjbF9jRzR0TTRkQjZjeXVqdFNUQ0Znd1J0VzFxVFFlbEJ6V1Q2bzJWdGNVQmRFeXdlaHVjSkVRSW02cUFxQ1E2eTc1SGhwTTA2NXFWWFc4cGRScm8zeVMwTG1lNkFHRzBZR2xUd2FIb3JoeFh6eXdibnlnTzJmLWpBaEY2cVQ5T2Vzbw?oc=5)
-- [NFL playoff picture Week 15: 49ers look to strengthen grip on NFC's No. 1 seed](https://sports.yahoo.com/nfl/articles/nfl-playoff-picture-week-15-222522072.html)
-- [49ers nightmare playoff scenario with 4 weeks left in 2026 NFL regular season](https://sports.yahoo.com/nfl/articles/49ers-nightmare-playoff-scenario-4-222455482.html)
-- [Chargers get major reinforcement ahead of 'Thursday Night Football' clash vs. 49ers](https://sports.yahoo.com/nfl/articles/chargers-major-reinforcement-ahead-thursday-222447051.html)
-- [Everton drawn against Manchester City in Carabao Cup Semi Finals](https://sports.yahoo.com/soccer/articles/everton-drawn-against-manchester-city-222440037.html)
-- [Luka Doncic Jokes He ‘Put Words in JJ Redick’s Mind’ on Key Late-Game Call](https://sports.yahoo.com/nba/articles/luka-doncic-jokes-put-words-222408345.html)
+- [The Missing Fiancée | Post Mortem](https://www.cbsnews.com/video/121926-48-hours-post-mortem-episode-9/)
+- [Rada Powiatu uchwaliła budżet na 2027 rok - Przegląd Olkuski](https://news.google.com/atom/articles/CBMiekFVX3lxTE9CRlZXcnJKX3NuVi1XSHFDdW5OQURsOUtsMEtBT3RrOFRpNW9JNXlBTzFCMUpKV3RRYldBUFk1cmtOeHdXTjVmTmt0bEVTMHZXbUxvcDkxaXI3YzYzX2tDQm0tVnV3LWxMWDZ2SDlXUFRwVEtmSUZmeW9B?oc=5)
+- [Koszmar przed hipermarketem. Ranna babcia i dwuletnia wnuczka - Fakt](https://news.google.com/atom/articles/CBMixAFBVV95cUxQTWRhX0VyRm45Z3hJY3lLOUkwY0QxZXZkUkJCRDJTSjJ6Qm1xa3N1NmhaemNfNmZoWTF6ZzhQd05zQTFOdXZNdnVYY2lTaGZzbDVvNXBCeXg3TGtqZ3NSNTMwRTNLYjBoZEN4LUZQNjBIcjBLWDJYRVdUaHF6bHZPa29XWUhNcDhXQlJGMGMycTZlYTlhdEgzZm84c0JvWWF2dmVzNUkxZ3hiQlk4Q3BaUERYbHNTZGNfdnRRMlp3UkRTMFRQ?oc=5)
+- [Oświęcim. Samochód przygniótł 55-latkę i jej dwuletnią wnuczkę na parkingu przed hipermarketem - Radio Kraków](https://news.google.com/atom/articles/CBMizgFBVV95cUxQNWxNalRSUGxEcXBFNkFsSGNLS3VaNldMNF9TRHBtVjhueGRwcWQxSzNVcE5ZODJKRVNaUG1fUmFENm1xRVBhSDZQZHFNSWtwTEF0ZW9kR2NidUZmWFpsdkV5dUlRRXBaZ0NJSWtlTXFnWHF4d29pT05BbW1MOWZaVWpHWHpMV2ctekUwX001LVJxa0JieUhIU3JZdzJtbk5US2YtQVRwZGhaLVNkTGwwLU5OVEpnb3VvZjhFb25IclFBVTZUQmRlalhPRjI1Zw?oc=5)
+- [These Android apps can stop video playback when you accidentally fall asleep](https://www.engadget.com/2345269/android-apps-stop-video-playback-sleep/)
+- [Trump Family’s Emirati Business Partner Accused of Getting a Leg Up in Fight for Venezuelan Gold Mine](https://www.wsj.com/world/americas/trump-familys-emirati-business-partner-accused-of-getting-a-leg-up-in-fight-for-venezuelan-gold-mine-1acad80e)
 <!--README_FEED:END-->
 
 ## 💬 抽屉里的引语
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝There was a time when AMD and Intel CPUs used the same socket (Socket 7) and could run on the same motherboard.❞</i>
+<i>❝The Space Shuttle never flew on new year’s day or eve because its computers couldn’t handle a year rollover.❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
