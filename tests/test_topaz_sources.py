@@ -175,6 +175,57 @@ class TopazSourceTests(unittest.TestCase):
         with patch.object(topaz, "get_html", return_value=None):
             self.assertEqual(topaz.scrape_topaz_news(frozenset()), [])
 
+    def test_news_scraper_skips_undatable_entries_for_retry(self):
+        # Article fetch fails and the card carries no inline date: the entry
+        # must be skipped (not stamped with a fabricated fallback date) so a
+        # later run retries the lookup.
+        mapping = {topaz.NEWS_URL: NEWS_INDEX_HTML}  # no article pages mapped
+        with patch.object(topaz, "get_html", side_effect=fake_get_html(mapping)):
+            entries = topaz.scrape_topaz_news(frozenset())
+        self.assertEqual(entries, [])
+
+    def test_news_scraper_uses_inline_card_date_when_fetch_fails(self):
+        html = """
+        <div class="v25-medium-news">
+          <img class="v25-medium-news-image" src="https://cdn.example.com/n.jpg"/>
+          <div class="tnb-label">December 18, 2026</div>
+          <h2>Inline Dated News</h2>
+          <a class="v26-news-link-float" href="/news/inline-dated"></a>
+        </div>
+        """
+        mapping = {topaz.NEWS_URL: html}  # article page fetch fails
+        with patch.object(topaz, "get_html", side_effect=fake_get_html(mapping)):
+            entries = topaz.scrape_topaz_news(frozenset())
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["date"], datetime(2026, 12, 18, tzinfo=UTC))
+        self.assertEqual(entries[0]["link"], "https://www.topazlabs.com/news/inline-dated")
+
+    def test_learn_scraper_skips_cards_without_date_label(self):
+        html = """
+        <div class="v25-article-card">
+          <img src="https://cdn.example.com/l.jpg"/>
+          <div class="v25-article-content">
+            <h2>Undated Tutorial</h2>
+            <a href="/learn/undated" class="v25-link-fill w-inline-block"></a>
+          </div>
+        </div>
+        """
+        mapping = {topaz.LEARN_URL: html}
+        with patch.object(topaz, "get_html", side_effect=fake_get_html(mapping)):
+            self.assertEqual(topaz.scrape_topaz_learn(frozenset()), [])
+
+    def test_updates_scraper_skips_cards_without_date_label(self):
+        html = """
+        <div class="v25-medium-news">
+          <img class="v25-medium-news-image" src="https://cdn.example.com/u.jpg"/>
+          <h2>Undated Update</h2>
+          <a class="v26-news-link-float" href="/updates/undated"></a>
+        </div>
+        """
+        mapping = {topaz.UPDATES_URL: html}
+        with patch.object(topaz, "get_html", side_effect=fake_get_html(mapping)):
+            self.assertEqual(topaz.scrape_topaz_updates(frozenset()), [])
+
     def test_learn_scraper_reads_inline_dates(self):
         mapping = {topaz.LEARN_URL: LEARN_INDEX_HTML}
         with patch.object(topaz, "get_html", side_effect=fake_get_html(mapping)):

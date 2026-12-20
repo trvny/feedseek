@@ -17,7 +17,9 @@ no feed: the index pages are server-rendered card lists in two layouts
 so the scrapers read the cards directly. News cards carry no reliable date,
 so each new news article page is fetched once for its visible date label and
 body excerpt; learn and updates cards carry their date inline (updates also
-a blurb and image). Cards cross-linking between sections are attributed to
+a blurb and image). Entries without a truthful date are skipped rather than
+stamped with a fabricated fallback, so failed lookups stay eligible for
+retry on later runs. Cards cross-linking between sections are attributed to
 the section that owns the link target.
 
 Usage:
@@ -37,7 +39,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 from multi_rss import get_html, parse_date, run
-from utils import sanitize_xml, setup_logging, stable_fallback_date
+from utils import sanitize_xml, setup_logging
 
 logger = setup_logging()
 
@@ -147,11 +149,19 @@ def scrape_topaz_news(known_links):
             continue
         if len(entries) >= NEWS_MAX_NEW:
             break
-        seen.add(link)
 
         date, description = _news_article_details(link)
         if date is None:
             date = _label_date(card)
+        if date is None:
+            # No truthful date available (article fetch failed and the card
+            # carries no inline date). Skip rather than stamp a fabricated
+            # fallback date: the link stays unknown, so a later run retries
+            # the lookup once the article page answers again.
+            logger.warning("  [Topaz News] no date for %s; skipping until datable", link)
+            continue
+        seen.add(link)
+
         image_el = card.select_one("img")
         category_el = card.select_one("div.v26-news-link-content div.tnb-label")
         category = category_el.get_text(" ", strip=True) if category_el else ""
@@ -159,7 +169,7 @@ def scrape_topaz_news(known_links):
             {
                 "title": title,
                 "link": link,
-                "date": date or stable_fallback_date(link),
+                "date": date,
                 "description": sanitize_xml(description) or title,
                 "source": "Topaz News",
                 "image": image_el.get("src") if image_el else None,
@@ -197,6 +207,13 @@ def scrape_topaz_learn(known_links):
             continue
         if len(entries) >= LEARN_MAX_NEW:
             break
+
+        date = _label_date(card.select_one("div.v25-article-content"))
+        if date is None:
+            # No inline date label (layout change). Skip rather than fabricate
+            # one; the link stays unknown so a later run retries.
+            logger.warning("  [Topaz Learn] no date label for %s; skipping", link)
+            continue
         seen.add(link)
 
         image_el = card.select_one("img")
@@ -204,8 +221,7 @@ def scrape_topaz_learn(known_links):
             {
                 "title": title,
                 "link": link,
-                "date": _label_date(card.select_one("div.v25-article-content"))
-                or stable_fallback_date(link),
+                "date": date,
                 "description": title,
                 "source": "Topaz Learn",
                 "image": image_el.get("src") if image_el else None,
@@ -248,6 +264,11 @@ def scrape_topaz_updates(known_links):
             continue
         if len(entries) >= UPDATES_MAX_NEW:
             break
+
+        date = _label_date(card)
+        if date is None:
+            logger.warning("  [Topaz Updates] no date label for %s; skipping", link)
+            continue
         seen.add(link)
 
         blurb_el = card.select_one("p.tnb-p-medium")
@@ -263,7 +284,7 @@ def scrape_topaz_updates(known_links):
             {
                 "title": title,
                 "link": link,
-                "date": _label_date(card) or stable_fallback_date(link),
+                "date": date,
                 "description": sanitize_xml(blurb) or title,
                 "source": "Topaz Updates",
                 "image": image_el.get("src") if image_el else None,
