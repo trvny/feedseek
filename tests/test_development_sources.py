@@ -369,7 +369,7 @@ class DevelopmentSourceTests(unittest.TestCase):
             " | Fixes: Fixed empty tooltips",
         )
 
-    def test_devolutions_release_notes_cap_takes_newest_slice(self):
+    def test_devolutions_release_notes_caps_new_entries_per_run(self):
         with (
             patch.object(development, "get_html", return_value=self.DEVOLUTIONS_FIXTURE),
             patch.object(development, "DEVOLUTIONS_RELEASES_MAX", 1),
@@ -377,6 +377,29 @@ class DevelopmentSourceTests(unittest.TestCase):
             entries = development.scrape_devolutions_release_notes(set())
         self.assertEqual([e["title"] for e in entries[:1]], ["UniGetUI 2027.1.0.0"])
         self.assertEqual(len(entries), 5)
+
+    def test_devolutions_release_notes_backfill_advances_past_known_slice(self):
+        """Known newest versions must not stall collection of older ones."""
+        known = {
+            f"{url}#v2027.1.0.0" for _, url in development.DEVOLUTIONS_RELEASE_PAGES
+        }
+        with (
+            patch.object(development, "get_html", return_value=self.DEVOLUTIONS_FIXTURE),
+            patch.object(development, "DEVOLUTIONS_RELEASES_MAX", 1),
+        ):
+            entries = development.scrape_devolutions_release_notes(known)
+
+        self.assertEqual(len(entries), 5)
+        self.assertEqual(
+            {entry["title"] for entry in entries},
+            {
+                "UniGetUI 2026.3.6.0",
+                "Devolutions PowerShell 2026.3.6.0",
+                "PowerShell Universal 2026.3.6.0",
+                "Devolutions Password Manager 2026.3.6.0",
+                "Remote Desktop Manager 2026.3.6.0",
+            },
+        )
 
     def test_devolutions_release_notes_warn_when_layout_changes(self):
         with (

@@ -362,14 +362,18 @@ def _parse_devolutions_release_notes(html, label, page_url, known_links):
         return []
 
     entries = []
-    # Cap the newest slice before known-link filtering so later runs never
-    # gradually backfill the whole multi-year page.
-    for heading in headings[:DEVOLUTIONS_RELEASES_MAX]:
+    # Skip known links first, then cap how many new versions one run adds per
+    # page, so older history keeps backfilling through the cache instead of
+    # stalling once the newest slice is known. Pages are ordered by version,
+    # not date, so a patch for an old branch can sit anywhere in the list.
+    for heading in headings:
         version = heading.get_text(strip=True)
         anchor = heading.get("id") or ""
         link = f"{page_url}#{anchor}" if anchor else page_url
         if link in known_links:
             continue
+        if len(entries) >= DEVOLUTIONS_RELEASES_MAX:
+            break
 
         header = heading.find_parent("header")
         date_el = header.select_one("span.rn-ver-date") if header else None
