@@ -3,6 +3,20 @@
 Per-feed background: why each non-trivial feed exists, where the data comes
 from, and the trade-offs involved.
 
+## About the Topaz Labs feed
+
+**One combined feed** from seven Topaz Labs surfaces. The four community
+release-announcement categories (Topaz Photo, Topaz Video, Web Apps, API) are
+Discourse forums and publish native RSS — the category URL with an `.rss`
+suffix — which remains the primary source with upstream dates and full post
+text. `www.topazlabs.com` is a Webflow site with no feed: `/news`, `/learn`
+and `/updates` are server-rendered card lists, so they are scraped. Learn and
+updates cards carry their date inline (updates also a blurb and image); news
+cards carry no date, so each new news article page is fetched once for its
+visible date label and body excerpt. New-entry caps apply after known links
+are skipped, so older cards backfill through the cache on later runs. Entries
+carry per-source `<category>` labels and are deduplicated across sources.
+
 ## About the Figma feed
 
 **One combined feed** from [Figma Newsroom](https://www.figma.com/newsroom/?lang=pl-pl),
