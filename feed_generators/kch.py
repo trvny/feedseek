@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from google_news import is_wrapper
 from multi_rss import get_html, run, scrape_feed
-from utils import sanitize_xml, setup_logging, sort_posts_for_feed
+from utils import normalize_link, sanitize_xml, setup_logging, sort_posts_for_feed
 
 logger = setup_logging()
 
@@ -19,6 +19,8 @@ FEED_NAME = "kch"
 BLOG_URL = "https://przelom.pl/"
 POLICE_LOCAL_URL = "https://chrzanow.policja.gov.pl/kch/aktualnosci"
 POLICE = "Policja"
+ZKKM_URL = "https://www.zkkm.pl/"
+ZKKM = "ZKKM Chrzanów"
 MAX_ENTRIES = 160
 WARSAW = ZoneInfo("Europe/Warsaw")
 
@@ -75,6 +77,7 @@ PER_SOURCE_CAP = {
     "NaszeMiasto": 18,
     "Gazeta Krakowska": 15,
     POLICE: 20,
+    ZKKM: 10,
     "Google News": 15,
 }
 
@@ -83,6 +86,7 @@ SOURCE_TAGS = {
     "MCKiS Chrzanów": "official",
     "BIP Powiat Chrzanowski": "official",
     POLICE: "official",
+    ZKKM: "official",
 }
 
 _LOCAL = re.compile(
@@ -176,12 +180,58 @@ def scrape_local_police(known_links):
     return entries
 
 
+def scrape_zkkm(known_links):
+    """Read passenger notices from the official Chrzanów transport authority."""
+    html = get_html(ZKKM_URL)
+    if not html:
+        logger.warning("ZKKM listing unavailable")
+        return []
+    known = {normalize_link(url.split("#", 1)[0]) for url in known_links}
+    seen = set()
+    entries = []
+    for card in BeautifulSoup(html, "html.parser").select(".item.news", limit=24):
+        anchor = card.select_one(".item-title a[href]")
+        if not anchor:
+            continue
+        try:
+            link = normalize_link(urljoin(ZKKM_URL, anchor["href"]).split("#", 1)[0])
+            # The permalink carries the publication date. Service dates occur in the copy.
+            match = re.fullmatch(
+                r"https://zkkm\.pl/aktualnosci/[\w-]+,(\d{4}-\d{2}-\d{2}),\w+\.html", link
+            )
+            if not match or link in seen:
+                continue
+            date = datetime.strptime(match[1], "%Y-%m-%d")
+        except ValueError:
+            continue
+        title = sanitize_xml(anchor.get_text(" ", strip=True))
+        body = card.select_one(".item-text")
+        description = sanitize_xml(body.get_text(" ", strip=True))[:500] if body else ""
+        if not title or re.search(r"godziny pracy biura|ZKKM .*nieczynny", title, re.IGNORECASE):
+            continue
+        if not re.search(
+            r"\b(?:autobus|kurs|lini|przystan|rozkład|komunikacj|objazd|bilet|taryf)",
+            f"{title} {description}", re.IGNORECASE,
+        ):
+            continue
+        seen.add(link)
+        entries.append({
+            "title": title,
+            "link": link,
+            "date": date.replace(tzinfo=WARSAW).astimezone(UTC),
+            "description": description or title,
+            "source": ZKKM,
+        })
+    newest = sort_posts_for_feed(entries)[-PER_SOURCE_CAP[ZKKM]:]
+    return [entry for entry in newest if entry["link"] not in known]
+
+
 def main(full=False):
     """Publish through the normal XML, cache and Model Feed pipeline."""
     return run(
         feed_name=FEED_NAME,
         title="KCH",
-        subtitle="Chrzanów i powiat chrzanowski: wiadomości, kultura, BIP i policja.",
+        subtitle="Chrzanów i powiat chrzanowski: wiadomości, kultura, komunikacja, BIP i policja.",
         blog_url=BLOG_URL,
         author="various",
         sources=SOURCES,
@@ -189,6 +239,7 @@ def main(full=False):
         extra_workers=4,
         extra_scrapers=(
             scrape_local_police,
+            scrape_zkkm,
             *(
                 partial(scrape_filtered, label, url, cap, scoped=url in SCOPED_URLS)
                 for label, url, cap in FILTERED_SOURCES

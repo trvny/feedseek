@@ -8,14 +8,55 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
-import kch  # noqa: E402
-from multi_rss import apply_per_source_cap  # noqa: E402
+import kch
+from multi_rss import apply_per_source_cap
 
 NOW = datetime(2026, 12, 8, tzinfo=UTC)
 
 
 class KchTests(unittest.TestCase):
     """KCH aggregation regressions."""
+
+    def test_zkkm_listing(self):
+        """Pinned service dates must not replace the original publication day."""
+        path = (
+            "/aktualnosci/kursowanie-autobusow-w-okresie-swiateczno-noworocznym-"
+            "20262027,2026-11-24,p.html"
+        )
+        url = "https://www.zkkm.pl" + path
+        card = f"""
+        <div class="item news linked-item">
+          <div class="item-date">24 listopada 2026</div>
+          <h2 class="item-title"><a href="{path}">
+            Kursowanie autobusów w okresie Świąteczno - Noworocznym 2026/2027
+          </a></h2>
+          <div class="item-text">Od dnia 23.12.2026 r. do 31.12.2026 r.</div>
+        </div>"""
+        html = (
+            card.replace(path, "https://example.org" + path)
+            + card.replace("11-24", "11-31")
+            + card.replace("11-24", "11-26").replace("Kursowanie", "Godziny pracy biura")
+            + card.replace(path, url + "?utm_source=test#details")
+            + card
+        )
+        with patch.object(kch, "get_html", return_value=html):
+            entry, = kch.scrape_zkkm(set())
+            self.assertEqual(entry["link"], "https://zkkm.pl" + path)
+            self.assertEqual(entry["date"], datetime(2026, 11, 23, 23, tzinfo=UTC))
+            self.assertIn("23.12.2026", entry["description"])
+            self.assertEqual(entry["source"], kch.ZKKM)
+            self.assertEqual(kch.scrape_zkkm({url}), [])
+
+        with (
+            patch.object(kch, "get_html", return_value=card + card.replace("11-24", "11-25")),
+            patch.dict(kch.PER_SOURCE_CAP, {kch.ZKKM: 1}),
+        ):
+            self.assertEqual(kch.scrape_zkkm({url.replace("11-24", "11-25")}), [])
+
+    def test_zkkm_unavailable(self):
+        """A missing listing contributes no entries."""
+        with patch.object(kch, "get_html", return_value=None):
+            self.assertEqual(kch.scrape_zkkm(set()), [])
 
     def test_local_inflections_and_google_publisher_suffix(self):
         """Locality matches Polish inflections, not publisher names."""
@@ -117,4 +158,5 @@ class KchTests(unittest.TestCase):
     def test_every_source_has_a_hard_cap(self):
         """All configured publishers have explicit ceilings."""
         labels = {source[0] for source in kch.SOURCES + kch.FILTERED_SOURCES}
+        labels.add(kch.ZKKM)
         self.assertEqual(labels, set(kch.PER_SOURCE_CAP))
