@@ -1,4 +1,4 @@
-"""Combined development feed for Rust, Django and developer communities."""
+"""Combined development feed for Rust, Django, Devolutions and developer communities."""
 
 import argparse
 import json
@@ -42,6 +42,7 @@ SOURCES = [
     ("Django Packages latest", "https://djangopackages.org/feeds/packages/latest/atom/", 3),
     ("Dev TLDRLSS", "https://dev.tldrlss.com/index.xml", 30),
     ("Django Community", "https://www.djangoproject.com/rss/community/blogs/", 40),
+    ("Devolutions Blog", "https://devolutions.net/blog/rss.xml", 40),
 ]
 
 JACKY_POSTS_URL = "https://jzhao.xyz/posts/"
@@ -64,6 +65,22 @@ _JUSTJOIN_DATE_RE = re.compile(
 )
 
 _RUST_RELEASE_DATE = re.compile(r"/(20\d{2})/(\d{2})/(\d{2})/")
+
+# Devolutions release notes are server-rendered HTML with no native feed
+# (rss.xml/feed.xml/atom.xml/index.json all 404). Each release is an
+# h2.rn-ver-number carrying a stable "v<version>" anchor id, a header
+# span.rn-ver-date, and change lists grouped under h3.rn-cs-bar-label
+# sections (New features / Improvements / Fixes / Security / Breaking).
+# (label, page_url)
+DEVOLUTIONS_RELEASE_PAGES = [
+    ("UniGetUI", "https://devolutions.net/unigetui/release-notes/"),
+    ("Devolutions PowerShell", "https://devolutions.net/powershell/release-notes/"),
+    ("PowerShell Universal", "https://devolutions.net/powershell-universal/release-notes/"),
+    ("Devolutions Password Manager", "https://devolutions.net/password-manager/release-notes/"),
+    ("Remote Desktop Manager", "https://devolutions.net/remote-desktop-manager/release-notes/"),
+]
+DEVOLUTIONS_RELEASES_MAX = 20
+DEVOLUTIONS_DESC_LIMIT = 500
 
 
 def scrape_rust_releases(known_links):
@@ -330,11 +347,86 @@ def scrape_jacky_zhao_posts(known_links):
     return entries
 
 
+def _parse_devolutions_release_notes(html, label, page_url, known_links):
+    """Parse one Devolutions release-notes page into per-version entries.
+
+    Walks forward from each version heading so the parser does not depend on
+    the wrapper element around a release; the walk stops at the next version
+    heading. Links keep the stable ``v<version>`` anchor fragment, which is
+    the only differentiator between entries sharing the page URL.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    headings = soup.find_all("h2", class_="rn-ver-number")
+    if not headings:
+        logger.warning("  [%s] no release versions matched — layout may have changed", label)
+        return []
+
+    entries = []
+    # Cap the newest slice before known-link filtering so later runs never
+    # gradually backfill the whole multi-year page.
+    for heading in headings[:DEVOLUTIONS_RELEASES_MAX]:
+        version = heading.get_text(strip=True)
+        anchor = heading.get("id") or ""
+        link = f"{page_url}#{anchor}" if anchor else page_url
+        if link in known_links:
+            continue
+
+        header = heading.find_parent("header")
+        date_el = header.select_one("span.rn-ver-date") if header else None
+        date = parse_date(date_el.get_text(strip=True)) if date_el else None
+
+        sections = []
+        current = None
+        for el in heading.find_all_next(["h2", "h3", "span"]):
+            classes = el.get("class") or []
+            if el.name == "h2" and "rn-ver-number" in classes:
+                break
+            if el.name == "h3" and "rn-cs-bar-label" in classes:
+                current = [el.get_text(" ", strip=True), []]
+                sections.append(current)
+            elif el.name == "span" and "rn-change-text" in classes and current is not None:
+                text = el.get_text(" ", strip=True)
+                if text:
+                    current[1].append(text)
+
+        title = sanitize_xml(f"{label} {version}")
+        description = " | ".join(
+            f"{name}: {'; '.join(items)}" for name, items in sections if items
+        )
+        entries.append(
+            {
+                "title": title,
+                "link": link,
+                "date": date or stable_fallback_date(link),
+                "description": sanitize_xml(description)[:DEVOLUTIONS_DESC_LIMIT] or title,
+                "source": label,
+            }
+        )
+        logger.info("  [%s] %s", label, title)
+    return entries
+
+
+def scrape_devolutions_release_notes(known_links):
+    """Read Devolutions release notes, isolating failures per product page."""
+    entries = []
+    for label, page_url in DEVOLUTIONS_RELEASE_PAGES:
+        try:
+            html = get_html(page_url)
+        except Exception as exc:
+            logger.warning("  [%s] fetch failed: %s", label, exc)
+            continue
+        if not html:
+            logger.warning("  [%s] fetch failed; continuing", label)
+            continue
+        entries.extend(_parse_devolutions_release_notes(html, label, page_url, known_links))
+    return entries
+
+
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
         title="Development",
-        subtitle="Combined Rust, Django, developer blogs, and ecosystem updates.",
+        subtitle="Combined Rust, Django, Devolutions, developer blogs, and ecosystem updates.",
         blog_url="https://blog.rust-lang.org/",
         author="development communities",
         sources=SOURCES,
@@ -344,6 +436,7 @@ def main(full=False):
             scrape_dev_top_month,
             scrape_justjoin_blog,
             scrape_jacky_zhao_posts,
+            scrape_devolutions_release_notes,
         ],
         max_entries=300,
         source_workers=6,

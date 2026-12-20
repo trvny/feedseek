@@ -315,6 +315,113 @@ class DevelopmentSourceTests(unittest.TestCase):
         with patch.object(development, "get_justjoin_html", return_value=None):
             self.assertEqual(development.scrape_justjoin_blog(set()), [])
 
+    DEVOLUTIONS_FIXTURE = """
+    <article data-rn-version>
+      <header><div>
+        <h2 id="v2027.1.0.0" class="rn-ver-number">2027.1.0.0</h2>
+        <span class="rn-ver-date">December 9, 2026</span>
+      </div></header>
+      <div class="rn-cs-bar"><h3 class="rn-cs-bar-label">New features</h3></div>
+      <ul>
+        <li><span class="rn-change-text">Added a MacPorts package manager</span></li>
+        <li><span class="rn-change-text">Added a uv package manager</span></li>
+      </ul>
+      <div class="rn-cs-bar"><h3 class="rn-cs-bar-label">Fixes</h3></div>
+      <ul><li><span class="rn-change-text">Fixed empty tooltips</span></li></ul>
+    </article>
+    <article data-rn-version>
+      <header><div>
+        <h2 id="v2026.3.6.0" class="rn-ver-number">2026.3.6.0</h2>
+        <span class="rn-ver-date">December 2, 2026</span>
+      </div></header>
+      <div class="rn-cs-bar"><h3 class="rn-cs-bar-label">Improvements</h3></div>
+      <ul><li><span class="rn-change-text">Improved update reliability</span></li></ul>
+    </article>
+    """
+
+    def test_devolutions_blog_is_native_source(self):
+        self.assertIn(
+            ("Devolutions Blog", "https://devolutions.net/blog/rss.xml", 40),
+            development.SOURCES,
+        )
+
+    def test_devolutions_release_notes_parse_versions(self):
+        known = {"https://devolutions.net/unigetui/release-notes/#v2026.3.6.0"}
+        with patch.object(development, "get_html", return_value=self.DEVOLUTIONS_FIXTURE):
+            entries = development.scrape_devolutions_release_notes(known)
+
+        # Two versions per product page minus the one known UniGetUI link.
+        self.assertEqual(len(entries), 9)
+        self.assertNotIn(
+            "https://devolutions.net/unigetui/release-notes/#v2026.3.6.0",
+            {entry["link"] for entry in entries},
+        )
+        entry = entries[0]
+        self.assertEqual(entry["title"], "UniGetUI 2027.1.0.0")
+        self.assertEqual(
+            entry["link"], "https://devolutions.net/unigetui/release-notes/#v2027.1.0.0"
+        )
+        self.assertEqual(entry["date"].isoformat(), "2026-12-09T00:00:00+00:00")
+        self.assertEqual(entry["source"], "UniGetUI")
+        self.assertEqual(
+            entry["description"],
+            "New features: Added a MacPorts package manager; Added a uv package manager"
+            " | Fixes: Fixed empty tooltips",
+        )
+
+    def test_devolutions_release_notes_cap_takes_newest_slice(self):
+        with (
+            patch.object(development, "get_html", return_value=self.DEVOLUTIONS_FIXTURE),
+            patch.object(development, "DEVOLUTIONS_RELEASES_MAX", 1),
+        ):
+            entries = development.scrape_devolutions_release_notes(set())
+        self.assertEqual([e["title"] for e in entries[:1]], ["UniGetUI 2027.1.0.0"])
+        self.assertEqual(len(entries), 5)
+
+    def test_devolutions_release_notes_warn_when_layout_changes(self):
+        with (
+            patch.object(development, "get_html", return_value="<h2>Release notes</h2>"),
+            patch.object(development.logger, "warning") as warning,
+        ):
+            entries = development.scrape_devolutions_release_notes(set())
+        self.assertEqual(entries, [])
+        warning.assert_any_call(
+            "  [%s] no release versions matched — layout may have changed", "UniGetUI"
+        )
+
+    def test_devolutions_release_notes_isolate_product_failures(self):
+        def fake_get_html(url):
+            if "unigetui" in url:
+                return None
+            return self.DEVOLUTIONS_FIXTURE
+
+        with patch.object(development, "get_html", side_effect=fake_get_html):
+            entries = development.scrape_devolutions_release_notes(set())
+
+        sources = {entry["source"] for entry in entries}
+        self.assertNotIn("UniGetUI", sources)
+        self.assertEqual(
+            sources,
+            {
+                "Devolutions PowerShell",
+                "PowerShell Universal",
+                "Devolutions Password Manager",
+                "Remote Desktop Manager",
+            },
+        )
+
+    def test_main_registers_devolutions_sources(self):
+        with patch.object(development, "run", return_value=True) as native_run:
+            self.assertTrue(development.main())
+        arguments = native_run.call_args.kwargs
+        self.assertIn(
+            ("Devolutions Blog", "https://devolutions.net/blog/rss.xml", 40),
+            arguments["sources"],
+        )
+        self.assertIn(
+            development.scrape_devolutions_release_notes,
+            arguments["extra_scrapers"],
+        )
 
 
 if __name__ == "__main__":
