@@ -572,6 +572,7 @@ def collect_sdk_release_notes() -> list[dict]:
                     "description": sanitize_xml(text),
                     "content_type": "text",
                     "source": SDK_LABEL,
+                    "image_checked": True,  # Shared page; no per-version image lookup.
                 }
             )
         except Exception as exc:  # one bad release never kills the source

@@ -61,6 +61,9 @@ class GoogleSdkSourceTests(unittest.TestCase):
         self.assertEqual(first["date"], recent.replace(hour=0, minute=0, second=0, microsecond=0))
         self.assertEqual(first["source"], google.SDK_LABEL)
         self.assertIn("Fixed a bug in the CLI.", first["description"])
+        # Shared page: no per-version image backfill (all anchors strip to
+        # the same URL, which would spend the image budget re-fetching it).
+        self.assertTrue(first["image_checked"])
 
     def test_sdk_release_notes_survives_fetch_failure(self):
         with patch.object(google.requests, "get", side_effect=Exception("boom")):
