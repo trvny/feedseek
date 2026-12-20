@@ -180,13 +180,18 @@ def scrape_local_police(known_links):
     return entries
 
 
+def _zkkm_link(url):
+    """ZKKM identifies each notice by its dated path alone."""
+    return normalize_link(url.partition("#")[0].partition("?")[0])
+
+
 def scrape_zkkm(known_links):
     """Read passenger notices from the official Chrzanów transport authority."""
     html = get_html(ZKKM_URL)
     if not html:
         logger.warning("ZKKM listing unavailable")
         return []
-    known = {normalize_link(url.split("#", 1)[0]) for url in known_links}
+    known = {_zkkm_link(url) for url in known_links}
     seen = set()
     entries = []
     for card in BeautifulSoup(html, "html.parser").select(".item.news", limit=24):
@@ -194,7 +199,7 @@ def scrape_zkkm(known_links):
         if not anchor:
             continue
         try:
-            link = normalize_link(urljoin(ZKKM_URL, anchor["href"]).split("#", 1)[0])
+            link = _zkkm_link(urljoin(ZKKM_URL, anchor["href"]))
             # The permalink carries the publication date. Service dates occur in the copy.
             match = re.fullmatch(
                 r"https://zkkm\.pl/aktualnosci/[\w-]+,(\d{4}-\d{2}-\d{2}),\w+\.html", link

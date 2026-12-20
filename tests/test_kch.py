@@ -53,6 +53,23 @@ class KchTests(unittest.TestCase):
         ):
             self.assertEqual(kch.scrape_zkkm({url.replace("11-24", "11-25")}), [])
 
+    def test_zkkm_decorated_links(self):
+        """A decorated permalink must work even without a clean fallback card."""
+        url = "https://zkkm.pl/aktualnosci/zmiana-rozkladu-jazdy-linii-nr-38,2026-12-09,n.html"
+        card = f'<div class="item news"><h2 class="item-title"><a href="{url}">Linia 38</a></h2></div>'
+        for suffix in ("#details", "?utm_source=test", "?campaign_id=42#details"):
+            decorated = card.replace(url, url + suffix)
+            with self.subTest(suffix=suffix), patch.object(kch, "get_html", return_value=decorated):
+                self.assertEqual([item["link"] for item in kch.scrape_zkkm(set())], [url])
+            with self.subTest(cached=suffix), patch.object(kch, "get_html", return_value=card):
+                self.assertEqual(kch.scrape_zkkm({url + suffix}), [])
+            with patch.object(kch, "get_html", return_value=decorated + card):
+                self.assertEqual([item["link"] for item in kch.scrape_zkkm(set())], [url])
+
+        for invalid in (url.replace("zkkm.pl", "other.example"), url.replace("aktualnosci", "other")):
+            with patch.object(kch, "get_html", return_value=card.replace(url, invalid + "?campaign_id=42")):
+                self.assertEqual(kch.scrape_zkkm(set()), [])
+
     def test_zkkm_unavailable(self):
         """A missing listing contributes no entries."""
         with patch.object(kch, "get_html", return_value=None):
