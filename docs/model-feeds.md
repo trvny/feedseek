@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-123 Model Feeds.
+124 Model Feeds.
 
 ## Access
 
@@ -120,6 +120,7 @@
 | `tencent` | Tencent | [JSON](https://rss.bartek.lol/tencent.json) |
 | `theysaidso` | Quotes, Sayings and Jokes of the Day | [JSON](https://rss.bartek.lol/theysaidso.json) |
 | `tiktok` | TikTok | [JSON](https://rss.bartek.lol/tiktok.json) |
+| `topaz` | Topaz Labs | [JSON](https://rss.bartek.lol/topaz.json) |
 | `torrentclaw` | TorrentClaw | [JSON](https://rss.bartek.lol/torrentclaw.json) |
 | `toyota_global` | Toyota Global | [JSON](https://rss.bartek.lol/toyota.json) |
 | `trojka` | PR3 Trójka | [JSON](https://rss.bartek.lol/trojka.json) |
