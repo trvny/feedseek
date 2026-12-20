@@ -37,6 +37,7 @@ Sources (each a native feed unless marked scraped, aggregated here into one):
 * Gemini CLI                   https://geminicli.com/docs/changelogs/  (scraped; no native feed)
 * Gemini release notes (PL)    https://gemini.google/pl/release-notes/?hl=pl  (scraped; no native feed)
 * Gemini API                   https://ai.google.dev/gemini-api/docs/changelog  (scraped; no native feed)
+* Cloud SDK release notes      https://docs.cloud.google.com/sdk/docs/release-notes  (scraped; no native feed)
 * Material Design blog         https://m3.material.io/blog  (scraped via sitemap; no native feed)
 
 Entries are deduplicated across sources by canonical URL *or* normalized title,
@@ -134,6 +135,20 @@ GEMINIAPI_EXCERPT = 600
 GEMINI_RELEASE_NOTES_URL = "https://gemini.google/pl/release-notes/?hl=pl"
 GEMINI_RELEASE_NOTES_LABEL = "Gemini Release Notes (PL)"
 _GEMINIAPI_ID_RE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})$")
+
+# Cloud SDK release notes are a devsite docs page (no native feed): one <h2>
+# per version, its text carrying the version and date ("596.0.1 (2026-12-17)")
+# and its id a stable anchor ("59601_2026-12-17"). The page lists every
+# version since 2016, so only releases newer than SDK_MAX_AGE_DAYS become
+# entries; a --full rebuild reconstructs that same bounded window. The GCP
+# master release-notes feed (cloud-rn above) already aggregates SDK notes
+# inside its date-titled daily entries — this source adds the per-version
+# granularity that the aggregate loses.
+SDK_RELEASE_NOTES_URL = "https://docs.cloud.google.com/sdk/docs/release-notes"
+SDK_LABEL = "Cloud SDK"
+SDK_EXCERPT = 600
+SDK_MAX_AGE_DAYS = 180
+_SDK_VERSION_RE = re.compile(r"^(\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)$")
 
 # The Material Design blog is an Angular SPA with no native feed and no
 # server-rendered post list, but every post is in the sitemap with a lastmod
@@ -516,6 +531,56 @@ def collect_geminiapi() -> list[dict]:
     return entries
 
 
+def collect_sdk_release_notes() -> list[dict]:
+    """Scrape the Cloud SDK release notes (devsite docs page, no native feed)."""
+    entries: list[dict] = []
+    try:
+        resp = requests.get(SDK_RELEASE_NOTES_URL, headers=DEFAULT_HEADERS, timeout=30)
+        resp.raise_for_status()
+        soup = BeautifulSoup(resp.text, "html.parser")
+    except Exception as exc:
+        logger.warning("[sdk-release-notes] fetch failed (%s); skipping source", exc)
+        return []
+
+    body = soup.find("div", class_="devsite-article-body") or soup
+    cutoff = datetime.now(timezone.utc) - timedelta(days=SDK_MAX_AGE_DAYS)
+    for h2 in body.find_all("h2"):
+        try:
+            m = _SDK_VERSION_RE.match(h2.get_text(strip=True))
+            if not m:
+                continue
+            version, date_str = m.group(1), m.group(2)
+            date = datetime.strptime(date_str, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            if date < cutoff:
+                # Old-branch patches can sit anywhere in the version-ordered
+                # list, so skip rather than stop at the first old version.
+                continue
+            body_parts = []
+            for sib in h2.find_next_siblings():
+                if sib.name in ("h2", "h1"):
+                    break
+                body_parts.append(sib.get_text(" ", strip=True))
+            text = re.sub(r"\s+", " ", " ".join(p for p in body_parts if p)).strip()
+            if len(text) > SDK_EXCERPT:
+                text = text[: SDK_EXCERPT - 1].rstrip() + "\u2026"
+            anchor = h2.get("id") or ""
+            entries.append(
+                {
+                    "title": sanitize_xml(f"Cloud SDK {version}"),
+                    "link": f"{SDK_RELEASE_NOTES_URL}#{anchor}" if anchor else SDK_RELEASE_NOTES_URL,
+                    "date": date,
+                    "description": sanitize_xml(text),
+                    "content_type": "text",
+                    "source": SDK_LABEL,
+                    "image_checked": True,  # Shared page; no per-version image lookup.
+                }
+            )
+        except Exception as exc:  # one bad release never kills the source
+            logger.warning("[sdk-release-notes] skipping a release due to error: %s", exc)
+    logger.info("[sdk-release-notes] parsed %d entries", len(entries))
+    return entries
+
+
 def _parse_gemini_release_notes(html: str) -> list[dict]:
     """Parse one entry per dated release card, preserving localized text."""
     soup = BeautifulSoup(html, "html.parser")
@@ -656,9 +721,10 @@ def collect(known_links: frozenset[str] = frozenset()) -> list[dict]:
     add(collect_geminicli())
     add(collect_geminiapi())
     add(collect_gemini_release_notes())
+    add(collect_sdk_release_notes())
     add(collect_material(known_links))
 
-    logger.info("Collected %d unique entries across %d sources", len(out), len(SOURCES) + 7)
+    logger.info("Collected %d unique entries across %d sources", len(out), len(SOURCES) + 8)
     return out
 
 
