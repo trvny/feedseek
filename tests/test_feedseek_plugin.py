@@ -4,7 +4,9 @@ import importlib.util
 import json
 import tempfile
 import unittest
+from http.client import IncompleteRead
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,6 +122,14 @@ class FeedseekPluginTests(unittest.TestCase):
         self.assertEqual(result["coverage"][2], {"query": "offline", "status": "unavailable"})
         with self.assertRaises(SHORTLIST.FeedseekError):
             SHORTLIST.shortlist(["offline"], [], "2026-12-01T00:00:00Z", 3, call)
+
+    def test_shortlist_treats_an_interrupted_http_response_as_unavailable(self):
+        """A truncated response follows the same partial-result path as a timeout."""
+        with patch.object(SHORTLIST, "urlopen") as urlopen:
+            response = urlopen.return_value.__enter__.return_value
+            response.read.side_effect = IncompleteRead(b"partial")
+            with self.assertRaises(SHORTLIST.FeedseekError):
+                SHORTLIST.call_tool("recent", {"limit": 1})
 
 
 if __name__ == "__main__":

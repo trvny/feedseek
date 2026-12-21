@@ -5,6 +5,7 @@ import argparse
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 import json
 import sys
 from urllib.request import Request, urlopen
@@ -46,7 +47,7 @@ def call_tool(name, arguments):
         if len(body) > RESPONSE_LIMIT:
             raise FeedseekError(f"{name}: response too large")
         message = json.loads(body)
-    except (OSError, ValueError) as error:
+    except (HTTPException, OSError, ValueError) as error:
         raise FeedseekError(f"{name}: request failed") from error
     result = message.get("result") if isinstance(message, dict) else None
     if not isinstance(result, dict) or result.get("isError"):
