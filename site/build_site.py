@@ -1156,17 +1156,29 @@ def sitemap_urls(base: str) -> list[str]:
     return [page_base, page_base + "reader/"]
 
 
-def build_sitemap(base: str, updated: str | None = None) -> str:
+def build_sitemap(base: str, feeds: list[dict] | None = None) -> str:
     # HTML pages only. Feed XML/JSON never index as pages; agents find them via
     # llms.txt / model-feeds.json / <link rel="alternate">.
-    # lastmod = generation time: both pages are rebuilt from the live feed
-    # catalog on every run, so their content genuinely changes then. One
-    # shared stamp; per-page dates are not separately known.
-    stamp = html.escape(updated or datetime.now(timezone.utc).isoformat(timespec="seconds"))
-    urls = [
-        f"  <url><loc>{html.escape(url)}</loc><lastmod>{stamp}</lastmod></url>"
-        for url in sitemap_urls(base)
+    # lastmod is page modification time, not sitemap generation time. The
+    # index renders feed cards, so its newest displayed feed update is a real
+    # content timestamp. The Reader is a static template (base/alias/asset
+    # substitutions only) with no determinable content timestamp: omit it.
+    stamps = [
+        feed["updated"].astimezone(timezone.utc)
+        for feed in feeds or []
+        if isinstance(feed.get("updated"), datetime)
     ]
+    index_stamp = (
+        max(stamps).isoformat(timespec="seconds").replace("+00:00", "Z")
+        if stamps else None
+    )
+    urls = []
+    for url in sitemap_urls(base):
+        lastmod = (
+            f"<lastmod>{html.escape(index_stamp)}</lastmod>"
+            if index_stamp and not url.endswith("/reader/") else ""
+        )
+        urls.append(f"  <url><loc>{html.escape(url)}</loc>{lastmod}</url>")
     body = "\n".join(urls)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -1605,7 +1617,7 @@ def main() -> None:
 
     (OUT_DIR / "index.html").write_text(build_index(feeds, base), encoding="utf-8")
     (OUT_DIR / "index.md").write_text(build_index_markdown(all_feeds, base), encoding="utf-8")
-    sitemap = build_sitemap(base)
+    sitemap = build_sitemap(base, feeds)
     (OUT_DIR / "sitemap.xml").write_text(sitemap, encoding="utf-8")
     for name, content in build_sitemap_variants(sitemap_urls(base), search_page_base(base), id_base=base).items():
         (OUT_DIR / name).write_text(content, encoding="utf-8")

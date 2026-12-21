@@ -2,6 +2,7 @@ import importlib.util
 import json
 import re
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 import feedparser
@@ -73,15 +74,15 @@ class SiteRobotsTests(unittest.TestCase):
     def test_sitemap_variants_share_canonical_urls(self):
         """All published formats describe the same pages."""
         base = "https://example.com/feedseek/"
-        original = build_site.build_sitemap(base, updated="2026-12-21T17:00:00+00:00")
+        original = build_site.build_sitemap(base, [{"updated": datetime(2026, 12, 21, 17, tzinfo=timezone.utc)}])
         variants = build_site.build_sitemap_variants(build_site.sitemap_urls(base), base)
         urls = [base, base + "reader/"]
         self.assertEqual(
             original,
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            f"  <url><loc>{base}</loc><lastmod>2026-12-21T17:00:00+00:00</lastmod></url>\n"
-            f"  <url><loc>{base}reader/</loc><lastmod>2026-12-21T17:00:00+00:00</lastmod></url>\n"
+            f"  <url><loc>{base}</loc><lastmod>2026-12-21T17:00:00Z</lastmod></url>\n"
+            f"  <url><loc>{base}reader/</loc></url>\n"
             "</urlset>\n",
         )
         self.assertEqual(variants["sitemap.txt"].splitlines(), urls)
