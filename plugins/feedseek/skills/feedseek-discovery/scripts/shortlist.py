@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 import json
 import sys
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ENDPOINT = "https://rss.bartek.lol/mcp"
 PROTOCOL = "2026-07-28"
@@ -18,6 +18,13 @@ RESPONSE_LIMIT = 4 * 1024 * 1024
 
 class FeedseekError(Exception):
     """Public MCP response was unavailable or invalid."""
+
+
+class NoRedirect(HTTPRedirectHandler):
+    """Keep requests on the canonical HTTPS endpoint."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def call_tool(name, arguments):
@@ -42,7 +49,8 @@ def call_tool(name, arguments):
         },
     )
     try:
-        with urlopen(request, timeout=15) as response:
+        opener = build_opener(NoRedirect)
+        with opener.open(request, timeout=15) as response:
             body = response.read(RESPONSE_LIMIT + 1)
         if len(body) > RESPONSE_LIMIT:
             raise FeedseekError(f"{name}: response too large")
