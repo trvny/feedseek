@@ -237,11 +237,15 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertEqual(result["feeds"][1]["title"], "Béta")
         self.assertNotIn("items", result["feeds"][0])  # No second content store.
 
-    def test_sitemap_lists_html_pages_without_lastmod(self):
+    def test_sitemap_lists_html_pages_with_generation_lastmod(self):
         base = "https://trvny.github.io/feedseek/"
-        rendered = build_site.build_sitemap(base)
+        rendered = build_site.build_sitemap(base, updated="2026-12-21T17:00:00+00:00")
         self.assertEqual(re.findall(r"<loc>([^<]+)</loc>", rendered), ["https://rss.bartek.lol/", "https://rss.bartek.lol/reader/"])
-        self.assertNotIn("<lastmod>", rendered, "Rebuild dates are not verified content changes")
+        self.assertEqual(
+            re.findall(r"<lastmod>([^<]+)</lastmod>", rendered),
+            ["2026-12-21T17:00:00+00:00"] * 2,
+            "Both pages share the honest generation stamp",
+        )
 
     def test_machine_discovery_lists_catalog_and_model_json_urls(self):
         feeds = [{

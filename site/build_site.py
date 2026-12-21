@@ -1156,12 +1156,15 @@ def sitemap_urls(base: str) -> list[str]:
     return [page_base, page_base + "reader/"]
 
 
-def build_sitemap(base: str) -> str:
+def build_sitemap(base: str, updated: str | None = None) -> str:
     # HTML pages only. Feed XML/JSON never index as pages; agents find them via
     # llms.txt / model-feeds.json / <link rel="alternate">.
-    # No lastmod: rebuild timestamps are not verified content changes.
+    # lastmod = generation time: both pages are rebuilt from the live feed
+    # catalog on every run, so their content genuinely changes then. One
+    # shared stamp; per-page dates are not separately known.
+    stamp = html.escape(updated or datetime.now(timezone.utc).isoformat(timespec="seconds"))
     urls = [
-        f"  <url><loc>{html.escape(url)}</loc></url>"
+        f"  <url><loc>{html.escape(url)}</loc><lastmod>{stamp}</lastmod></url>"
         for url in sitemap_urls(base)
     ]
     body = "\n".join(urls)
