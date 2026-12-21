@@ -59,9 +59,36 @@ jobs:
       - name: Test publishing workflow contracts
         run: uv run --locked python -m unittest discover -s tests -p 'test_update_feeds_workflow.py'
 
+      # Cache key = hash of the published catalog. Catalog carries per-feed
+      # updated_at, so any republish changes the key; exact-key hit only,
+      # no restore-keys fallback, so stale pairs are never served silently.
+      # PR validation only: publishing jobs stay cache-free (branch-written
+      # cache entries are readable by deploy jobs).
+      - name: Hash published catalog
+        id: catalog
+        run: |
+          hash=$(curl -fsSL https://trvny.github.io/feedseek/model-feeds.json | sha256sum | cut -d' ' -f1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached published feeds
+        id: feeds-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: feeds
+          key: published-feeds-${{ steps.catalog.outputs.hash }}
+
       # feeds/ is not tracked in Git; build from the last published pairs.
       - name: Restore published feeds from Pages
+        if: steps.feeds-cache.outputs.cache-hit != 'true'
         run: uv run --locked tools/restore_published_feeds.py
+
+      # Save immediately after restore, before build steps can mutate feeds/.
+      - name: Cache published feeds
+        if: steps.feeds-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: feeds
+          key: published-feeds-${{ steps.catalog.outputs.hash }}
 
       - name: Build site
         env:
