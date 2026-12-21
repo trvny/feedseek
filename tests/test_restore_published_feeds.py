@@ -291,6 +291,47 @@ class RestorePublishedFeedsTests(unittest.TestCase):
                 for got, want in zip(starts, [100.0, 100.0 + interval, 100.0 + 2 * interval], strict=True):
                     self.assertAlmostEqual(got, want)
 
+    def test_transient_5xx_retried_then_succeeds(self):
+        """A transient Pages 503 must not fail the whole restore."""
+        files = {
+            f"{BASE}model-feeds.json": json.dumps(catalog("alpha")).encode(),
+            f"{BASE}alpha.xml": XML,
+            f"{BASE}alpha.json": MODEL,
+        }
+        seen = {"xml": 0}
+
+        def get(_session, url, **kwargs):
+            if url.endswith("alpha.xml"):
+                seen["xml"] += 1
+                if seen["xml"] == 1:
+                    return FakeResponse(503, b"")
+            return FakeResponse(200, files[url])
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(MODULE.requests.Session, "get", get),
+            patch.object(MODULE.time, "sleep") as sleep,
+        ):
+            self.assertEqual(MODULE.restore(Path(tmp), BASE, workers=1, request_interval=0), 1)
+        self.assertEqual(seen["xml"], 2)
+        sleep.assert_called_once_with(2)
+
+    def test_persistent_5xx_fails_closed(self):
+        files = {f"{BASE}model-feeds.json": json.dumps(catalog("alpha")).encode()}
+
+        def get(_session, url, **kwargs):
+            if url in files:
+                return FakeResponse(200, files[url])
+            return FakeResponse(503, b"")
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(MODULE.requests.Session, "get", get),
+            patch.object(MODULE.time, "sleep"),
+            self.assertRaises(MODULE.RestoreError),
+        ):
+            MODULE.restore(Path(tmp), BASE, workers=1, request_interval=0)
+
     def test_waiting_worker_stops_after_rate_limit(self):
         """Queued worker makes no HTTP request after a terminal 429."""
         session = MODULE.requests.Session()

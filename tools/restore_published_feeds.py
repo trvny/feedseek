@@ -16,6 +16,7 @@ import math
 import os
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -39,6 +40,10 @@ USER_AGENT = "feedseek-restore/1.0 (+https://github.com/trvny/feedseek)"
 # 0.15 s caps starts at ~6.7/s: 249 requests floor ~37 s instead of ~249 s,
 # while bounded 429 retries in RequestPacer still apply.
 PAGES_REQUEST_INTERVAL = 0.15
+# Pages occasionally returns transient 5xx; one bad response must not fail
+# the whole restore. Bounded retries with backoff, then fail closed.
+TRANSIENT_STATUSES = frozenset({500, 502, 503, 504})
+TRANSIENT_RETRIES = 3
 
 
 class RestoreError(RuntimeError):
@@ -46,13 +51,21 @@ class RestoreError(RuntimeError):
 
 
 def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
-    """Fetch with bounded, shared rate-limit retries."""
-    try:
-        response = pacer.request(
-            lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
-        )
-    except RateLimitExhausted as exc:
-        raise RestoreError(str(exc)) from exc
+    """Fetch with bounded rate-limit and transient-error retries."""
+    for attempt in range(TRANSIENT_RETRIES + 1):
+        try:
+            response = pacer.request(
+                lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+            )
+        except RateLimitExhausted as exc:
+            raise RestoreError(str(exc)) from exc
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            if attempt == TRANSIENT_RETRIES:
+                raise RestoreError(f"GET {url} failed: {exc}") from exc
+        else:
+            if response.status_code not in TRANSIENT_STATUSES or attempt == TRANSIENT_RETRIES:
+                break
+        time.sleep(2 ** (attempt + 1))
     if response.status_code != 200:
         raise RestoreError(f"GET {url} returned {response.status_code}")
     body = response.content
