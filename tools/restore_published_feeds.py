@@ -16,9 +16,10 @@ import math
 import os
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -34,6 +35,15 @@ KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 MAX_FILE_BYTES = 32 * 1024 * 1024
 TIMEOUT_S = 30
 USER_AGENT = "feedseek-restore/1.0 (+https://github.com/trvny/feedseek)"
+# Restore reads own GitHub Pages CDN, not third-party sources or the
+# publisher edge guard (30 req/10 s/IP) the 1 s default protects.
+# 0.15 s caps starts at ~6.7/s: 249 requests floor ~37 s instead of ~249 s,
+# while bounded 429 retries in RequestPacer still apply.
+PAGES_REQUEST_INTERVAL = 0.15
+# Pages occasionally returns transient 5xx; one bad response must not fail
+# the whole restore. Bounded retries with backoff, then fail closed.
+TRANSIENT_STATUSES = frozenset({500, 502, 503, 504})
+TRANSIENT_RETRIES = 3
 
 
 class RestoreError(RuntimeError):
@@ -41,13 +51,21 @@ class RestoreError(RuntimeError):
 
 
 def _get(session: requests.Session, url: str, pacer: RequestPacer) -> bytes:
-    """Fetch with bounded, shared rate-limit retries."""
-    try:
-        response = pacer.request(
-            lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
-        )
-    except RateLimitExhausted as exc:
-        raise RestoreError(str(exc)) from exc
+    """Fetch with bounded rate-limit and transient-error retries."""
+    for attempt in range(TRANSIENT_RETRIES + 1):
+        try:
+            response = pacer.request(
+                lambda: session.get(url, timeout=TIMEOUT_S, headers={"User-Agent": USER_AGENT})
+            )
+        except RateLimitExhausted as exc:
+            raise RestoreError(str(exc)) from exc
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            if attempt == TRANSIENT_RETRIES:
+                raise RestoreError(f"GET {url} failed: {exc}") from exc
+        else:
+            if response.status_code not in TRANSIENT_STATUSES or attempt == TRANSIENT_RETRIES:
+                break
+        time.sleep(2 ** (attempt + 1))
     if response.status_code != 200:
         raise RestoreError(f"GET {url} returned {response.status_code}")
     body = response.content
@@ -101,12 +119,19 @@ def _check_pair(key: str, xml: bytes, model: bytes) -> None:
 
 def restore(
     feeds_dir: Path, base: str = DEFAULT_BASE, workers: int = 8,
-    *, enabled_keys: set[str] | None = None, request_interval: float = DEFAULT_REQUEST_INTERVAL,
+    *, enabled_keys: set[str] | None = None, request_interval: float | None = None,
 ) -> int:
     """Restore active published pairs atomically; ignore retired catalog rows.
 
-    Workers validate pairs concurrently; HTTP requests are serialized to protect the publisher.
+    Workers validate pairs concurrently; HTTP requests are serialized.
+    Default pacing: fast on github.io, publisher-safe elsewhere.
     """
+    if request_interval is None:
+        host = urlparse(base).hostname or ""
+        request_interval = (
+            PAGES_REQUEST_INTERVAL if host == "github.io" or host.endswith(".github.io")
+            else DEFAULT_REQUEST_INTERVAL
+        )
     if workers < 1 or not math.isfinite(request_interval) or not 0 <= request_interval <= 5:
         raise ValueError("invalid restore concurrency or request interval")
     pacer = RequestPacer(request_interval)
@@ -148,8 +173,10 @@ def main() -> int:
         "--workers", type=int, default=8, help="Pair validation workers; HTTP is serial"
     )
     parser.add_argument(
-        "--request-interval", type=float, default=DEFAULT_REQUEST_INTERVAL,
-        help="Minimum seconds between request starts"
+        "--request-interval", type=float, default=None,
+        help="Minimum seconds between request starts "
+             f"(default: {PAGES_REQUEST_INTERVAL} on github.io, "
+             f"{DEFAULT_REQUEST_INTERVAL} elsewhere)"
     )
     args = parser.parse_args()
     try:

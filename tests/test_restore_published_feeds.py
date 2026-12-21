@@ -255,6 +255,83 @@ class RestorePublishedFeedsTests(unittest.TestCase):
             self.assertEqual(MODULE.restore(Path(tmp), BASE, workers=1, request_interval=1), 1)
         self.assertEqual(starts, [100.0, 101.0, 102.0])
 
+    def test_default_interval_fast_on_pages_only(self):
+        """github.io restore paces fast; other hosts keep publisher-safe 1 s."""
+        for base, interval in (
+            ("https://trvny.github.io/feedseek/", MODULE.PAGES_REQUEST_INTERVAL),
+            (BASE, MODULE.DEFAULT_REQUEST_INTERVAL),
+        ):
+            with self.subTest(base=base):
+                files = {
+                    f"{base}model-feeds.json": json.dumps({
+                        "format": "feedseek-model-feed-catalog", "version": 1,
+                        "feeds": [{"key": "alpha", "feed_url": f"{base}alpha.xml",
+                                   "model_feed_url": f"{base}alpha.json"}],
+                    }).encode(),
+                    f"{base}alpha.xml": XML,
+                    f"{base}alpha.json": MODEL,
+                }
+                now = [100.0]
+                starts = []
+
+                def get(_session, url, _starts=starts, _now=now, _files=files, **kwargs):
+                    _starts.append(_now[0])
+                    return FakeResponse(200, _files[url])
+
+                def sleep(delay, _now=now):
+                    _now[0] += delay
+
+                with (
+                    tempfile.TemporaryDirectory() as tmp,
+                    patch.object(MODULE.requests.Session, "get", get),
+                    patch.object(pacing.time, "monotonic", side_effect=lambda _now=now: _now[0]),
+                    patch.object(pacing.time, "sleep", side_effect=sleep),
+                ):
+                    self.assertEqual(MODULE.restore(Path(tmp), base, workers=1), 1)
+                for got, want in zip(starts, [100.0, 100.0 + interval, 100.0 + 2 * interval], strict=True):
+                    self.assertAlmostEqual(got, want)
+
+    def test_transient_5xx_retried_then_succeeds(self):
+        """A transient Pages 503 must not fail the whole restore."""
+        files = {
+            f"{BASE}model-feeds.json": json.dumps(catalog("alpha")).encode(),
+            f"{BASE}alpha.xml": XML,
+            f"{BASE}alpha.json": MODEL,
+        }
+        seen = {"xml": 0}
+
+        def get(_session, url, **kwargs):
+            if url.endswith("alpha.xml"):
+                seen["xml"] += 1
+                if seen["xml"] == 1:
+                    return FakeResponse(503, b"")
+            return FakeResponse(200, files[url])
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(MODULE.requests.Session, "get", get),
+            patch.object(MODULE.time, "sleep") as sleep,
+        ):
+            self.assertEqual(MODULE.restore(Path(tmp), BASE, workers=1, request_interval=0), 1)
+        self.assertEqual(seen["xml"], 2)
+        sleep.assert_called_once_with(2)
+
+    def test_persistent_5xx_fails_closed(self):
+        files = {f"{BASE}model-feeds.json": json.dumps(catalog("alpha")).encode()}
+
+        def get(_session, url, **kwargs):
+            if url in files:
+                return FakeResponse(200, files[url])
+            return FakeResponse(503, b"")
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(MODULE.requests.Session, "get", get),
+            patch.object(MODULE.time, "sleep"),
+            self.assertRaises(MODULE.RestoreError),
+        ):
+            MODULE.restore(Path(tmp), BASE, workers=1, request_interval=0)
+
     def test_waiting_worker_stops_after_rate_limit(self):
         """Queued worker makes no HTTP request after a terminal 429."""
         session = MODULE.requests.Session()
