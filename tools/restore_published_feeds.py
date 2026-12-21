@@ -18,7 +18,7 @@ import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -34,6 +34,11 @@ KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 MAX_FILE_BYTES = 32 * 1024 * 1024
 TIMEOUT_S = 30
 USER_AGENT = "feedseek-restore/1.0 (+https://github.com/trvny/feedseek)"
+# Restore reads own GitHub Pages CDN, not third-party sources or the
+# publisher edge guard (30 req/10 s/IP) the 1 s default protects.
+# 0.15 s caps starts at ~6.7/s: 249 requests floor ~37 s instead of ~249 s,
+# while bounded 429 retries in RequestPacer still apply.
+PAGES_REQUEST_INTERVAL = 0.15
 
 
 class RestoreError(RuntimeError):
@@ -101,12 +106,19 @@ def _check_pair(key: str, xml: bytes, model: bytes) -> None:
 
 def restore(
     feeds_dir: Path, base: str = DEFAULT_BASE, workers: int = 8,
-    *, enabled_keys: set[str] | None = None, request_interval: float = DEFAULT_REQUEST_INTERVAL,
+    *, enabled_keys: set[str] | None = None, request_interval: float | None = None,
 ) -> int:
     """Restore active published pairs atomically; ignore retired catalog rows.
 
-    Workers validate pairs concurrently; HTTP requests are serialized to protect the publisher.
+    Workers validate pairs concurrently; HTTP requests are serialized.
+    Default pacing: fast on github.io, publisher-safe elsewhere.
     """
+    if request_interval is None:
+        host = urlparse(base).hostname or ""
+        request_interval = (
+            PAGES_REQUEST_INTERVAL if host == "github.io" or host.endswith(".github.io")
+            else DEFAULT_REQUEST_INTERVAL
+        )
     if workers < 1 or not math.isfinite(request_interval) or not 0 <= request_interval <= 5:
         raise ValueError("invalid restore concurrency or request interval")
     pacer = RequestPacer(request_interval)
@@ -148,8 +160,10 @@ def main() -> int:
         "--workers", type=int, default=8, help="Pair validation workers; HTTP is serial"
     )
     parser.add_argument(
-        "--request-interval", type=float, default=DEFAULT_REQUEST_INTERVAL,
-        help="Minimum seconds between request starts"
+        "--request-interval", type=float, default=None,
+        help="Minimum seconds between request starts "
+             f"(default: {PAGES_REQUEST_INTERVAL} on github.io, "
+             f"{DEFAULT_REQUEST_INTERVAL} elsewhere)"
     )
     args = parser.parse_args()
     try:
