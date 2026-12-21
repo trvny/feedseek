@@ -180,6 +180,7 @@ jobs:
               contains(fromJSON('["refs/heads/main", "refs/heads/master"]'), github.ref)
             }}
           APPLY_FIXES_EVENT: none
+          GITHUB_TOKEN: ${{ github.token }}
           # Advisor only on trusted main builds with a configured key.
           LLM_PROVIDER: orcarouter
           LLM_ADVISOR_ENABLED: >-
