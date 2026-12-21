@@ -125,8 +125,8 @@ class FeedseekPluginTests(unittest.TestCase):
 
     def test_shortlist_treats_an_interrupted_http_response_as_unavailable(self):
         """A truncated response follows the same partial-result path as a timeout."""
-        with patch.object(SHORTLIST, "urlopen") as urlopen:
-            response = urlopen.return_value.__enter__.return_value
+        with patch.object(SHORTLIST, "build_opener") as build_opener:
+            response = build_opener.return_value.open.return_value.__enter__.return_value
             response.read.side_effect = IncompleteRead(b"partial")
             with self.assertRaises(SHORTLIST.FeedseekError):
                 SHORTLIST.call_tool("recent", {"limit": 1})
