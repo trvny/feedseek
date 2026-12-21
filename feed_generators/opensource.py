@@ -21,6 +21,10 @@ All sources are native RSS/Atom feeds (multi_rss SOURCES) — no scraping:
                       capped low like the other status feeds elsewhere)
   * Posit Open Source https://opensource.posit.co/blog/index.xml
   * FOSSA Blog        https://fossa.com/blog/rss.xml
+  * OpenSourceMalware https://opensourcemalware.com/rss.xml — community threat
+                      intel on open-source supply chain attacks; the site's
+                      ?severity=critical view is a client-side filter, the RSS
+                      carries all severities
 
 Note: renaming from creativecommons.py changes the cache key (feed_name
 "creativecommons" -> "opensource"), so the first run starts from an empty
@@ -51,6 +55,7 @@ SOURCES = [
     ("IETF Status", "https://status.ietf.org/history.atom", 10),
     ("Posit Open Source", "https://opensource.posit.co/blog/index.xml", 30),
     ("FOSSA Blog", "https://fossa.com/blog/rss.xml", 30),
+    ("OpenSourceMalware", "https://opensourcemalware.com/rss.xml", 40),
 ]
 
 
@@ -61,7 +66,7 @@ def main(full=False):
         subtitle="Open-source, open-licensing, and open-standards updates from "
                  "Creative Commons, the Open Source Initiative, the Linux Foundation, "
                  "SPDX, the Open Geospatial Consortium, the RFC Editor, IETF status, "
-                 "Posit Open Source, and FOSSA.",
+                 "Posit Open Source, FOSSA, and OpenSourceMalware threat intel.",
         blog_url="https://creativecommons.org/blog/",
         author="various",
         sources=SOURCES,

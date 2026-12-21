@@ -455,7 +455,7 @@ the sibling *Bezprawnik* (law/consumer). Each entry carries a per-source
 
 Renamed from the old Creative Commons feed (`opensource.py`, was
 `creativecommons.py`) and expanded to cover open-licensing and
-open-standards bodies generally. All six sources are native RSS/Atom, pulled
+open-standards bodies generally. All sources are native RSS/Atom, pulled
 through the shared `multi_rss` pipeline — no scraping:
 
 Creative Commons runs on WordPress and publishes a native feed at
@@ -468,7 +468,10 @@ Geospatial Consortium was requested as two separate URLs (`/blog/` and
 domain (`ogc.org/feed/`) — there's no per-section split upstream, so both
 requests map to the same source. The RFC Editor (`rfc-editor.org/rfcatom.xml`)
 and IETF status (`status.ietf.org/history.atom`, an incident log capped low
-like the other status feeds elsewhere) round it out.
+like the other status feeds elsewhere) round it out. OpenSourceMalware
+(`opensourcemalware.com/rss.xml`) adds community threat intel on open-source
+supply chain attacks; the site's `?severity=critical` view is a client-side
+filter — the RSS carries all severities, so the filter URL adds nothing.
 
 Renaming from `creativecommons` changed the cache key, so the first run after
 the rename starts from an empty cache and re-ingests each source's current
