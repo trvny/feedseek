@@ -21,6 +21,7 @@ PACKAGE_FILES = (
     "mcp_config.json",
     "gemini-extension.json",
     "skills/feedseek-discovery/SKILL.md",
+    "skills/feedseek-discovery/scripts/shortlist.py",
     "skills/feedseek-discovery/agents/openai.yaml",
     "skills/feedseek-discovery/assets/icon.svg",
     "assets/feedseek-icon.png",

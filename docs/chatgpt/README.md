@@ -33,6 +33,24 @@ of fetching every candidate separately. Defaults: `recent` 15 entries (max 100),
 
 Canonical `plugins/feedseek/skills/feedseek-discovery/SKILL.md`. Build embeds only this explicit public file, exact bytes and SHA-256 digest. Native `skills/list`, `skills/get`, `resources/read`; legacy `feedseek_skill`. `https://rss.bartek.lol/mcp?skills=0` (or `false`/`off`/`no`) hides the Skills extension and `skills/*`; resources and `feedseek_skill` stay. Default on. Plugin optional. No runtime source fetch.
 
+### Client-side shortlist
+
+For multi-topic digests in clients with Python 3 and outbound HTTPS. From the
+repository root:
+
+```sh
+python3 plugins/feedseek/skills/feedseek-discovery/scripts/shortlist.py --query AI --query Cloudflare --hours 72 --limit 5
+```
+
+The packaged skill exposes the same script. It runs bounded `recent` calls in
+parallel, interleaves topics, deduplicates by ID and URL, then fetches at most
+the requested number of entries. Output includes original URLs, text kinds,
+excerpts (up to 1,200 characters), failed queries and Feedseek coverage. A failed
+fetch falls back to the indexed summary. A total query failure exits nonzero.
+Runs with Python's standard library and the existing public endpoint.
+Clients with only the remote MCP connection can call `recent` and `fetch`
+directly.
+
 ## Reader panel
 
 The self-contained MCP App resource `ui://feedseek/reader/v1` registers global/sidebar
