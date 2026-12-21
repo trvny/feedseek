@@ -10,9 +10,9 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load(name):
-    """Import a script from tools/."""
-    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
+def load(name, directory=ROOT / "tools"):
+    """Import a script from the given directory."""
+    spec = importlib.util.spec_from_file_location(name, directory / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -20,6 +20,7 @@ def load(name):
 
 SYNC = load("sync_feedseek_plugin")
 PACK = load("package_feedseek_plugin")
+SHORTLIST = load("shortlist", SYNC.PLUGIN_DIR / "skills/feedseek-discovery/scripts")
 ANTIGRAVITY_ALLOWED = {
     "$schema", "name", "displayName", "description", "version", "logo", "suggestedPrompts",
     "skills", "disabled", "author", "homepage", "repository", "license", "keywords", "extensions",
@@ -29,6 +30,7 @@ ZIP_ADAPTERS = {
     ".claude-plugin/plugin.json", ".codex-plugin/plugin.json",
     "skills/feedseek-discovery/agents/openai.yaml",
 }
+SHORTLIST_PATH = "skills/feedseek-discovery/scripts/shortlist.py"
 
 
 def read(path):
@@ -76,8 +78,48 @@ class FeedseekPluginTests(unittest.TestCase):
             PACK.build_zip(archive, "plugin_asdk_app_" + "a" * 32)
             with ZipFile(archive) as zipped:
                 self.assertLessEqual(ZIP_ADAPTERS, set(zipped.namelist()))
+                self.assertEqual(zipped.read(SHORTLIST_PATH), (SYNC.PLUGIN_DIR / SHORTLIST_PATH).read_bytes())
                 apps = json.loads(zipped.read(".app.json"))["apps"]
         self.assertEqual(set(apps), set(read(SYNC.PLUGIN_DIR / "mcp.json")["mcpServers"]))
+
+    def test_shortlist_fetches_only_distinct_selected_articles_and_marks_partial_results(self):
+        """One topic per round, followed by bounded fetches and provenance."""
+        def candidate(key, url):
+            return {
+                "id": key, "url": url, "title": key, "source": "Example", "source_key": "example",
+                "published_at": None, "modified_at": None, "summary": "Indexed summary",
+            }
+
+        one = candidate("first", "https://example.com/first")
+        two = candidate("second", "https://example.com/second")
+        three = candidate("third", "https://example.com/third")
+        items = {"AI": [one, three], "Cloudflare": [candidate("duplicate", one["url"]), two]}
+        fetched = []
+
+        def call(name, args):
+            if name == "recent":
+                entries = items.get(args["query"])
+                if entries is None:
+                    raise SHORTLIST.FeedseekError("Unavailable")
+                return {"entries": entries, "count": len(entries), "truncated": False,
+                        "indexed_from": None, "skipped_sources": []}
+            entry_id = args["id"]
+            fetched.append(entry_id)
+            if entry_id == "second":
+                raise SHORTLIST.FeedseekError("Unavailable")
+            return {"text": "x" * 1500, "metadata": {"text_kind": "content"}}
+
+        result = SHORTLIST.shortlist(["AI", "Cloudflare", "offline"], [], "2026-12-01T00:00:00Z", 3, call)
+        self.assertCountEqual(fetched, ["first", "third", "second"])
+        self.assertEqual([entry["id"] for entry in result["entries"]], ["first", "second", "third"])
+        self.assertEqual(len(result["entries"][0]["text"]), SHORTLIST.TEXT_LIMIT)
+        self.assertEqual(result["entries"][0]["text_kind"], "content")
+        self.assertTrue(result["entries"][0]["text_truncated"])
+        self.assertEqual(result["entries"][1]["fetch_status"], "summary_fallback")
+        self.assertEqual(result["entries"][1]["text_kind"], "summary")
+        self.assertEqual(result["coverage"][2], {"query": "offline", "status": "unavailable"})
+        with self.assertRaises(SHORTLIST.FeedseekError):
+            SHORTLIST.shortlist(["offline"], [], "2026-12-01T00:00:00Z", 3, call)
 
 
 if __name__ == "__main__":

@@ -12,3 +12,7 @@ see the [installation guide](https://github.com/trvny/feedseek/blob/main/docs/ch
 Composer mentions: search source names/keys, or `article: <topic>` (at least 3
 characters) for indexed articles. Resources resolve through the public MCP
 endpoint. No account or write access required.
+
+The discovery skill bundles a Python shortlist for code-capable clients.
+Multi-topic candidate selection, deduplication and excerpt trimming run locally
+against the existing MCP endpoint. [Usage](https://github.com/trvny/feedseek/blob/main/docs/chatgpt/README.md#client-side-shortlist).
