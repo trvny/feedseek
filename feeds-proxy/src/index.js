@@ -23,6 +23,8 @@ User-agent: anthropic-ai
 User-agent: ClaudeBot
 User-agent: Claude-SearchBot
 User-agent: Claude-User
+User-agent: Claude-Agent
+User-agent: Claude-Web
 User-agent: PerplexityBot
 User-agent: Perplexity-User
 User-agent: MistralAI-Index
@@ -38,11 +40,14 @@ User-agent: Googlebot
 User-agent: Googlebot-News
 User-agent: Googlebot-Image
 User-agent: Googlebot-Video
+User-agent: Googlebot-Mobile
 User-agent: GoogleOther
 User-agent: GoogleOther-Image
 User-agent: GoogleOther-Video
 User-agent: Google-InspectionTool
 User-agent: Google-Extended
+User-agent: Google-Agent
+User-agent: APIs-Google
 User-agent: Applebot
 User-agent: Applebot-Extended
 User-agent: BingBot
@@ -50,6 +55,11 @@ User-agent: DuckDuckBot
 User-agent: DuckAssistBot
 User-agent: YandexBot
 User-agent: YandexFavicons
+User-agent: QwantBot
+User-agent: SeznamBot
+User-agent: MojeekBot
+User-agent: SeekportBot
+User-agent: search.marginalia.nu
 User-agent: CCBot
 User-agent: SemanticScholarBot
 Content-Signal: ai-train=yes, search=yes, ai-input=yes

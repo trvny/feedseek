@@ -21,6 +21,16 @@ class SiteRobotsTests(unittest.TestCase):
         groups = [block.splitlines() for block in robots.split("\n\n") if block.strip()]
         for agent in (
             "anthropic-ai",
+            "Claude-Agent",
+            "Claude-Web",
+            "Google-Agent",
+            "Googlebot-Mobile",
+            "APIs-Google",
+            "QwantBot",
+            "SeznamBot",
+            "MojeekBot",
+            "SeekportBot",
+            "search.marginalia.nu",
             "BingBot",
             "DuckAssistBot",
             "GPTBot",
