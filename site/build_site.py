@@ -1200,6 +1200,8 @@ def build_robots(base: str) -> str:
         "User-agent: ClaudeBot\n"
         "User-agent: Claude-SearchBot\n"
         "User-agent: Claude-User\n"
+        "User-agent: Claude-Agent\n"
+        "User-agent: Claude-Web\n"
         "User-agent: PerplexityBot\n"
         "User-agent: Perplexity-User\n"
         "User-agent: MistralAI-Index\n"

@@ -23,6 +23,8 @@ User-agent: anthropic-ai
 User-agent: ClaudeBot
 User-agent: Claude-SearchBot
 User-agent: Claude-User
+User-agent: Claude-Agent
+User-agent: Claude-Web
 User-agent: PerplexityBot
 User-agent: Perplexity-User
 User-agent: MistralAI-Index
