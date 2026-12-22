@@ -23,6 +23,7 @@ class SiteRobotsTests(unittest.TestCase):
             "anthropic-ai",
             "Claude-Agent",
             "Claude-Web",
+            "Google-Agent",
             "BingBot",
             "DuckAssistBot",
             "GPTBot",

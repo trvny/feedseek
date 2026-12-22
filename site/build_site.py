@@ -1225,6 +1225,7 @@ def build_robots(base: str) -> str:
         "User-agent: GoogleOther-Video\n"
         "User-agent: Google-InspectionTool\n"
         "User-agent: Google-Extended\n"
+        "User-agent: Google-Agent\n"
         "User-agent: Applebot\n"
         "User-agent: Applebot-Extended\n"
         "User-agent: BingBot\n"
