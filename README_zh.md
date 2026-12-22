@@ -63,19 +63,19 @@ Feed 列表会持续变化，因此中文 README 不复制整张动态表。完�
 ## 📰 小新闻
 
 <!--README_FEED:START-->
-- [The Missing Fiancée | Post Mortem](https://www.cbsnews.com/video/121926-48-hours-post-mortem-episode-9/)
-- [Rada Powiatu uchwaliła budżet na 2027 rok - Przegląd Olkuski](https://news.google.com/atom/articles/CBMiekFVX3lxTE9CRlZXcnJKX3NuVi1XSHFDdW5OQURsOUtsMEtBT3RrOFRpNW9JNXlBTzFCMUpKV3RRYldBUFk1cmtOeHdXTjVmTmt0bEVTMHZXbUxvcDkxaXI3YzYzX2tDQm0tVnV3LWxMWDZ2SDlXUFRwVEtmSUZmeW9B?oc=5)
-- [Koszmar przed hipermarketem. Ranna babcia i dwuletnia wnuczka - Fakt](https://news.google.com/atom/articles/CBMixAFBVV95cUxQTWRhX0VyRm45Z3hJY3lLOUkwY0QxZXZkUkJCRDJTSjJ6Qm1xa3N1NmhaemNfNmZoWTF6ZzhQd05zQTFOdXZNdnVYY2lTaGZzbDVvNXBCeXg3TGtqZ3NSNTMwRTNLYjBoZEN4LUZQNjBIcjBLWDJYRVdUaHF6bHZPa29XWUhNcDhXQlJGMGMycTZlYTlhdEgzZm84c0JvWWF2dmVzNUkxZ3hiQlk4Q3BaUERYbHNTZGNfdnRRMlp3UkRTMFRQ?oc=5)
-- [Oświęcim. Samochód przygniótł 55-latkę i jej dwuletnią wnuczkę na parkingu przed hipermarketem - Radio Kraków](https://news.google.com/atom/articles/CBMizgFBVV95cUxQNWxNalRSUGxEcXBFNkFsSGNLS3VaNldMNF9TRHBtVjhueGRwcWQxSzNVcE5ZODJKRVNaUG1fUmFENm1xRVBhSDZQZHFNSWtwTEF0ZW9kR2NidUZmWFpsdkV5dUlRRXBaZ0NJSWtlTXFnWHF4d29pT05BbW1MOWZaVWpHWHpMV2ctekUwX001LVJxa0JieUhIU3JZdzJtbk5US2YtQVRwZGhaLVNkTGwwLU5OVEpnb3VvZjhFb25IclFBVTZUQmRlalhPRjI1Zw?oc=5)
-- [These Android apps can stop video playback when you accidentally fall asleep](https://www.engadget.com/2345269/android-apps-stop-video-playback-sleep/)
-- [Trump Family’s Emirati Business Partner Accused of Getting a Leg Up in Fight for Venezuelan Gold Mine](https://www.wsj.com/world/americas/trump-familys-emirati-business-partner-accused-of-getting-a-leg-up-in-fight-for-venezuelan-gold-mine-1acad80e)
+- [Texas State football WR La'Keyleon Graves carted off with injury vs Western Michigan](https://sports.yahoo.com/college-football/articles/texas-state-football-wr-lakeyleon-215921974.html)
+- [Self, 17, wins thriller to reach round three](https://sports.yahoo.com/general/articles/pizza-delivery-driver-gawlas-makes-172132612.html)
+- [World Darts Championship schedule and results](https://sports.yahoo.com/general/articles/world-darts-championship-schedule-results-124647443.html)
+- [World Darts Championship 2027: Full draw, format & prize money](https://sports.yahoo.com/general/articles/world-darts-championship-2027-dates-063200131.html)
+- [LSU star MiLaysia Fulwiley heckled by passengers on flight over chicken wings after leading Tigers past UConn](https://sports.yahoo.com/womens-college-basketball/breaking-news/article/lsu-star-milaysia-fulwiley-heckled-by-passengers-on-flight-over-chicken-wings-after-leading-tigers-past-uconn-215624118.html)
+- [Raiders coach becomes fan of AFC West rival with postseason hopes on line](https://sports.yahoo.com/nfl/articles/raiders-coach-becomes-fan-afc-215543745.html)
 <!--README_FEED:END-->
 
 ## 💬 抽屉里的引语
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝The Space Shuttle never flew on new year’s day or eve because its computers couldn’t handle a year rollover.❞</i>
+<i>❝The first Apple computer ever made by Steve Jobs and Steve Wozniak was made from old parts they collected for free from their staff!❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
