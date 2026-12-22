@@ -40,12 +40,14 @@ User-agent: Googlebot
 User-agent: Googlebot-News
 User-agent: Googlebot-Image
 User-agent: Googlebot-Video
+User-agent: Googlebot-Mobile
 User-agent: GoogleOther
 User-agent: GoogleOther-Image
 User-agent: GoogleOther-Video
 User-agent: Google-InspectionTool
 User-agent: Google-Extended
 User-agent: Google-Agent
+User-agent: APIs-Google
 User-agent: Applebot
 User-agent: Applebot-Extended
 User-agent: BingBot

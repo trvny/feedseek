@@ -24,6 +24,8 @@ class SiteRobotsTests(unittest.TestCase):
             "Claude-Agent",
             "Claude-Web",
             "Google-Agent",
+            "Googlebot-Mobile",
+            "APIs-Google",
             "BingBot",
             "DuckAssistBot",
             "GPTBot",
