@@ -17,11 +17,15 @@ FEED_NAME = "memy"
 MEMY_URL = "https://memy.pl/"
 JEJA_URL = "https://memy.jeja.pl/"
 KWEJK_URL = "https://kwejk.pl/"
+MYSAAS_URL = "https://mysaas.lol/feed.xml"
 SITES = (
     ("Memy.pl", MEMY_URL, re.compile(r"^/mem/\d+/[^/]+/?$")),
     ("Jeja.pl", JEJA_URL, re.compile(r"^/\d+,[^/]+\.html$")),
     ("Kwejk.pl", KWEJK_URL, re.compile(r"^/obrazek/\d+/[^/]+\.html$")),
 )
+NATIVE_SOURCES = [
+    ("MySaaS.lol", MYSAAS_URL, 40),
+]
 MAX_PER_SITE = 25
 _IMAGE_KEYS = ("data-original", "data-src", "data-lazy-src", "src")
 
@@ -142,12 +146,13 @@ def main(full=False):
     return run(
         feed_name=FEED_NAME,
         title="Memy",
-        subtitle="Images, GIFs and memes from Memy.pl, Jeja.pl and Kwejk.pl.",
+        subtitle="Images, GIFs and memes from Memy.pl, Jeja.pl, Kwejk.pl and MySaaS.lol.",
         blog_url=MEMY_URL,
-        author="Memy.pl · Jeja.pl · Kwejk.pl",
+        author="Memy.pl · Jeja.pl · Kwejk.pl · MySaaS.lol",
+        sources=NATIVE_SOURCES,
         extra_scrapers=[scrape_meme_sites],
         max_entries=300,
-        per_source_cap={label: 100 for label, _, _ in SITES},
+        per_source_cap={**{label: 100 for label, _, _ in SITES}, "MySaaS.lol": 40},
         language="pl",
         dedupe_title_field=None,
         full=full,
