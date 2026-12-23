@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-124 Model Feeds.
+125 Model Feeds.
 
 ## Access
 
@@ -36,6 +36,7 @@
 | `bethesda` | Bethesda News | [JSON](https://rss.bartek.lol/bethesda.json) |
 | `bsky` | bsky | [JSON](https://rss.bartek.lol/bsky.json) |
 | `canva` | Canva | [JSON](https://rss.bartek.lol/canva.json) |
+| `cdpr` | CD PROJEKT RED | [JSON](https://rss.bartek.lol/cdpr.json) |
 | `cheezburger` | Cheezburger Network | [JSON](https://rss.bartek.lol/cheezburger.json) |
 | `claude` | Claude | [JSON](https://rss.bartek.lol/claude.json) |
 | `cloud` | Cloud | [JSON](https://rss.bartek.lol/cloud.json) |
