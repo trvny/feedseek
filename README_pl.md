@@ -64,19 +64,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [Texas State football WR La'Keyleon Graves carted off with injury vs Western Michigan](https://sports.yahoo.com/college-football/articles/texas-state-football-wr-lakeyleon-215921974.html)
-- [Self, 17, wins thriller to reach round three](https://sports.yahoo.com/general/articles/pizza-delivery-driver-gawlas-makes-172132612.html)
-- [World Darts Championship schedule and results](https://sports.yahoo.com/general/articles/world-darts-championship-schedule-results-124647443.html)
-- [World Darts Championship 2027: Full draw, format & prize money](https://sports.yahoo.com/general/articles/world-darts-championship-2027-dates-063200131.html)
-- [LSU star MiLaysia Fulwiley heckled by passengers on flight over chicken wings after leading Tigers past UConn](https://sports.yahoo.com/womens-college-basketball/breaking-news/article/lsu-star-milaysia-fulwiley-heckled-by-passengers-on-flight-over-chicken-wings-after-leading-tigers-past-uconn-215624118.html)
-- [Raiders coach becomes fan of AFC West rival with postseason hopes on line](https://sports.yahoo.com/nfl/articles/raiders-coach-becomes-fan-afc-215543745.html)
+- [Hollywood's Roaring Twenties Cold Case: Who Killed William Desmond Taylor?](https://www.cbsnews.com/video/122326-48-hours-case-by-case-episode-36/)
+- [U.S. Extends Trade Truce With China to July](https://www.wsj.com/world/china/u-s-extends-trade-truce-with-china-to-july-5db80309)
+- [Family races to find cure for son's rare neurodegenerative disease](https://www.cbsnews.com/video/family-races-find-cure-for-sons-rare-neurodegenerative-disease/)
+- [How Clint Eastwood set himself apart in Hollywood](https://www.cbsnews.com/video/how-clint-eastwood-set-himself-apart-hollywood/)
+- [Going to the mat: Frankton assistant coaches help boost girls wrestling program](https://sports.yahoo.com/high-school-sports/articles/going-mat-frankton-assistant-coaches-231700984.html)
+- [Bobby Shantz, the 1952 American League MVP and last player from Philadelphia Athletics, dies at 101](https://sports.yahoo.com/mlb/articles/bobby-shantz-1952-american-league-231649707.html)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝The first Apple computer ever made by Steve Jobs and Steve Wozniak was made from old parts they collected for free from their staff!❞</i>
+<i>❝“The great thing about predictions is that you can be wrong.”— Chris Wiggins❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
