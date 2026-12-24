@@ -63,7 +63,7 @@ Planned site and reader improvements are tracked in [the roadmap](roadmap.md).
 - Retains usable, deduplicated subscription entries, excluding parsed entry timestamps more than 24 hours ahead (except legacy target dates of trusted weather forecasts and alerts). Restore filters in memory; the next save removes excluded entries without a stale cleanup write.
 - Source filtering runs before display pagination: 250 entries per view, with **Show more** for the rest; the counter reports displayed and available entries.
 - Responses above 16 MiB or 10,000 entries fail that feed's refresh, preserving its last loaded entries.
-- Offline snapshots keep up to 5,000 recent entries and shrink further when browser storage is full; refresh reloads the feeds.
+- Offline snapshots keep up to 20,000 recent entries in IndexedDB (5,000 in the `localStorage` fallback) and shrink further when browser storage is full; refresh reloads the feeds.
 - Browser WebMCP tools read the currently displayed page and share its source filter. The separate [remote MCP app](chatgpt/README.md) uses a recent index: up to 5,000 entries from 14 days, reserving up to five qualifying entries per source when capped.
 - Neither MCP search nor its reader panel uses the browser Reader's pagination. Direct Model Feed JSON files contain the full published feed history, beyond the recent MCP index.
 

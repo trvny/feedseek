@@ -28,7 +28,7 @@ npm run deploy
 - Direct `workers.dev` access disabled to prevent bypassing the zone WAF.
 - Edge rate limit: 30 requests per 10s per IP/colo across the Feedseek hosts within the zone; mitigates bursts, not a hard account-wide quota. Cloudflare dashboard: WAF → Rate limiting rules, `Feedseek edge request guard`.
 - Directory and Reader favicon probes share the protected-host request pacer with feed requests: 500ms between starts per tab; preload within 200px of the viewport, scroll/resize fallback without IntersectionObserver.
-- One icon waits in the feed queue; duplicate probes coalesce; detached consumers cancel unused work. Memory cache byte-bounded; managed icon bytes reused without a second HTTP request.
+- Only one icon waits in the feed queue; duplicate probes coalesce; detached consumers cancel unused work. Memory cache byte-bounded; managed icon bytes reused without a second HTTP request.
 - Failed icons retry once, no persistent failures; network timeouts start after queueing. Media requests and other tabs still share the edge limit; failed feeds retain their last good entries.
 
 ## Endpoints
