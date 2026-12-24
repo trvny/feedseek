@@ -6,7 +6,7 @@
 </div>
 
 > [!WARNING]
-> Old repository feed links no longer work. Feeds moved to GitHub Pages: `https://trvny.github.io/feedseek/{feed}.xml`
+> Old repository feed links don't work. Feeds on GitHub Pages: `https://trvny.github.io/feedseek/{feed}.xml`
 
 <div align="center">
 
@@ -27,11 +27,14 @@
 
 </div>
 
-Feedseek discovers or builds feeds, normalizes entries, deduplicates them and publishes the generated output through GitHub Pages. The scheduled workflow refreshes sources every two hours, while source failures are isolated so one broken site does not sink the rest.
-
-Feedseek is not only a generator for sites that lack feeds. Native RSS/Atom is a valuable upstream input, not an untouchable final product: when the source material allows it, Feedseek normalizes and enriches it into a more stable, complete, expressive and interoperable feed, with a single compact LLM-friendly JSON Model Feed alongside the XML. Its `feed_<name>.json` sibling provides normalized plaintext, explicit text-kind metadata, canonical links and timestamps for LLM and agent consumption. It replaces the previous JSON Feed 1.1 and `.model.json` pair.
-
-The goal is to use the useful semantics of RSS, Atom and JSON Feed as fully as the source allows: durable identity, canonical links, truthful publication/update dates, useful metadata, provenance, categories and media. Scraping and API adapters fill gaps that native sources leave behind. A failed or empty fetch does not replace the last known-good feed.
+- Discovers or builds feeds; normalizes entries; deduplicates; publishes output via GitHub Pages.
+- Scheduled workflow refreshes sources every 3 hours; source failures isolated so one broken site does not sink the rest.
+- Not only a generator for sites lacking feeds. Native RSS/Atom: valuable upstream input, not untouchable final product.
+- When source material allows: normalizes and enriches into more stable, complete, expressive, interoperable feed.
+- Single compact LLM-friendly JSON Model Feed (`feed_<name>.json`) alongside XML: normalized plaintext, explicit text-kind metadata, canonical links, timestamps for LLM and agent consumption.
+- Goal: use useful semantics of RSS, Atom, JSON Feed as fully as source allows: durable identity, canonical links, truthful publication/update dates, useful metadata, provenance, categories, media.
+- Scraping and API adapters fill gaps native sources leave behind.
+- Failed or empty fetch does not replace last known-good feed.
 
 Inspired by [Olshansk/rss-feeds](https://github.com/Olshansk/rss-feeds) & [rss-bridge/rss-bridge](https://github.com/rss-bridge/rss-bridge).
 
