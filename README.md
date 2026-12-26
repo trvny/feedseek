@@ -190,19 +190,19 @@ The Android reader/player for these feeds lives in **[travnie/kanarek](https://g
 ## 📰 Mini news
 
 <!--README_FEED:START-->
-- [Hollywood's Roaring Twenties Cold Case: Who Killed William Desmond Taylor?](https://www.cbsnews.com/video/122326-48-hours-case-by-case-episode-36/)
-- [U.S. Extends Trade Truce With China to July](https://www.wsj.com/world/china/u-s-extends-trade-truce-with-china-to-july-5db80309)
-- [Family races to find cure for son's rare neurodegenerative disease](https://www.cbsnews.com/video/family-races-find-cure-for-sons-rare-neurodegenerative-disease/)
-- [How Clint Eastwood set himself apart in Hollywood](https://www.cbsnews.com/video/how-clint-eastwood-set-himself-apart-hollywood/)
-- [Going to the mat: Frankton assistant coaches help boost girls wrestling program](https://sports.yahoo.com/high-school-sports/articles/going-mat-frankton-assistant-coaches-231700984.html)
-- [Bobby Shantz, the 1952 American League MVP and last player from Philadelphia Athletics, dies at 101](https://sports.yahoo.com/mlb/articles/bobby-shantz-1952-american-league-231649707.html)
+- [Charles Barkley ranks LeBron James third behind Michael Jordan, Kobe Bryant in GOAT debate](https://sports.yahoo.com/nba/articles/charles-barkley-ranks-lebron-james-183227014.html)
+- [Report card for USC football receivers for 2026 season](https://sports.yahoo.com/college-football/articles/report-card-usc-football-receivers-183220320.html)
+- [being hungry, being the team we know we can be. This is our journey now"](https://sports.yahoo.com/general/articles/being-hungry-being-team-know-183152084.html)
+- [Jalen Brunson knows Knicks haven’t met expectations — here’s why](https://sports.yahoo.com/nba/articles/jalen-brunson-knows-knicks-haven-183057673.html)
+- [Erik Spoelstra on Joe Mazzulla:](https://sports.yahoo.com/nba/articles/erik-spoelstra-joe-mazzulla-183044459.html)
+- [nba on christmas hits different when...you're in the nba](https://sports.yahoo.com/nba/articles/nba-christmas-hits-different-youre-183007342.html)
 <!--README_FEED:END-->
 
 ## 💬 Quote from the drawer
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“The great thing about predictions is that you can be wrong.”— Chris Wiggins❞</i>
+<i>❝Patriots always talk of dying for their country and never of killing for their country. — Bertrand Russell❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
