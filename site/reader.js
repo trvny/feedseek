@@ -300,12 +300,16 @@ async function loadFeed(f, signal, modelUrl=''){
 function setProgress(done,total,version){
   if(version===runVersion) $('#prog').style.width=(done/total*100)+'%';
 }
+/** Entry identity: several entries may share one page URL. */
+function itemKey(i){
+  return JSON.stringify([i.feedUrl||i.source,i.source,i.id?'id':'url',i.id||i.url]);
+}
 /** Drop future-dated and duplicate entries; newest first. */
 function prepareItems(items){
   const seen=new Set();
   const eligible=window.FeedseekReaderCache.omitFutureEntries?.(items) ?? items;
   return eligible.filter(i=>{
-    const key=JSON.stringify([i.feedUrl||i.source,i.source,i.id?'id':'url',i.id||i.url]);
+    const key=itemKey(i);
     if(seen.has(key)) return false;
     seen.add(key); return true;
   }).sort((a,b)=>b.ts-a.ts);
@@ -320,13 +324,13 @@ function readingAnchor(){
   if(!(window.scrollY>0)) return null;
   for(const el of document.querySelectorAll('#list .item')){
     const {top,bottom}=el.getBoundingClientRect();
-    if(bottom>0) return {href:el.href,top};
+    if(bottom>0) return {key:el.dataset.key,top};
   }
   return null;
 }
 function restoreAnchor(anchor){
   if(!anchor) return;
-  const el=[...document.querySelectorAll('#list .item')].find(x=>x.href===anchor.href);
+  const el=[...document.querySelectorAll('#list .item')].find(x=>x.dataset.key===anchor.key);
   if(el) window.scrollBy(0,el.getBoundingClientRect().top-anchor.top);
 }
 async function run(){
@@ -423,7 +427,7 @@ async function run(){
     ITEMS=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(nextItems),previous);
     visibleCount=PAGE_SIZE;
     if(anchor){
-      const at=ITEMS.findIndex(i=>safeHttpUrl(i.url)===anchor.href);
+      const at=ITEMS.findIndex(i=>itemKey(i)===anchor.key);
       if(at>=visibleCount && at<MAX_ANCHOR_ITEMS) visibleCount=(Math.floor(at/PAGE_SIZE)+1)*PAGE_SIZE;
     }
     hydrated=true;
@@ -543,6 +547,7 @@ function render(){
     const meme=/\/(?:feed_)?memy\.xml(?:$|\?)/.test(item.feedUrl||'');
     link.className='item'+(personal?' item-github-personal':'')+(meme?' item-meme':'');
     link.href=url; link.target='_blank'; link.rel='noopener';
+    link.dataset.key=itemKey(item);
     const text=document.createElement('div'); text.className='itxt';
     const source=document.createElement('div'); source.className='src';
     const fav=makeFav(item.feedIcon,item.feedSite||item.feedUrl); if(fav) source.appendChild(fav);

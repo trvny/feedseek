@@ -787,3 +787,23 @@ test("a deep-linked feed loads first", async () => {
   for (const i of [0, 1]) await cold.release(i);
   await cold.done;
 });
+
+test("refresh keeps the reading position when entries share a page URL", async () => {
+  const { feeds, entries } = fixture([8]);
+  for (const item of entries.get(feeds[0].xmlUrl)) item.url = "https://article.test/changelog";
+  const r = await makeReader(feeds, entries);
+  const { window } = r.context;
+  // 100 px rows; three rows are scrolled past.
+  Element.prototype.getBoundingClientRect = function () {
+    const top = r.articles().indexOf(this) * 100 - window.scrollY;
+    return { top, bottom: top + 100 };
+  };
+  try {
+    window.scrollY = 300;
+    window.scrollBy = (_, y) => { window.scrollY += y; };
+    await vm.runInContext("run()", r.context);
+    assert.equal(window.scrollY, 300);
+  } finally {
+    delete Element.prototype.getBoundingClientRect;
+  }
+});
