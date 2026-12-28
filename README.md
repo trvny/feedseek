@@ -190,19 +190,19 @@ The Android reader/player for these feeds lives in **[travnie/kanarek](https://g
 ## 📰 Mini news
 
 <!--README_FEED:START-->
-- [Charles Barkley ranks LeBron James third behind Michael Jordan, Kobe Bryant in GOAT debate](https://sports.yahoo.com/nba/articles/charles-barkley-ranks-lebron-james-183227014.html)
-- [Report card for USC football receivers for 2026 season](https://sports.yahoo.com/college-football/articles/report-card-usc-football-receivers-183220320.html)
-- [being hungry, being the team we know we can be. This is our journey now"](https://sports.yahoo.com/general/articles/being-hungry-being-team-know-183152084.html)
-- [Jalen Brunson knows Knicks haven’t met expectations — here’s why](https://sports.yahoo.com/nba/articles/jalen-brunson-knows-knicks-haven-183057673.html)
-- [Erik Spoelstra on Joe Mazzulla:](https://sports.yahoo.com/nba/articles/erik-spoelstra-joe-mazzulla-183044459.html)
-- [nba on christmas hits different when...you're in the nba](https://sports.yahoo.com/nba/articles/nba-christmas-hits-different-youre-183007342.html)
+- [Czy kolejne szkoły podzielą los Paczółtowic? Demografia nie pozostawia złudzeń - krzeszowiceone.pl](https://news.google.com/atom/articles/CBMixgFBVV95cUxPNjRkU0kwZjlyX2lQb3k2X3I3N0s4MVRsM1JLRlE4LXJacU1hODNlblN6Z1JZdVJ5Smx6NFcwVUxfS09GQ3FIbi12WXptbTNiYmlabUQxWVFUUXp5cEJFYm9fc3hJX1lUNkgySGZkbmRxSUVvWmxjZ1BoU3JtN1VOZXlhdU9oSkpSbEhvYl9Fb1A4UGhjUGpPZjRGWXVaVXNNN3h1eG1wUXJSVzR2X0RaR1R4MExKVnoteVBnY1NKbDRfRzNjSnfSAcsBQVVfeXFMTmc3SXRVeE14WGJiOG96TzI3WWpqRElVS2FDb3U1TGk1VC1EbHptd05WVloxYUpCMzE5QXh2V0dzQ3JCR3NWZlhfWm5GWGhWcDhQTW5MRzhUc2tDN09mcVEyN2s5bkhJWGpBaHVVcTU3bWduam1nMV9OamNXR01scjlGNTRfSVpsRFRJX3FySDN4eENKNWNOeU04UloxRzQ0TWVPRU9OamNlbzMtdUsxSnhrU2s3MXBPODFQYVlIeXdkMGp6VzFXS1l3LXM?oc=5)
+- [Longest field goals in NFL history: Updated list of records, distances for kicks made and attempted](https://www.sportingnews.com/us/nfl/news/longest-field-goals-nfl-history-records-distances/1b5f7406d686287d9f3c1821)
+- [Pieszy przechodził przez autostradę. Śmiertelny wypadek na A4 - WP Wiadomości](https://news.google.com/atom/articles/CBMirgFBVV95cUxPLWhnRDhMVmI4T0dhWGZmWk1Beml1eEkwbGk2cjAzaEVXNW1BcDl6OFBQRVl5YnkyaTFCQ01ieVQ4NF9sNF9FRjhRMnI1SV9BNVRzY290WlBZQ3B6RlVPbHdCajg1NlRCTkUyRlBnMnUyMHViV3Zhal9ERWd6czRaV1IxME9fVnNaNmh3eEhoZjJWQnFGTWdONkFsUTlNZFE5S1R3Y01nV0tIYTVidVE?oc=5)
+- [Why Zach Ertz and Nick Sirianni haven’t spoken since Eagles’ receiving record controversy](https://www.sportingnews.com/us/nfl/philadelphia-eagles/news/zach-ertz-nick-sirianni-havent-spoken-receiving-record-controversy/60604134d30942a7300dd695)
+- [2027 PDC Darts World Championship Day 14 third round Live results, scores, schedule and bracket](https://www.sportingnews.com/us/darts/news/2027-pdc-darts-world-championship-day-14-live-results-scores-schedule/31e48ee1c2f09de7ba468eb7)
+- [Google says it’s adding guardrails to prevent Gemini from weakening cryptography](https://techcrunch.com/2026/12/27/google-says-its-adding-guardrails-to-prevent-gemini-from-weakening-cryptography/)
 <!--README_FEED:END-->
 
 ## 💬 Quote from the drawer
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝Patriots always talk of dying for their country and never of killing for their country. — Bertrand Russell❞</i>
+<i>❝“Getting information off the Internet is like taking a drink from a fire hydrant.”— Mitchell Kapor❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
