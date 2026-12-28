@@ -407,7 +407,7 @@ async function run(){
     const renderPartial=()=>{
       clearTimeout(pendingPartial);
       if(hydrated || version!==runVersion || controller.signal.aborted) return;
-      if(awaitingLinked || partial.length===drawn || readerBusy()) return;
+      if((awaitingLinked && linkedFeed===target) || partial.length===drawn || readerBusy()) return;
       const wait=PARTIAL_RENDER_MS-(Date.now()-lastPartial);
       if(wait>0){ pendingPartial=setTimeout(renderPartial,wait); return; }
       ITEMS=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(partial),previous);

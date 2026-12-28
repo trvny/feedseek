@@ -801,8 +801,12 @@ test("refresh keeps the reading position when entries share a page URL", async (
   try {
     window.scrollY = 300;
     window.scrollBy = (_, y) => { window.scrollY += y; };
+    const key = r.articles()[3].dataset.key;
+    const [first] = entries.get(feeds[0].xmlUrl);
+    entries.get(feeds[0].xmlUrl).push({ ...first, id: "new-1", ts: 90 }, { ...first, id: "new-2", ts: 91 });
     await vm.runInContext("run()", r.context);
-    assert.equal(window.scrollY, 300);
+    assert.equal(window.scrollY, 500, "two new rows above the anchor");
+    assert.equal(r.articles()[5].dataset.key, key);
   } finally {
     delete Element.prototype.getBoundingClientRect;
   }
@@ -829,7 +833,7 @@ test("throttled results are drawn even when the next feed stalls", async () => {
   await cold.release(0);
   await cold.release(1);
   assert.equal(r.articles().length, 1);
-  await new Promise(resolve => setTimeout(resolve, 1050));
+  for (let i = 0; i < 100 && r.articles().length < 3; i++) await new Promise(resolve => setTimeout(resolve, 50));
   assert.equal(r.articles().length, 3);
   await cold.release(2);
   await cold.done;
@@ -854,4 +858,17 @@ test("the final render gives focus back to the same article", async () => {
   const after = r.articles().find(item => item.dataset.key === before.dataset.key);
   assert.notEqual(after, before);
   assert.equal(after.focused, true);
+});
+
+test("switching feeds mid-load stops waiting for the original deep link", async () => {
+  const feeds = [0, 1].map(i => ({ title: `Source ${i}`, xmlUrl: `https://reader.test/f${i}.xml` }));
+  const entries = new Map(feeds.map((f, i) => [f.xmlUrl, [
+    { id: `e${i}`, source: f.title, feedUrl: f.xmlUrl, title: "t", url: `https://article.test/${i}`, ts: i }]]));
+  const r = await makeReader(feeds, entries, Infinity, null, "#feed=f1.xml");
+  const cold = await coldRun(r, feeds, entries);
+  vm.runInContext('linkedFeed = canonicalFeed("https://reader.test/f0.xml")', r.context);
+  await cold.release(0);
+  assert.equal(r.articles().length, 1);
+  await cold.release(1);
+  await cold.done;
 });
