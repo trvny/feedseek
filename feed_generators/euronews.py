@@ -34,6 +34,12 @@ SOURCES = (
 )
 
 
+def rename_cached_source(entry):
+    """The site renamed My Europe to Europe."""
+    source = entry.get("source") or ""
+    return {**entry, "source": source.replace("My Europe", "Europe", 1)}
+
+
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
@@ -44,6 +50,7 @@ def main(full=False):
         author="Euronews",
         sources=SOURCES,
         max_entries=400,  # 14 sources now (EN + PL editions); default 200 was starving whole sections
+        cache_transform=rename_cached_source,
         full=full,
     )
 

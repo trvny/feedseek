@@ -47,6 +47,21 @@ class SharedTests(unittest.TestCase):
         self.assertEqual(entry_id_for("feed", cached[0]), published)
         self.assertEqual(cached[1], entry("https://old.example/other", "Other"))
 
+    def test_moved_source_skips_ambiguous_titles(self):
+        cached = [{"title": "Update", "link": "https://old.example/1", "date": None, "source": "Moved"}]
+        fresh = [{**cached[0], "link": f"https://new.example/{n}"} for n in (1, 2)]
+        multi_rss._relink_moved_entries("feed", fresh, cached, {"Moved"})
+        self.assertEqual(cached[0]["link"], "https://old.example/1")
+
+    def test_only_common_double_escapes_are_decoded_in_titles(self):
+        xml = (
+            "<rss><channel><item><title>Mercury&amp;#039;s orbit, &amp;notin kept</title>"
+            "<link>https://example.com/a</link></item></channel></rss>"
+        )
+        with patch.object(multi_rss, "get_html", return_value=xml):
+            entries = multi_rss.scrape_feed("ESA", "https://example.com/feed", set())
+        self.assertEqual(entries[0]["title"], "Mercury's orbit, &notin kept")
+
 
 class ListingTests(unittest.TestCase):
     def test_ea_cards_skip_articles_known_under_the_old_path(self):

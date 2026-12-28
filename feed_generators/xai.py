@@ -482,8 +482,11 @@ def scrape_x_blog(label, page_url, path_prefix, known_links):
 
 
 def scrape_grok_release_notes(known_links):
-    """Official Grok app changelog RSS."""
-    return scrape_feed("Grok release notes", GROK_CHANGELOG_RSS_URL, known_links, cap=60)
+    """Official Grok app changelog RSS. Titles repeat ("Bug fixes"), so add the date."""
+    entries = scrape_feed("Grok release notes", GROK_CHANGELOG_RSS_URL, known_links, cap=60)
+    for entry in entries:
+        entry["title"] = f"{entry['title']} — {entry['date']:%b %d, %Y}"
+    return entries
 
 
 # --------------------------------------------------------------------------- #

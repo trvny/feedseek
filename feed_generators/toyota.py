@@ -251,7 +251,8 @@ def collect_toyota_connected(known_links):
     entries = []
     for link in links:
         try:
-            if link in known_links:
+            # Links were cached with www. before the domain change.
+            if link in known_links or link.replace("://", "://www.", 1) in known_links:
                 continue
             page = fetch_text(link)
             if not page:

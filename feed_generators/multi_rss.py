@@ -232,6 +232,7 @@ def _item_description(item, keep_html=False):
     return ""
 
 
+_DOUBLE_ESCAPE_RE = re.compile(r"&(?:#0?39|quot|amp);")
 _ROOT_TAG_RE = re.compile(r"<(?:rss|feed|rdf:RDF)\b[^>]*>")
 
 
@@ -293,8 +294,9 @@ def scrape_feed(
                 or datetime.now(timezone.utc)
             )
             title_el = item.find("title")
+            title = title_el.get_text(strip=True) if title_el else ""
             # Some publishers escape titles twice ("Mercury&amp;#039;s").
-            title = sanitize_xml(html.unescape(title_el.get_text(strip=True))) if title_el else ""
+            title = sanitize_xml(_DOUBLE_ESCAPE_RE.sub(lambda m: html.unescape(m.group()), title))
             # Some feeds ship an empty <title/> (timeanddate's calendar RSS
             # does). feedgen refuses to write a titleless entry, and falling
             # back to the source label would give every such item the same
@@ -510,21 +512,25 @@ def _relink_moved_entries(feed_name, fresh, cached, moved_sources):
     cached one is the same article, not a new one. Labels may have changed too,
     so ``moved_sources`` lists old and new ones.
     """
-    by_title = {}
-    for entry in cached:
-        if entry.get("source") in moved_sources:
-            by_title.setdefault(normalize_title(entry["title"]), entry)
+    def unique_titles(entries):
+        """Moved entries by title; shared titles are ambiguous and left out."""
+        groups = {}
+        for entry in entries:
+            if entry.get("source") in moved_sources:
+                groups.setdefault(normalize_title(entry["title"]), {})[
+                    normalize_link(entry["link"])
+                ] = entry
+        return {title: group for title, group in groups.items() if len(group) == 1}
+
+    by_title = unique_titles(cached)
     known = {normalize_link(entry["link"]) for entry in cached}
-    for entry in fresh:
-        if entry.get("source") not in moved_sources:
+    for title, group in unique_titles(fresh).items():
+        ((link, entry),) = group.items()
+        if title not in by_title or link in known:
             continue
-        link = normalize_link(entry["link"])
-        old = by_title.get(normalize_title(entry["title"]))
-        if old is None or link in known:
-            continue
+        (old,) = by_title[title].values()
         old[ENTRY_ID_FIELD] = entry_id_for(feed_name, old)
-        old["link"] = entry["link"]
-        known.add(link)
+        old.update(link=entry["link"], source=entry["source"])
 
 
 def _merge_run_entries(

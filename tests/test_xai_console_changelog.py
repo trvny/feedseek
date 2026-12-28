@@ -30,6 +30,7 @@ class XAIChangelogTests(unittest.TestCase):
 
         fetch.assert_called_once_with("https://grok.com/product/grok/changelog/rss.xml")
         self.assertEqual(entries[0]["source"], "Grok release notes")
+        self.assertEqual(entries[0]["title"], "Voice — Sep 29, 2026")
 
     def test_news_date_comes_from_the_wrapper_of_one_article(self):
         html = """
