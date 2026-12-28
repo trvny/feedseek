@@ -373,7 +373,7 @@ async function run(){
     }
     if(!feeds.length){
       if(version!==runVersion) return;
-      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=null;
+      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=null; hydrated=false;
       STATUS_ERROR='No feeds in the OPML yet.';
       render();
       return;
@@ -396,14 +396,13 @@ async function run(){
     const linked=job=>Boolean(linkedFeed) && canonicalFeed(job.feed.xmlUrl)===linkedFeed;
     jobs.sort((a,b)=>Number(linked(b))-Number(linked(a)) || Number(a.local)-Number(b.local));
     const previous=ITEMS, partial=[];
-    let lastPartial=-Infinity;
+    let lastPartial=-Infinity, awaitingLinked=jobs.some(linked);
     // Cold start only: a cached list is already readable and stays put until the refresh ends.
     const renderPartial=items=>{
       if(hydrated || version!==runVersion || controller.signal.aborted) return;
       partial.push(...items);
-      if(!items.length || Date.now()-lastPartial<PARTIAL_RENDER_MS || readerBusy()) return;
+      if(awaitingLinked || !partial.length || Date.now()-lastPartial<PARTIAL_RENDER_MS || readerBusy()) return;
       const next=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(partial),previous);
-      if(linkedFeed && !next.some(i=>canonicalFeed(i.feedUrl)===linkedFeed)) return;
       ITEMS=next; FEEDS=feeds;
       render();
       lastPartial=Date.now();
@@ -413,9 +412,14 @@ async function run(){
       try{
         const modelUrl=job.local?(await catalogRequest).get(job.feed.xmlUrl):undefined;
         const items=await loadFeed(job.feed,controller.signal,modelUrl);
+        if(linked(job)) awaitingLinked=false;
         renderPartial(items);
         return items;
-      }finally{ done++; setProgress(done,feeds.length,version); }
+      }finally{
+        // Empty, failed or missing linked feeds must not hold back the rest.
+        if(linked(job)) awaitingLinked=false;
+        done++; setProgress(done,feeds.length,version);
+      }
     });
     const results=new Array(feeds.length);
     jobs.forEach((job,i)=>{ results[job.index]=settled[i]; });
@@ -427,7 +431,7 @@ async function run(){
     ITEMS=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(nextItems),previous);
     visibleCount=PAGE_SIZE;
     if(anchor){
-      const at=ITEMS.findIndex(i=>itemKey(i)===anchor.key);
+      const at=shownItems().findIndex(i=>itemKey(i)===anchor.key);
       if(at>=visibleCount && at<MAX_ANCHOR_ITEMS) visibleCount=(Math.floor(at/PAGE_SIZE)+1)*PAGE_SIZE;
     }
     hydrated=true;
@@ -529,13 +533,17 @@ function renderSources(sources){
   $('#sourceSelection').textContent=FILTER==='All'?'All (source)':FILTER||(linkedFeed?'Requested feed':'All');
   filterSourceChips();
 }
+/** Articles the active link or source filter lets through. */
+function shownItems(){
+  return linkedFeed?ITEMS.filter(i=>canonicalFeed(i.feedUrl)===linkedFeed)
+    :FILTER?ITEMS.filter(i=>i.source===FILTER):ITEMS;
+}
 function render(){
   const sources=SOURCES.length?SOURCES:[...new Set(ITEMS.map(i=>i.source))].sort();
   if(FILTER && !linkedFeed && !sources.includes(FILTER)) FILTER=null;
   renderSources(sources);
 
-  const shown=linkedFeed?ITEMS.filter(i=>canonicalFeed(i.feedUrl)===linkedFeed)
-    :FILTER?ITEMS.filter(i=>i.source===FILTER):ITEMS;
+  const shown=shownItems();
   const page=shown.slice(0,visibleCount);
   const itemCount=page.length<shown.length?`${page.length} of ${shown.length}`:String(shown.length);
   $('#count').textContent=`${itemCount} items · ${LOADED||sources.length} feeds`+(FAILED.length?` · ${FAILED.length} failed`:'');

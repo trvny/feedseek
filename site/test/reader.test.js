@@ -807,3 +807,17 @@ test("refresh keeps the reading position when entries share a page URL", async (
     delete Element.prototype.getBoundingClientRect;
   }
 });
+
+test("an empty deep-linked feed does not hold back the others", async () => {
+  const feeds = [0, 1].map(i => ({ title: `Source ${i}`, xmlUrl: `https://reader.test/f${i}.xml` }));
+  const entries = new Map([[feeds[0].xmlUrl, [
+    { id: "a", source: "Source 0", feedUrl: feeds[0].xmlUrl, title: "t", url: "https://article.test/a", ts: 1 }]],
+  [feeds[1].xmlUrl, []]]);
+  const r = await makeReader(feeds, entries, Infinity, null, "#feed=f1.xml");
+  const cold = await coldRun(r, feeds, entries);
+  await cold.release(1);
+  assert.equal(vm.runInContext("ITEMS.length", r.context), 0);
+  await cold.release(0);
+  assert.equal(vm.runInContext("ITEMS.length", r.context), 1);
+  await cold.done;
+});
