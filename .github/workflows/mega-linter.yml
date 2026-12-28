@@ -58,7 +58,7 @@ jobs:
       - name: Instruction Rot
         id: instruction_rot
         continue-on-error: true
-        uses: trvny/.github/.github/actions/instruction-rot@d6a321af359b139afdeff03e7499682c903e185e # v1.0.0
+        uses: trvny/.ai/instruction-rot@57ba34314f443263897377a7864f5210464f8bf2 # v1.0.0
         with:
           base-sha: ${{ github.event.pull_request.base.sha || github.event.before }}
           head-sha: ${{ github.event.pull_request.head.sha || github.sha }}
