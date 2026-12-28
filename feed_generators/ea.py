@@ -171,6 +171,7 @@ def main(full=False):
         full=full,
         cache_transform=update_cached_source,
         dedupe_title_field=None,
+        moved_sources=[label for label, _ in CARD_PAGES],
     )
 
 

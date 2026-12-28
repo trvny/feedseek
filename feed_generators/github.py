@@ -244,6 +244,7 @@ def main(full=False):
         blog_url="https://github.blog/",
         author="GitHub",
         sources=SOURCES,
+        moved_sources=("Tower",),
         extra_scrapers=EXTRA_SCRAPERS,
         max_entries=400,
         per_source_cap=PER_SOURCE_QUOTA,
