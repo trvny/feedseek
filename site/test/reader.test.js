@@ -821,3 +821,37 @@ test("an empty deep-linked feed does not hold back the others", async () => {
   assert.equal(vm.runInContext("ITEMS.length", r.context), 1);
   await cold.done;
 });
+
+test("throttled results are drawn even when the next feed stalls", async () => {
+  const { feeds, entries } = fixture([1, 2, 1]);
+  const r = await makeReader(feeds, entries);
+  const cold = await coldRun(r, feeds, entries);
+  await cold.release(0);
+  await cold.release(1);
+  assert.equal(r.articles().length, 1);
+  await new Promise(resolve => setTimeout(resolve, 1050));
+  assert.equal(r.articles().length, 3);
+  await cold.release(2);
+  await cold.done;
+});
+
+test("the final render gives focus back to the same article", async () => {
+  const { feeds, entries } = fixture([2, 1]);
+  const r = await makeReader(feeds, entries);
+  const cold = await coldRun(r, feeds, entries);
+  await cold.release(0);
+  const before = r.articles()[1];
+  r.context.document.activeElement = { closest: () => before };
+  before.getBoundingClientRect = () => ({ top: 100, bottom: 200 });
+  Element.prototype.getBoundingClientRect = () => ({ top: 100, bottom: 200 });
+  r.context.window.scrollBy = () => {};
+  try {
+    await cold.release(1);
+    await cold.done;
+  } finally {
+    delete Element.prototype.getBoundingClientRect;
+  }
+  const after = r.articles().find(item => item.dataset.key === before.dataset.key);
+  assert.notEqual(after, before);
+  assert.equal(after.focused, true);
+});

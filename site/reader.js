@@ -319,8 +319,10 @@ function readerBusy(){
   return window.scrollY>0 || Boolean($('#sourcePicker').open)
     || Boolean(document.activeElement?.closest?.('#list'));
 }
-/** First article in view; lets the final render keep the reading position. */
+/** Focused article, else the first one in view; survives the final render. */
 function readingAnchor(){
+  const focused=document.activeElement?.closest?.('#list .item');
+  if(focused) return {key:focused.dataset.key,top:focused.getBoundingClientRect().top,focus:true};
   if(!(window.scrollY>0)) return null;
   for(const el of document.querySelectorAll('#list .item')){
     const {top,bottom}=el.getBoundingClientRect();
@@ -331,7 +333,9 @@ function readingAnchor(){
 function restoreAnchor(anchor){
   if(!anchor) return;
   const el=[...document.querySelectorAll('#list .item')].find(x=>x.dataset.key===anchor.key);
-  if(el) window.scrollBy(0,el.getBoundingClientRect().top-anchor.top);
+  if(!el) return;
+  if(anchor.focus) el.focus({preventScroll:true});
+  window.scrollBy(0,el.getBoundingClientRect().top-anchor.top);
 }
 async function run(){
   const version=++runVersion;
@@ -398,12 +402,15 @@ async function run(){
     const previous=ITEMS, partial=[];
     let lastPartial=-Infinity, awaitingLinked=jobs.some(linked);
     // Cold start only: a cached list is already readable and stays put until the refresh ends.
-    const renderPartial=items=>{
+    let pendingPartial=0, drawn=0;
+    const renderPartial=()=>{
+      clearTimeout(pendingPartial);
       if(hydrated || version!==runVersion || controller.signal.aborted) return;
-      partial.push(...items);
-      if(awaitingLinked || !partial.length || Date.now()-lastPartial<PARTIAL_RENDER_MS || readerBusy()) return;
-      const next=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(partial),previous);
-      ITEMS=next; FEEDS=feeds;
+      if(awaitingLinked || partial.length===drawn || readerBusy()) return;
+      const wait=PARTIAL_RENDER_MS-(Date.now()-lastPartial);
+      if(wait>0){ pendingPartial=setTimeout(renderPartial,wait); return; }
+      ITEMS=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(partial),previous);
+      FEEDS=feeds; drawn=partial.length;
       render();
       lastPartial=Date.now();
     };
@@ -412,16 +419,17 @@ async function run(){
       try{
         const modelUrl=job.local?(await catalogRequest).get(job.feed.xmlUrl):undefined;
         const items=await loadFeed(job.feed,controller.signal,modelUrl);
-        if(linked(job)) awaitingLinked=false;
-        renderPartial(items);
+        partial.push(...items);
         return items;
       }finally{
         // Empty, failed or missing linked feeds must not hold back the rest.
         if(linked(job)) awaitingLinked=false;
+        renderPartial();
         done++; setProgress(done,feeds.length,version);
       }
     });
     const results=new Array(feeds.length);
+    clearTimeout(pendingPartial);
     jobs.forEach((job,i)=>{ results[job.index]=settled[i]; });
     if(version!==runVersion || controller.signal.aborted) return;
 
