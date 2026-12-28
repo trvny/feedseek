@@ -365,7 +365,10 @@ def collect_antigravity_changelog() -> list[dict]:
     try:
         resp = requests.get(ANTIGRAVITY_CHANGELOG, headers=DEFAULT_HEADERS, timeout=30)
         resp.raise_for_status()
-        entries = _parse_antigravity_changelog(resp.text)[:ANTIGRAVITY_CHANGELOG_MAX]
+        # Listed product by product, so sort before cutting.
+        entries = sorted(
+            _parse_antigravity_changelog(resp.text), key=lambda e: e["date"], reverse=True
+        )[:ANTIGRAVITY_CHANGELOG_MAX]
     except Exception as exc:
         logger.warning("[antigravity-changelog] fetch failed (%s); skipping source", exc)
         return []
