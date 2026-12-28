@@ -9,7 +9,7 @@ Aggregates Toyota's public article streams into one **Atom** feed written to
     - Newsroom Toyota Europe     https://newsroom.toyota.eu/     (native presspage RSS feed)
     - Toyota Global Newsroom      https://global.toyota/en/       (native all-news RSS feed)
     - Toyota Times                https://toyotatimes.jp/en/      (native RSS feed)
-    - Toyota Connected            https://www.toyotaconnected.com/ (HTML "Insights" listing)
+    - Toyota Connected            https://toyotaconnected.com/ (HTML "Insights" listing)
     - Toyota Research Institute   https://www.tri.global/         (via Google News RSS proxy)
 
 The four newsrooms publish usable native feeds and are consumed directly.
@@ -68,9 +68,9 @@ NATIVE_FEEDS = [
 
 # Toyota Connected: HTML "Insights" listing. Article URLs are /insights/<slug>;
 # category and pagination pages are excluded.
-TC_LISTING = "https://www.toyotaconnected.com/insights"
-TC_BASE = "https://www.toyotaconnected.com"
-TC_LINK_RE = re.compile(r"^https://www\.toyotaconnected\.com/insights/(?!categories/|p\d+$)[\w-]+$")
+TC_LISTING = "https://toyotaconnected.com/insights/"
+TC_BASE = "https://toyotaconnected.com"
+TC_LINK_RE = re.compile(r"^https://toyotaconnected\.com/insights/(?!categories/|p\d+$)[\w-]+$")
 
 # Toyota Research Institute: the site blocks automation at the TLS layer, so we
 # republish recent coverage from the Google News RSS proxy (same approach as the
@@ -260,7 +260,9 @@ def collect_toyota_connected(known_links):
 
             title = og_meta(psoup, "og:title", "twitter:title")
             if title:
-                title = re.split(r"\s+\|\s+", title)[0].strip()
+                # "Toyota Connected North America | <title>", or the reverse.
+                parts = [p.strip() for p in title.split(" | ")]
+                title = next((p for p in parts if not p.startswith("Toyota Connected North")), parts[0])
 
             date_obj = None
             for sc in psoup.find_all("script", type="application/ld+json"):

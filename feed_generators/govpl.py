@@ -63,6 +63,7 @@ from utils import (
     deserialize_entries,
     favicon_proxy,
     feed_item_image,
+    fetch_page,
     load_cache,
     merge_entries,
     sanitize_xml,
@@ -161,7 +162,6 @@ def fetch_text(url, retries=3, backoff=2.0, *, timeout=30, on_exhausted_timeouts
                 resp = creq.get(url, impersonate="chrome", timeout=timeout)
                 resp.raise_for_status()
                 return resp.text
-            from utils import fetch_page
             return fetch_page(url, timeout=timeout)
         except (CurlTimeout, RequestsTimeout) as error:
             timed_out += 1
@@ -369,6 +369,12 @@ def collect_prezydent(known_links):
 def collect_native_rss(label, url, known_links):
     """Parse a standard RSS feed (e.g. UOKiK) into the common entry shape."""
     xml = fetch_text(url)
+    if xml and "<rss" not in xml[:2000]:
+        # uokik.gov.pl now and then answers the impersonated client with a challenge.
+        try:
+            xml = fetch_page(url, timeout=30)
+        except Exception as error:
+            logger.warning("[%s] plain retry failed: %s", label, error)
     if not xml:
         logger.warning("[%s] RSS fetch failed -- skipping this source", label)
         return []

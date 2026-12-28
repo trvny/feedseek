@@ -498,7 +498,7 @@ class SkillsLlmExtraSourcesTests(unittest.TestCase):
                 "NATIVE_FEEDS",
                 [("LobeHub Blog", "https://lobehub.com/blog/feed", "lobehub-blog", 30)],
             ),
-            patch.object(skillsllm, "fetch_url", return_value=raw),
+            patch.object(skillsllm, "get_html", return_value=raw),
         ):
             entries = skillsllm.collect_native_feeds()
         self.assertEqual(len(entries), 1)

@@ -25,8 +25,7 @@ NEWSROOM_URL = "https://www.redhat.com/en/about/newsroom"
 SECURITY_CHANGELOG_URL = "https://access.redhat.com/articles/5554431"
 
 # Specific Red Hat channels precede the general blog so cross-source duplicates
-# keep the more useful source label. The four Customer Portal blogs are legacy
-# archives and intentionally have tiny first-run intake caps.
+# keep the more useful source label.
 SOURCES = [
     (
         "Red Hat Enterprise Linux",
@@ -48,26 +47,6 @@ SOURCES = [
         "https://security.access.redhat.com/data/meta/v1/rhsa.rss",
         15,
     ),
-    (
-        "Red Hat Security Blog (legacy)",
-        "https://access.redhat.com/blogs/766093/feed",
-        4,
-    ),
-    (
-        "Red Hat Satellite Blog (legacy)",
-        "https://access.redhat.com/blogs/1169563/feed",
-        3,
-    ),
-    (
-        "Red Hat Performance Blog (legacy)",
-        "https://access.redhat.com/blogs/767173/feed",
-        3,
-    ),
-    (
-        "Red Hat Insights Blog (legacy)",
-        "https://access.redhat.com/blogs/2184921/feed",
-        4,
-    ),
 ]
 
 # Hard published ceilings. multi_rss still deals entries round-robin, so quieter
@@ -84,10 +63,6 @@ PER_SOURCE_QUOTA = {
     "Red Hat Blog": 24,
     "Red Hat Security Errata": 14,
     "Red Hat Security Data Changelog": 12,
-    "Red Hat Security Blog (legacy)": 4,
-    "Red Hat Satellite Blog (legacy)": 3,
-    "Red Hat Performance Blog (legacy)": 3,
-    "Red Hat Insights Blog (legacy)": 4,
 }
 
 NEWSROOM_CAP = 20

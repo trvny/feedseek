@@ -1,6 +1,6 @@
 """Microsoft feed: combined Atom from Microsoft's native RSS feeds — the
 Official Microsoft Blog, On the Issues, Research, Source (global + EMEA PL),
-Signal, Unlocked (PL), the Microsoft 365 Blog, DevBlogs, the Microsoft Open
+Signal, the Microsoft 365 Blog, DevBlogs, the Microsoft Open
 Source blog, MCSCAT, GenAIScript, the Microsoft 365 Developer changelog, and
 the Tech Community blogs firehose, FireGiant and PWABuilder."""
 
@@ -29,7 +29,6 @@ SOURCES = [
         40,
     ),
     ("Microsoft Signal", "https://news.microsoft.com/signal/feed", 40),
-    ("Microsoft Unlocked (PL)", "https://unlocked.microsoft.com/pl/feed/", 40),
     (
         "Microsoft 365 Blog",
         "https://www.microsoft.com/en-us/microsoft-365/blog/feed/",
@@ -65,7 +64,7 @@ def main(full=False):
         title="Microsoft",
         subtitle="Combined Microsoft feed: Official Microsoft Blog, On the "
         "Issues, Research, Source (global + EMEA PL), Signal, "
-        "Unlocked (PL), the Microsoft 365 Blog, DevBlogs, the "
+        "the Microsoft 365 Blog, DevBlogs, the "
         "Microsoft Open Source blog, MCSCAT, GenAIScript, the Microsoft 365 "
         "Developer "
         "changelog, the Tech Community blogs, FireGiant and PWABuilder.",

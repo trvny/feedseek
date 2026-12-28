@@ -54,10 +54,8 @@ Dated listing / MDX scrape (no native feed):
 Bespoke HTML/MDX scrape (no feed, no sitemap):
   * LM Studio API Changelog https://lmstudio.ai/docs/developer/api-changelog
   * LM Studio Changelog     https://lmstudio.ai/changelog/lmstudio
-  * Glama Release Notes https://glama.ai/release-notes (moved here from the
-                        aibridge feed along with the rest of Glama's sources)
   * Mem0 Changelog      https://docs.mem0.ai/changelog/highlights (the raw .md
-                        exposes <Update label="DATE"> milestone blocks)
+                        lists dated milestones)
 
 
 Note: https://mcpservers.org itself is a server *directory* (thousands of
@@ -944,7 +942,8 @@ def collect_native_feeds():
     for feed in NATIVE_FEEDS:
         label, url, category = feed[0], feed[1], feed[2]
         cap = feed[3] if len(feed) > 3 else None
-        raw = fetch_url(url)
+        # lobehub.com answers 402 to anything that is not a browser.
+        raw = get_html(url) if url.startswith("https://lobehub.com/") else fetch_url(url)
         if raw is None:
             logger.warning("[%s] feed unavailable; continuing", label)
             continue
@@ -1461,71 +1460,6 @@ def collect_manufact(known_links):
     return entries
 
 
-# Glama's /release-notes page has no feed: each item is an <article> with an
-# <h2> title, an Improvement/Feature/Fix/Announcement badge, a "Mon D, YYYY"
-# date, and a body. Items have no per-entry permalink, so a stable
-# "#<date>-<title-slug>" fragment is synthesised as the dedup id. Moved here
-# from the aibridge feed along with the rest of Glama's sources.
-GLAMA_RELEASE_NOTES_URL = "https://glama.ai/release-notes"
-_GLAMA_RN_DATE_RE = re.compile(r"\b([A-Z][a-z]{2,9} \d{1,2}, \d{4})\b")
-_GLAMA_RN_TYPE_RE = re.compile(r"^(Improvement|Feature|Fix|Announcement)\b")
-
-
-def _glama_slugify(text, max_len=80):
-    text = re.sub(r"[^\w\s-]", "", text.lower()).strip()
-    return re.sub(r"[\s_]+", "-", text)[:max_len] or "item"
-
-
-def collect_glama_release_notes(known_links):
-    html = get_html(GLAMA_RELEASE_NOTES_URL)
-    if not html:
-        logger.warning("[Glama Release Notes] fetch failed; continuing")
-        return []
-    soup = BeautifulSoup(html, "html.parser")
-    seen, entries = set(), []
-    for art in soup.find_all("article"):
-        try:
-            heading = art.find(["h1", "h2", "h3"])
-            if not heading:
-                continue
-            title = sanitize_xml(heading.get_text(" ", strip=True))
-            if not title:
-                continue
-            full = art.get_text(" ", strip=True)
-            date_match = _GLAMA_RN_DATE_RE.search(full)
-            date = parse_date(date_match.group(1)) if date_match else None
-            tail = full[len(title) :].strip()
-            type_match = _GLAMA_RN_TYPE_RE.search(tail)
-            rtype = type_match.group(1) if type_match else None
-            body = full[date_match.end() :].strip(" .|") if date_match else ""
-            description = (f"[{rtype}] " if rtype else "") + (
-                body[:300] if body else title
-            )
-            date_slug = date.strftime("%Y-%m-%d") if date else "nodate"
-            link = f"{GLAMA_RELEASE_NOTES_URL}#{date_slug}-{_glama_slugify(title)}"
-            if link in seen or link in known_links:
-                continue
-            seen.add(link)
-            entries.append(
-                {
-                    "title": title,
-                    "link": link,
-                    "date": date or stable_fallback_date(link),
-                    "description": sanitize_xml(description),
-                    "source": "Glama Release Notes",
-                    "category": "glama-release-notes",
-                }
-            )
-        except Exception:  # one bad item never kills the feed
-            continue
-    logger.info(
-        "[Glama Release Notes] fetched %d entr%s",
-        len(entries),
-        "y" if len(entries) == 1 else "ies"
-    )
-    return entries
-
-
 def collect_mcpservers_blog(known_links, ledger):
     """Discover blog.mcpservers.org posts from index asset paths, fetch titles."""
     index_html = fetch_url(MCPSERVERS_BLOG_BASE + "/")
@@ -1567,22 +1501,22 @@ def collect_mcpservers_blog(known_links, ledger):
 # dedup id since the blocks carry no permalink.
 MEM0_CHANGELOG_URL = "https://docs.mem0.ai/changelog/highlights"
 MEM0_CHANGELOG_MD = "https://docs.mem0.ai/changelog/highlights.md"
-_MEM0_UPDATE_RE = re.compile(
-    r'<Update\s+label="([^"]+)"(?:\s+description="([^"]*)")?\s*>(.*?)</Update>',
-    re.S,
-)
+_MEM0_DATE_RE = re.compile(r"^\*\*(20\d{2}-\d{2}-\d{2})\*\*\s*$", re.M)
 _MEM0_BOLD_RE = re.compile(r"\*\*(.+?)\*\*", re.S)
 
 
 def collect_mem0_changelog(known_links):
-    """Parse the mem0 highlights .md into one entry per <Update> block."""
+    """Parse the mem0 highlights .md into one entry per dated milestone."""
     md = fetch_url(MEM0_CHANGELOG_MD)
     if md is None:
         logger.warning("[Mem0 Changelog] fetch failed; continuing")
         return []
     entries = []
-    for label, description, body in _MEM0_UPDATE_RE.findall(md):
+    sections = _MEM0_DATE_RE.split(md)
+    for label, body in zip(sections[1::2], sections[2::2], strict=True):
         try:
+            # The first line under the date is the plain-text headline.
+            description = body.strip().split("\n", 1)[0].strip()
             date = parse_date(label)
             bold = _MEM0_BOLD_RE.search(body)
             headline = bold.group(1).strip() if bold else (description or label)
@@ -1683,7 +1617,6 @@ def main(full=False):
     aihubmix_entries = collect_aihubmix_blog(
         known_links, ledger, fetch_url, fetch_detail
     )
-    glama_rn_entries = collect_glama_release_notes(known_links)
     mem0_changelog_entries = collect_mem0_changelog(known_links)
     digitalocean_entries = collect_digitalocean_release_notes()
     cognition_entries = collect_cognition(known_links)
@@ -1701,7 +1634,6 @@ def main(full=False):
         and not agentid_entries
         and not mcpblog_entries
         and not aihubmix_entries
-        and not glama_rn_entries
         and not mem0_changelog_entries
         and not digitalocean_entries
         and not cognition_entries
@@ -1722,7 +1654,6 @@ def main(full=False):
         + agentid_entries
         + mcpblog_entries
         + aihubmix_entries
-        + glama_rn_entries
         + mem0_changelog_entries
         + digitalocean_entries
         + cognition_entries

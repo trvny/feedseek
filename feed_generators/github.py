@@ -72,7 +72,7 @@ SOURCES = [
     ("Mergify Changelog", MERGIFY_CHANGELOG_RSS_URL, 30),
     ("GitGuardian", "https://blog.gitguardian.com/rss/", 20),
     ("GitKraken", "https://www.gitkraken.com/feed", 15),
-    ("Tower", "https://feeds.git-tower.com/tower-blog", 20),
+    ("Tower", "https://www.git-tower.com/blog/feed/", 20),
     ("Shields.io", "https://shields.io/blog/atom.xml", 15),
     ("git-annex", "https://git-annex.branchable.com/news/index.atom", 15),
     ("Jekyll", "https://jekyllrb.com/feed.xml", 10),

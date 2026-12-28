@@ -11,10 +11,9 @@ Aggregates Meta's public blog streams into one **Atom** feed written to
     - AI at Meta Blog     https://ai.meta.com/blog/           (no native feed;
           mirrored by Olshansk/rss-feeds, consumed from its raw GitHub XML)
 
-Plus native RSS developer changelogs (Messenger / WhatsApp / WhatsApp Flows)
-and HTML scrapers for the sources with no feed at all: the Pages API and
-Instagram Platform doc changelogs, and the Meta-for-Developers, Meta
-Developers, and Instagram blogs. Also Meta AI Developer Blog and Muse Code
+Plus native RSS developer changelogs (Messenger / WhatsApp / WhatsApp Flows /
+Pages API / Instagram Platform) and HTML scrapers for the sources with no feed
+at all: the Meta-for-Developers, Meta Developers, and Instagram blogs. Also Meta AI Developer Blog and Muse Code
 release notes (Model API docs overview is the reference page).
 The Facebook graph-api changelog is intentionally left out -- it's a
 version-diff table, not a datable entry list.
@@ -189,58 +188,23 @@ def collect_native_feed(label, url):
 # --------------------------------------------------------------------------- #
 from urllib.parse import urljoin, urlsplit  # noqa: E402
 
-# Developer doc changelogs: a flat list of dated <h2> headings, each followed by
-# <h3>/<li>/<p> change notes until the next <h2>. One entry per dated heading.
-FB_DOC_CHANGELOGS = [
-    ("Pages API Changelog", "https://developers.facebook.com/documentation/pages-api/changelog"),
-    ("Instagram Platform Changelog", "https://developers.facebook.com/documentation/instagram-platform/changelog"),
-]
-# "June 22, 2026" and "November, 15 2025" both occur -- comma may sit after the
-# month or the day. dateutil parses either; the regex just gates date-only h2s.
+# "June 22, 2026" and "November, 15 2025" both occur in the docs.
 _FB_DATE_RE = re.compile(r"^[A-Za-z]+,?\s+\d{1,2},?\s+\d{4}$")
 
-
-def _slug(text):
-    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+# Doc changelogs whose RSS items are titled with nothing but the date.
+FB_DOC_CHANGELOGS = [
+    ("Pages API Changelog", "https://developers.facebook.com/documentation/pages-api/changelog/rss/"),
+    ("Instagram Platform Changelog", "https://developers.facebook.com/documentation/instagram-platform/changelog/rss/"),
+]
 
 
 def scrape_fb_doc_changelog(label, url, known_links):
-    html = fetch_text(url)
-    if not html:
-        logger.warning("[%s] fetch failed -- skipping this source", label)
-        return []
-    soup = BeautifulSoup(html, "html.parser")
     short = label.replace(" Changelog", "")
-    entries = []
-    for h2 in soup.find_all("h2"):
-        head = h2.get_text(" ", strip=True)
-        if not _FB_DATE_RE.match(head):
-            continue
-        date_obj = parse_date(head)
-        if not date_obj:
-            continue
-        link = f"{url}#{_slug(head)}"
-        if link in known_links:
-            continue
-        parts = []
-        for el in h2.find_all_next():
-            if el.name == "h2":
-                break
-            if el.name in ("h3", "li", "p"):
-                t = el.get_text(" ", strip=True)
-                if t and t not in parts:
-                    parts.append(t)
-            if len(parts) >= 30:
-                break
-        entries.append({
-            "title": sanitize_xml(f"{short} \u2014 {head}"),
-            "link": link,
-            "date": date_obj,
-            "description": clean_description(" ".join(parts), fallback=head),
-            "source": label,
-        })
-    logger.info("[%s] scraped %d entries", label, len(entries))
-    return entries
+    return [
+        {**entry, "title": f"{short} \u2014 {entry['title']}"}
+        for entry in collect_native_feed(label, url)
+        if entry["link"] not in known_links
+    ]
 
 
 # Blog listings: anchors whose text leads with a date. developers.facebook.com

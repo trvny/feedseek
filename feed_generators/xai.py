@@ -6,13 +6,12 @@ Aggregates xAI's update sources into one **Atom** feed written to
 ``feeds/feed_xai.xml``:
 
     - xAI News               https://x.ai/news                          (HTML)
-    - xAI Console changelog  https://x.ai/api/changelog                 (HTML)
+    - xAI Console changelog  https://grok.com/product/api/changelog/rss.xml (RSS)
     - Grok Bot changelog     https://x.ai/changelog/bot/rss.xml        (RSS)
     - Tesla Blog             https://www.tesla.com/blog                (HTML)
-    - Grok Build changelog   https://x.ai/build/changelog               (HTML)
-    - Grok Build RSS         https://x.ai/changelog/build/rss.xml       (RSS)
+    - Grok Build changelog   https://x.ai/changelog/build/rss.xml       (RSS)
     - xAI API release notes  https://docs.x.ai/developers/release-notes (Mintlify .md)
-    - Grok release notes     https://grok.com/release-notes             (HTML)
+    - Grok release notes     https://grok.com/product/grok/changelog/rss.xml (RSS)
     - X Blog                 https://blog.x.com/                         (HTML)
     - X Engineering          https://blog.x.com/engineering/en_us        (HTML)
     - X API changelog        https://docs.x.com/changelog                (HTML)
@@ -22,12 +21,9 @@ Aggregates xAI's update sources into one **Atom** feed written to
 
 Source handling:
   * News — server-rendered listing cards: ``<a href="/news/...">`` with an
-    ``<h1-3>`` title and a "Jun 3, 2026" date node inside the card; a card
-    with no heading falls back to a slug-derived title. x.ai 403s plain
+    ``<h1-3>`` title and a "Jun 3, 2026" date node in or next to the card; a
+    card with no heading falls back to a slug-derived title. x.ai 403s plain
     requests, so fetches go through curl_cffi Chrome impersonation.
-  * Grok Build changelog — each release is an ``<h2 id="v<ver>-<YYYY-MM-DD>">``,
-    so the anchor carries both a stable fragment and the date. The body is the
-    text up to the next ``<h2>``.
   * API release notes — fetched as Mintlify raw markdown (``<path>.md``),
     organized as ``## <Month>`` (no year, newest first) containing ``###``
     feature sections. The year is inferred by rolling back whenever the month
@@ -79,14 +75,13 @@ BLOG_URL = "https://x.ai/news"
 
 NEWS_URL = "https://x.ai/news"
 NEWS_BASE = "https://x.ai"
-CONSOLE_CHANGELOG_URL = "https://x.ai/api/changelog"
+CONSOLE_CHANGELOG_RSS_URL = "https://grok.com/product/api/changelog/rss.xml"
 GROK_BOT_RSS_URL = "https://x.ai/changelog/bot/rss.xml"
 TESLA_BLOG_URL = "https://www.tesla.com/blog"
-BUILD_CHANGELOG_URL = "https://x.ai/build/changelog"
 BUILD_RSS_URL = "https://x.ai/changelog/build/rss.xml"
 RELEASE_NOTES_URL = "https://docs.x.ai/developers/release-notes"
 RELEASE_NOTES_MD_URL = "https://docs.x.ai/developers/release-notes.md"
-GROK_RELEASE_NOTES_URL = "https://grok.com/release-notes"
+GROK_CHANGELOG_RSS_URL = "https://grok.com/product/grok/changelog/rss.xml"
 X_BLOG_URL = "https://blog.x.com/"
 X_ENGINEERING_URL = "https://blog.x.com/engineering/en_us"
 CURSOR_CHANGELOG_URL = "https://cursor.com/changelog/rss.xml"
@@ -101,24 +96,12 @@ MONTH_NAMES = {
     "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
     "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
 }
-# Grok Build h2 anchors look like "v0.2.20-2026-06-03".
-_BUILD_ID_RE = re.compile(r"^v.+-(\d{4}-\d{2}-\d{2})$")
-_CONSOLE_DATE_RE = re.compile(
-    r"^(?:January|February|March|April|May|June|July|August|September|October|"
-    r"November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)"
-    r"\.?\s+\d{1,2},?\s+\d{4}$"
-)
 _X_BLOG_DATE_RE = re.compile(
     r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),\s+"
     r"(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|"
     r"September|October|November|December)\s+\d{4})",
     re.IGNORECASE,
 )
-_GROK_RELEASE_RE = re.compile(
-    r"/release-notes/([a-z]{3})-(\d{1,2})-(\d{4})(?:[/?#\"']|$)",
-    re.IGNORECASE,
-)
-
 DESC_LIMIT = 500
 MAX_ENTRIES = 200
 X_API_MAX_ENTRIES = 50
@@ -191,6 +174,19 @@ def clean_markdown(text, limit=DESC_LIMIT):
 # --------------------------------------------------------------------------- #
 
 
+def _news_card(anchor, href):
+    """The link itself, or the nearest wrapper of that one article, that has a date."""
+    for card in [anchor, *list(anchor.parents)[:5]]:
+        if card is not anchor and {
+            a["href"] for a in card.find_all("a", href=True) if a["href"].startswith("/news/")
+        } != {href}:
+            break
+        match = DATE_RE.search(card.get_text(" ", strip=True))
+        if match:
+            return card, parse_date(match.group(1))
+    return anchor, None
+
+
 def scrape_news(known_links):
     label = "xAI News"
     entries = []
@@ -209,10 +205,16 @@ def scrape_news(known_links):
         if link in known_links:
             continue
         try:
-            heading = a.find(["h1", "h2", "h3"])
-            title = heading.get_text(" ", strip=True) if heading else title_from_slug(href)
-            m = DATE_RE.search(a.get_text(" ", strip=True))
-            date_obj = parse_date(m.group(1)) if m else stable_fallback_date(link)
+            card, date_obj = _news_card(a, href)
+            heading = card.find(["h1", "h2", "h3"])
+            title = heading.get_text(" ", strip=True) if heading else next(
+                (
+                    text for text in a.stripped_strings
+                    if len(text) > 5 and text != "Read post" and not re.search(r"\b20\d{2}$", text)
+                ),
+                title_from_slug(href),
+            )
+            date_obj = date_obj or stable_fallback_date(link)
             entries.append({
                 "title": sanitize_xml(title),
                 "link": link,
@@ -227,144 +229,23 @@ def scrape_news(known_links):
 
 
 # --------------------------------------------------------------------------- #
-# xAI Console changelog (date block -> heading + bullets)
+# Console and Grok Build changelogs (native RSS)
 # --------------------------------------------------------------------------- #
-
-
-def _parse_console_changelog(html):
-    soup = BeautifulSoup(html, "html.parser")
-    entries = []
-    seen_links = set()
-
-    date_nodes = []
-    for text_node in soup.find_all(string=True):
-        text = re.sub(r"\s+", " ", str(text_node)).strip()
-        if _CONSOLE_DATE_RE.fullmatch(text):
-            date_nodes.append((text_node, text))
-
-    for text_node, date_text in date_nodes:
-        date_obj = parse_date(date_text)
-        if date_obj is None:
-            continue
-
-        title = None
-        parts = []
-        seen_parts = set()
-
-        for node in text_node.parent.next_elements:
-            if node is text_node:
-                continue
-
-            if isinstance(node, str):
-                next_text = re.sub(r"\s+", " ", str(node)).strip()
-                if _CONSOLE_DATE_RE.fullmatch(next_text):
-                    break
-                continue
-
-            name = getattr(node, "name", None)
-            if name in {"h2", "h3"} and title is None:
-                heading_text = re.sub(r"\s+", " ", node.get_text(" ", strip=True))
-                if heading_text and heading_text != "Changelog":
-                    title = heading_text
-                continue
-
-            if name not in {"p", "li"}:
-                continue
-            body_text = re.sub(r"\s+", " ", node.get_text(" ", strip=True))
-            if (
-                not body_text
-                or body_text == title
-                or _CONSOLE_DATE_RE.fullmatch(body_text)
-                or body_text in seen_parts
-            ):
-                continue
-            seen_parts.add(body_text)
-            parts.append(body_text)
-
-        title = sanitize_xml(title or f"SpaceXAI Console update — {date_text}")
-        fragment = (
-            f"console-{date_obj.date().isoformat()}-"
-            f"{slugify(title)[:48]}"
-        )
-        link = f"{CONSOLE_CHANGELOG_URL}#{fragment}"
-        if link in seen_links:
-            continue
-
-        description = sanitize_xml(" ".join(parts))[:DESC_LIMIT] or title
-        entries.append({
-            "title": title,
-            "link": link,
-            "date": date_obj,
-            "description": description,
-            "source": "xAI Console changelog",
-        })
-        seen_links.add(link)
-
-    return entries
 
 
 def scrape_console_changelog(known_links):
-    html = _get_html(CONSOLE_CHANGELOG_URL)
-    if html is None:
-        return []
-    candidates = _parse_console_changelog(html)
-    entries = [entry for entry in candidates if entry["link"] not in known_links]
-    if not candidates:
-        logger.warning("  [xAI Console changelog] no updates matched — layout may have changed")
+    """Official API/Console RSS. Items are titled by area ("Voice"), so add the date."""
+    entries = scrape_feed(
+        "xAI Console changelog", CONSOLE_CHANGELOG_RSS_URL, known_links, cap=60
+    )
     for entry in entries:
-        logger.info("  [xAI Console changelog] %s", entry["title"])
+        entry["title"] = f"Grok API: {entry['title']} — {entry['date']:%b %d, %Y}"
     return entries
-
-
-# --------------------------------------------------------------------------- #
-# Grok Build changelog (native RSS + historical HTML)
-# --------------------------------------------------------------------------- #
 
 
 def scrape_build_rss(known_links):
-    """Official Grok Build RSS; share provenance with legacy HTML entries."""
+    """Official Grok Build RSS."""
     return scrape_feed("Grok Build changelog", BUILD_RSS_URL, known_links, cap=60)
-
-
-def scrape_build_changelog(known_links):
-    label = "Grok Build changelog"
-    entries = []
-    html = _get_html(BUILD_CHANGELOG_URL)
-    if html is None:
-        return entries
-    soup = BeautifulSoup(html, "html.parser")
-
-    headings = soup.find_all("h2", id=_BUILD_ID_RE)
-    if not headings:
-        logger.warning("  [%s] no release headings matched — layout may have changed", label)
-        return entries
-
-    for h in headings:
-        try:
-            anchor = h.get("id")
-            link = f"{BUILD_CHANGELOG_URL}#{anchor}"
-            if link in known_links:
-                continue
-            date_obj = parse_date(_BUILD_ID_RE.match(anchor).group(1))
-            title = sanitize_xml(h.get_text(" ", strip=True))
-            parts = []
-            for el in h.next_elements:
-                if getattr(el, "name", None) == "h2" and el is not h:
-                    break
-                if getattr(el, "name", None) in ("p", "li"):
-                    parts.append(el.get_text(" ", strip=True))
-            desc = re.sub(r"\s+", " ", " ".join(parts)).strip()[:DESC_LIMIT]
-            entries.append({
-                "title": title,
-                "link": link,
-                "date": date_obj,
-                "description": sanitize_xml(desc) or title,
-                "source": label,
-            })
-            logger.info("  [%s] %s", label, title)
-        except Exception as e:
-            logger.warning("  [%s] skipping malformed item: %s", label, e)
-    return entries
 
 
 # --------------------------------------------------------------------------- #
@@ -600,75 +481,9 @@ def scrape_x_blog(label, page_url, path_prefix, known_links):
 # --------------------------------------------------------------------------- #
 
 
-def _parse_grok_release_notes_index(html):
-    import datetime as _dt
-
-    matches = {}
-    soup = BeautifulSoup(html, "html.parser")
-
-    for anchor in soup.find_all("a", href=True):
-        link = urljoin(GROK_RELEASE_NOTES_URL, anchor.get("href", ""))
-        match = _GROK_RELEASE_RE.search(urlparse(link).path + "/")
-        if not match:
-            continue
-        matches[link.rstrip("/")] = re.sub(
-            r"\s+", " ", anchor.get_text(" ", strip=True)
-        )
-
-    # grok.com may serialize client-side links into its app payload rather than
-    # server-rendering anchors. Extract those paths too, but keep the same
-    # canonical URL/date logic.
-    serialized_html = html.replace("\\/", "/")
-    for match in _GROK_RELEASE_RE.finditer(serialized_html):
-        path = match.group(0).rstrip("/?#\"'")
-        path = re.sub(r"[\\\"]+$", "", path)
-        link = urljoin(GROK_RELEASE_NOTES_URL, path).rstrip("/")
-        matches.setdefault(link, "")
-
-    entries = []
-    month_numbers = {
-        "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
-        "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
-    }
-    for link, anchor_text in matches.items():
-        match = _GROK_RELEASE_RE.search(urlparse(link).path + "/")
-        if not match:
-            continue
-        month = month_numbers.get(match.group(1).lower())
-        if month is None:
-            continue
-        date_obj = _dt.datetime(
-            int(match.group(3)), month, int(match.group(2)), tzinfo=UTC
-        )
-        date_label = date_obj.strftime("%b %d, %Y")
-        anchor_is_date = parse_date(anchor_text) is not None if anchor_text else False
-        title = (
-            f"Grok release notes — {date_label}"
-            if not anchor_text or anchor_is_date
-            else anchor_text
-        )
-        entries.append({
-            "title": sanitize_xml(title),
-            "link": link,
-            "date": date_obj,
-            "description": sanitize_xml(title),
-            "source": "Grok release notes",
-        })
-
-    return sorted(entries, key=lambda entry: entry["date"], reverse=True)
-
-
 def scrape_grok_release_notes(known_links):
-    html = _get_html(GROK_RELEASE_NOTES_URL)
-    if html is None:
-        return []
-    candidates = _parse_grok_release_notes_index(html)
-    entries = [entry for entry in candidates if entry["link"] not in known_links]
-    if not candidates:
-        logger.warning("  [Grok release notes] no releases matched — layout may have changed")
-    for entry in entries:
-        logger.info("  [Grok release notes] %s", entry['title'])
-    return entries
+    """Official Grok app changelog RSS."""
+    return scrape_feed("Grok release notes", GROK_CHANGELOG_RSS_URL, known_links, cap=60)
 
 
 # --------------------------------------------------------------------------- #
@@ -890,8 +705,6 @@ def scrape_all(known_links):
     new_entries += scrape_tesla_blog(known_links)
     logger.info("Scraping Grok Build RSS ...")
     new_entries += scrape_build_rss(known_links)
-    logger.info("Scraping Grok Build changelog ...")
-    new_entries += scrape_build_changelog(known_links)
     logger.info("Scraping xAI API release notes ...")
     new_entries += scrape_release_notes(known_links)
     logger.info("Scraping Grok release notes ...")

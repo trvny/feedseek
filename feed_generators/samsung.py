@@ -1,5 +1,5 @@
 """Samsung Newsroom feed: combined Atom from Samsung's public newsrooms,
-developer and product blogs, and the Polish community board.
+developer and product blogs.
 
 All sources are native RSS:
 
@@ -7,9 +7,7 @@ All sources are native RSS:
     403s both clients from datacenter IPs and is left out
   * Samsung Mobile Press (``samsungmobilepress.com``) — device press releases
   * Samsung Developers (``developer.samsung.com``)
-  * Samsung NEXT (Squarespace ``?format=rss``) — low volume, kept anyway
   * SmartThings blog
-  * Samsung Community PL — Khoros board RSS
 
 Fetch note: ``news.samsung.com/pl`` 403s a plain request and needs the
 curl_cffi Chrome impersonation, while ``news.samsung.com/global`` 403s the
@@ -30,10 +28,7 @@ SOURCES = [
     ("Samsung Newsroom PL", "https://news.samsung.com/pl/feed", 30),
     ("Samsung Mobile Press", "https://www.samsungmobilepress.com/feed", 30),
     ("Samsung Developers", "https://developer.samsung.com/feed", 30),
-    ("Samsung NEXT", "https://www.samsungnext.com/blog?format=rss", 20),
     ("SmartThings", "https://blog.smartthings.com/feed/", 30),
-    ("Samsung Community PL",
-     "https://eu.community.samsung.com/bgros26334/rss/Category?category.id=pl&interaction.style=blog", 30),
 ]
 
 
@@ -42,8 +37,7 @@ def main(full=False):
         feed_name=FEED_NAME,
         title="Samsung Newsroom",
         subtitle="Combined Samsung feed: Newsroom global and PL, Mobile "
-                 "Press, Samsung Developers, Samsung NEXT, SmartThings, and "
-                 "the Polish Samsung Community board.",
+                 "Press, Samsung Developers, and SmartThings.",
         blog_url="https://news.samsung.com/global/",
         author="Samsung",
         sources=SOURCES,

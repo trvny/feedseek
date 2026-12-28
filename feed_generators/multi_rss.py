@@ -9,6 +9,7 @@ their sources and call :func:`run`.
 
 from __future__ import annotations
 
+import html
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +22,7 @@ import requests
 from bs4 import BeautifulSoup
 from dateutil import parser as date_parser
 from enrich import enrich_entries
-from entry_identity import entry_id_for
+from entry_identity import ENTRY_ID_FIELD, entry_id_for
 from entry_refresh import SYNTHETIC_TITLE_FIELD, merge_refreshed_entries
 from feedgen.feed import FeedGenerator
 from google_news import entry_url
@@ -35,6 +36,7 @@ from utils import (
     load_cache,
     merge_entries,
     normalize_link,
+    normalize_title,
     sanitize_xml,
     save_atom_feed,
     save_cache,
@@ -230,6 +232,26 @@ def _item_description(item, keep_html=False):
     return ""
 
 
+_ROOT_TAG_RE = re.compile(r"<(?:rss|feed|rdf:RDF)\b[^>]*>")
+
+
+def _feed_items(xml):
+    """RSS items or Atom entries of a feed document."""
+    soup = BeautifulSoup(xml, "xml")
+    items = soup.find_all("item") or soup.find_all("entry")
+    if items or not re.search(r"<(?:item|entry)\b", xml):
+        return items
+    # One missing space between root attributes (science.nasa.gov) makes the
+    # parser drop the whole document.
+    fixed = _ROOT_TAG_RE.sub(
+        lambda match: re.sub(r'(="[^"]*")(?=[A-Za-z])', r"\1 ", match.group(0)), xml, count=1
+    )
+    if fixed == xml:
+        return items
+    soup = BeautifulSoup(fixed, "xml")
+    return soup.find_all("item") or soup.find_all("entry")
+
+
 def scrape_feed(
     label,
     feed_url,
@@ -244,12 +266,11 @@ def scrape_feed(
     if xml is None:
         return entries
     try:
-        soup = BeautifulSoup(xml, "xml")
+        items = _feed_items(xml)
     except Exception as exc:
         logger.warning("Could not parse %s: %s", feed_url, exc)
         return entries
 
-    items = soup.find_all("item") or soup.find_all("entry")
     if not items:
         logger.warning("  [%s] feed has no items; format may have changed", label)
         return entries
@@ -272,7 +293,8 @@ def scrape_feed(
                 or datetime.now(timezone.utc)
             )
             title_el = item.find("title")
-            title = sanitize_xml(title_el.get_text(strip=True)) if title_el else ""
+            # Some publishers escape titles twice ("Mercury&amp;#039;s").
+            title = sanitize_xml(html.unescape(title_el.get_text(strip=True))) if title_el else ""
             # Some feeds ship an empty <title/> (timeanddate's calendar RSS
             # does). feedgen refuses to write a titleless entry, and falling
             # back to the source label would give every such item the same
@@ -481,6 +503,30 @@ def _scrape_run_extra_sources(extra_scrapers, known_links, *, workers=1):
     return [entry for batch in batches for entry in batch]
 
 
+def _relink_moved_entries(feed_name, fresh, cached, moved_sources):
+    """Point cached entries at their new URL, keeping the published identity.
+
+    For sources whose site changed address: a fresh entry with the title of a
+    cached one is the same article, not a new one. Labels may have changed too,
+    so ``moved_sources`` lists old and new ones.
+    """
+    by_title = {}
+    for entry in cached:
+        if entry.get("source") in moved_sources:
+            by_title.setdefault(normalize_title(entry["title"]), entry)
+    known = {normalize_link(entry["link"]) for entry in cached}
+    for entry in fresh:
+        if entry.get("source") not in moved_sources:
+            continue
+        link = normalize_link(entry["link"])
+        old = by_title.get(normalize_title(entry["title"]))
+        if old is None or link in known:
+            continue
+        old[ENTRY_ID_FIELD] = entry_id_for(feed_name, old)
+        old["link"] = entry["link"]
+        known.add(link)
+
+
 def _merge_run_entries(
     refresh_articles, add_only_articles, cached, *, dedupe_title_field="title"
 ):
@@ -551,6 +597,7 @@ def run(
     icon=None,
     source_tags=None,
     image_backfill=True,
+    moved_sources=(),
 ):
     """Scrape, merge, dedupe, cache, and write XML plus Model Feed JSON.
 
@@ -566,6 +613,8 @@ def run(
     the ordinary publication window to the newest N merged entries without
     shrinking the cache. ``candidate_source_reserve`` may supplement that window
     with the newest N entries from explicitly named provenance sources.
+    ``moved_sources`` names sources that changed address, so already published
+    articles keep their identity under the new links.
     """
     cache, cached = _load_run_cache(
         feed_name,
@@ -592,6 +641,10 @@ def run(
         logger.warning("No articles collected; skipping write to avoid an empty feed")
         return False
 
+    if moved_sources:
+        _relink_moved_entries(
+            feed_name, [*refresh_articles, *add_only_articles], cached, set(moved_sources)
+        )
     merged = _merge_run_entries(
         refresh_articles,
         add_only_articles,

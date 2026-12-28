@@ -27,12 +27,8 @@ class RedHatSourceTests(unittest.TestCase):
         self.assertEqual(len(merged), 1)
         self.assertEqual(merged[0]["source"], "Red Hat Security")
 
-    def test_legacy_sources_and_rhsa_have_small_intake_caps(self):
+    def test_rhsa_has_small_intake_cap(self):
         caps = {label: cap for label, _, cap in redhat.SOURCES}
-        self.assertLessEqual(caps["Red Hat Security Blog (legacy)"], 4)
-        self.assertLessEqual(caps["Red Hat Satellite Blog (legacy)"], 4)
-        self.assertLessEqual(caps["Red Hat Performance Blog (legacy)"], 4)
-        self.assertLessEqual(caps["Red Hat Insights Blog (legacy)"], 4)
         self.assertLessEqual(caps["Red Hat Security Errata"], 15)
         self.assertLessEqual(redhat.PER_SOURCE_QUOTA["Red Hat Security Errata"], 14)
 

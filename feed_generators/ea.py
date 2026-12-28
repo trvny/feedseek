@@ -1,15 +1,8 @@
 """Electronic Arts feed: combined Atom from EA.com pages.
 
 Sources (none have native RSS; all are scraped):
-  * EA News PL (ea.com/pl-pl/news) — server-rendered ``<ea-tile>`` cards
-    with ISO dates in ``eyebrow-secondary-text``
-  * EA Research & Technology (ea.com/technology) — same ``<ea-tile>``
-    markup, relative links, "Mar 21, 2025"-style dates; nav tiles carry
-    no date and are skipped
-  * EA Sports News PL (ea.com/pl-pl/ea-studios/ea-sports/news) — same
-    ``<ea-tile>`` markup
-  * SEED (ea.com/seed) — EA's research division; same ``<ea-tile>``
-    markup, "Mar 26, 2026"-style dates
+  * EA News PL, EA Sports News PL, EA Research & Technology — news cards:
+    ``<a href=".../news/<slug>">`` with an ``<h3>`` title and a localized date
   * EA Sports FC News PL — franchise-wide listing. Next.js metadata in
     ``initialNewsData``, article URLs from rendered links.
 """
@@ -26,57 +19,52 @@ from utils import favicon_proxy, sanitize_xml
 
 FEED_NAME = "ea"
 
-TILE_PAGES = [
-    ("EA News PL", "https://www.ea.com/pl-pl/news"),
-    ("EA Research & Technology", "https://www.ea.com/technology"),
-    ("EA Sports News PL", "https://www.ea.com/pl-pl/ea-studios/ea-sports/news"),
-    ("SEED", "https://www.ea.com/seed"),
+CARD_PAGES = [
+    ("EA News PL", "https://www.ea.com/pl/news"),
+    ("EA Research & Technology", "https://www.ea.com/technology/news"),
+    ("EA Sports News PL", "https://www.ea.com/pl/ea-studios/ea-sports/news"),
 ]
+CARD_DATE = re.compile(r"\d{1,2} [^\W\d]+ \d{4}|[A-Z][a-z]+ \d{1,2}, \d{4}")
 
 FC_NEWS_URL = "https://www.ea.com/pl/games/ea-sports-fc/news"
 FC_NEWS_LABEL = "EA Sports FC News PL"
 FC_ARTICLE_PATH = re.compile(r"/pl/games/ea-sports-fc/(?:([^/]+)/)?news/([^/]+)/?")
 
 
-def scrape_tile_pages(known_links):
-    """Article cards from EA's server-rendered ``<ea-tile>`` pages.
-
-    A tile is an article only when it has both a date
-    (``eyebrow-secondary-text``) and an ``<ea-cta>`` link; undated tiles
-    are site navigation and are skipped.
-    """
+def scrape_news_cards(known_links):
+    """Dated article cards of the EA news listings."""
     entries = []
-    for label, page_url in TILE_PAGES:
+    for label, page_url in CARD_PAGES:
         html = get_html(page_url)
         if html is None:
             continue
-        soup = BeautifulSoup(html, "html.parser")
-        count = 0
-        for tile in soup.find_all("ea-tile"):
-            date_str = tile.get("eyebrow-secondary-text")
-            cta = tile.find("ea-cta")
-            link = cta.get("link-url") if cta else None
-            if not date_str or not link:
+        prefix = f"{page_url.removesuffix('/news')}/news/"
+        seen = set()
+        fresh = 0
+        for card in BeautifulSoup(html, "html.parser").select("a[href]"):
+            link = urljoin(page_url, card["href"]).split("?")[0].rstrip("/")
+            heading = card.find("h3")
+            stamp = card.find(string=lambda text: CARD_DATE.fullmatch(text.strip()))
+            if not link.startswith(prefix) or link in seen or heading is None or stamp is None:
                 continue
-            link = urljoin(page_url, link)
-            if link in known_links:
+            seen.add(link)
+            # Polish listings used to live under /pl-pl/.
+            if link in known_links or link.replace("/pl/", "/pl-pl/", 1) in known_links:
                 continue
-            title = sanitize_xml(
-                (tile.get("tooltip") or tile.get("title-text") or "").strip()
-            )
+            title = sanitize_xml(heading.get_text(" ", strip=True))
             if not title:
                 continue
-            copy = tile.find("ea-tile-copy")
+            copy = card.find("p")
             description = sanitize_xml(copy.get_text(" ", strip=True)) if copy else ""
             entries.append({
                 "title": title,
                 "link": link,
-                "date": parse_date(date_str),
+                "date": parse_date(stamp.strip()),
                 "description": description or title,
                 "source": label,
             })
-            count += 1
-        print_log(label, count)
+            fresh += 1
+        print_log(label, fresh, note=None if seen else "no cards matched; layout may have changed")
     return entries
 
 
@@ -175,11 +163,11 @@ def main(full=False):
         feed_name=FEED_NAME,
         title="Electronic Arts",
         subtitle="Combined EA feed: EA News (PL), EA Research & Technology, "
-                 "EA Sports News (PL), SEED, and EA Sports FC News (PL).",
+                 "EA Sports News (PL), and EA Sports FC News (PL).",
         blog_url="https://www.ea.com/pl-pl/news",
         icon=favicon_proxy("ea.com"),
         author="Electronic Arts",
-        extra_scrapers=(scrape_tile_pages, scrape_fc_news),
+        extra_scrapers=(scrape_news_cards, scrape_fc_news),
         full=full,
         cache_transform=update_cached_source,
         dedupe_title_field=None,

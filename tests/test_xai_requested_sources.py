@@ -14,10 +14,6 @@ class XAIRequestedSourcesTests(unittest.TestCase):
             xai.X_ENGINEERING_URL,
             "https://blog.x.com/engineering/en_us",
         )
-        self.assertEqual(
-            xai.GROK_RELEASE_NOTES_URL,
-            "https://grok.com/release-notes",
-        )
 
     def test_parses_x_blog_cards(self):
         html = """
@@ -66,29 +62,6 @@ class XAIRequestedSourcesTests(unittest.TestCase):
         self.assertEqual(len(entries), 1)
         self.assertEqual(entries[0]["source"], "X Engineering")
         self.assertEqual(entries[0]["date"].isoformat(), "2023-02-23T00:00:00+00:00")
-
-    def test_parses_grok_release_links_from_anchors_and_payload(self):
-        html = r"""
-        <main>
-          <a href="/release-notes/sep-05-2026">Sep 05, 2026</a>
-        </main>
-        <script>
-          self.__payload = {"href":"\/release-notes\/jul-25-2026"}
-        </script>
-        """
-        entries = xai._parse_grok_release_notes_index(html)
-        by_link = {entry["link"]: entry for entry in entries}
-
-        self.assertIn("https://grok.com/release-notes/sep-05-2026", by_link)
-        self.assertIn("https://grok.com/release-notes/jul-25-2026", by_link)
-        self.assertEqual(
-            by_link["https://grok.com/release-notes/sep-05-2026"]["date"].isoformat(),
-            "2026-09-05T00:00:00+00:00",
-        )
-        self.assertEqual(
-            by_link["https://grok.com/release-notes/sep-05-2026"]["source"],
-            "Grok release notes",
-        )
 
 
 if __name__ == "__main__":

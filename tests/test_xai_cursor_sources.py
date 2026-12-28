@@ -1,12 +1,22 @@
 """Cursor sources belong to the existing xAI aggregate."""
 
 import sys
+from datetime import UTC, datetime
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 import xai
+
+
+LEGACY_BUILD = {
+    "title": "Grok Build 1.0.32",
+    "link": "https://x.ai/build/changelog#v1.0.32-2026-09-14",
+    "date": datetime(2026, 9, 14, tzinfo=UTC),
+    "description": "Improvements for MCP tools.",
+    "source": "Grok Build changelog",
+}
 
 
 class CursorSourcesTests(unittest.TestCase):
@@ -48,7 +58,7 @@ class CursorSourcesTests(unittest.TestCase):
         )
 
     def test_native_and_html_build_titles_deduplicate(self):
-        """Parse both sources, then collapse duplicates through xAI.main."""
+        """RSS items collapse with entries the old HTML scraper left in the cache."""
 
         rss = """
         <rss version="2.0"><channel><item>
@@ -57,17 +67,12 @@ class CursorSourcesTests(unittest.TestCase):
           <pubDate>Mon, 14 Sep 2026 12:00:00 GMT</pubDate>
         </item></channel></rss>
         """
-        html = """
-        <h2 id="v1.0.32-2026-09-14">Grok Build 1.0.32</h2>
-        <p>Improvements for MCP tools.</p>
-        """
+        # Cached by the retired HTML scraper.
+        legacy = [{**LEGACY_BUILD}]
         with patch("multi_rss.get_html", return_value=rss):
             native = xai.scrape_build_rss(set())
-        with patch.object(xai, "_get_html", return_value=html):
-            legacy = xai.scrape_build_changelog(set())
 
         self.assertEqual(len(native), 1)
-        self.assertEqual(len(legacy), 1)
         self.assertNotEqual(native[0]["link"], legacy[0]["link"])
 
         with (
@@ -201,7 +206,7 @@ class CursorSourcesTests(unittest.TestCase):
         self.assertEqual(get.call_count, 1 + xai.CURSOR_BLOG_MAX)
         other_names = (
             "scrape_news", "scrape_console_changelog", "scrape_grok_bot_changelog",
-            "scrape_tesla_blog", "scrape_build_changelog", "scrape_release_notes",
+            "scrape_tesla_blog", "scrape_release_notes",
             "scrape_grok_release_notes", "scrape_x_blog", "scrape_x_api_changelog",
         )
         from contextlib import ExitStack
