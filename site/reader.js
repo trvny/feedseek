@@ -397,7 +397,8 @@ async function run(){
         .catch(()=>new Map())
       : Promise.resolve(new Map());
     // A deep-linked feed goes before everything: request pacing makes the last slot ~40 s away.
-    const linked=job=>Boolean(linkedFeed) && canonicalFeed(job.feed.xmlUrl)===linkedFeed;
+    const target=linkedFeed; // Snapshot: the link can change mid-run.
+    const linked=job=>Boolean(target) && canonicalFeed(job.feed.xmlUrl)===target;
     jobs.sort((a,b)=>Number(linked(b))-Number(linked(a)) || Number(a.local)-Number(b.local));
     const previous=ITEMS, partial=[];
     let lastPartial=-Infinity, awaitingLinked=jobs.some(linked);
