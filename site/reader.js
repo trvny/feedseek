@@ -5,6 +5,8 @@ const OPML_TIMEOUT_MS = 15000;
 const MODEL_CATALOG_TIMEOUT_MS = 5000;
 const FEED_CONCURRENCY = 12;
 const PAGE_SIZE = 250;
+const PARTIAL_RENDER_MS = 1000;
+const MAX_ANCHOR_ITEMS = 2000;
 const MAX_FEED_BYTES = 16 * 1024 * 1024;
 const MAX_FEED_ITEMS = 10000;
 const RSS_FALLBACK = "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%3E%3Crect%20width='24'%20height='24'%20rx='5'%20fill='%23d6541a'/%3E%3Ccircle%20cx='7'%20cy='17'%20r='2'%20fill='%23fff'/%3E%3Cpath%20d='M5%2011a8%208%200%200%201%208%208h2.6A10.6%2010.6%200%200%200%205%208.4z'%20fill='%23fff'/%3E%3Cpath%20d='M5%205a14%2014%200%200%201%2014%2014h2.6A16.6%2016.6%200%200%200%205%202.4z'%20fill='%23fff'/%3E%3C/svg%3E";
@@ -93,7 +95,7 @@ function readLinkedFeed(){
 let linkedFeed = readLinkedFeed();
 let ITEMS = [], FILTER = null, FAILED = [], SOURCES = [], LOADED = 0, FEEDS = [];
 let visibleCount = PAGE_SIZE;
-let STATUS_ERROR = '', activeRun = null, runVersion = 0;
+let STATUS_ERROR = '', activeRun = null, runVersion = 0, hydrated = false;
 let sourceFavorites = [];
 try{
   const saved=JSON.parse(ls.get('sourceFavorites')||'[]');
@@ -298,6 +300,43 @@ async function loadFeed(f, signal, modelUrl=''){
 function setProgress(done,total,version){
   if(version===runVersion) $('#prog').style.width=(done/total*100)+'%';
 }
+/** Entry identity: several entries may share one page URL. */
+function itemKey(i){
+  return JSON.stringify([i.feedUrl||i.source,i.source,i.id?'id':'url',i.id||i.url]);
+}
+/** Drop future-dated and duplicate entries; newest first. */
+function prepareItems(items){
+  const seen=new Set();
+  const eligible=window.FeedseekReaderCache.omitFutureEntries?.(items) ?? items;
+  return eligible.filter(i=>{
+    const key=itemKey(i);
+    if(seen.has(key)) return false;
+    seen.add(key); return true;
+  }).sort((a,b)=>b.ts-a.ts);
+}
+/** Redraws replace the whole list: never do it under a reader mid-interaction. */
+function readerBusy(){
+  return window.scrollY>0 || Boolean($('#sourcePicker').open)
+    || Boolean(document.activeElement?.closest?.('#list'));
+}
+/** Focused article, else the first one in view; survives the final render. */
+function readingAnchor(){
+  const focused=document.activeElement?.closest?.('#list .item');
+  if(focused) return {key:focused.dataset.key,top:focused.getBoundingClientRect().top,focus:true};
+  if(!(window.scrollY>0)) return null;
+  for(const el of document.querySelectorAll('#list .item')){
+    const {top,bottom}=el.getBoundingClientRect();
+    if(bottom>0) return {key:el.dataset.key,top};
+  }
+  return null;
+}
+function restoreAnchor(anchor){
+  if(!anchor) return;
+  const el=[...document.querySelectorAll('#list .item')].find(x=>x.dataset.key===anchor.key);
+  if(!el) return;
+  if(anchor.focus) el.focus({preventScroll:true});
+  window.scrollBy(0,el.getBoundingClientRect().top-anchor.top);
+}
 async function run(){
   const version=++runVersion;
   if(activeRun) activeRun.abort();
@@ -338,7 +377,7 @@ async function run(){
     }
     if(!feeds.length){
       if(version!==runVersion) return;
-      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=null;
+      ITEMS=[]; FEEDS=[]; FAILED=[]; SOURCES=[]; LOADED=0; FILTER=null; hydrated=false;
       STATUS_ERROR='No feeds in the OPML yet.';
       render();
       return;
@@ -357,35 +396,61 @@ async function run(){
       ).then(text=>window.FeedseekReaderUtils.modelFeedUrls(JSON.parse(text),document.baseURI))
         .catch(()=>new Map())
       : Promise.resolve(new Map());
-    jobs.sort((a,b)=>Number(a.local)-Number(b.local));
+    // A deep-linked feed goes before everything: request pacing makes the last slot ~40 s away.
+    const target=linkedFeed; // Snapshot: the link can change mid-run.
+    const linked=job=>Boolean(target) && canonicalFeed(job.feed.xmlUrl)===target;
+    jobs.sort((a,b)=>Number(linked(b))-Number(linked(a)) || Number(a.local)-Number(b.local));
+    const previous=ITEMS, partial=[];
+    let lastPartial=-Infinity, awaitingLinked=jobs.some(linked);
+    // Cold start only: a cached list is already readable and stays put until the refresh ends.
+    let pendingPartial=0, drawn=0;
+    const renderPartial=()=>{
+      clearTimeout(pendingPartial);
+      if(hydrated || version!==runVersion || controller.signal.aborted) return;
+      if((awaitingLinked && linkedFeed===target) || partial.length===drawn || readerBusy()) return;
+      const wait=PARTIAL_RENDER_MS-(Date.now()-lastPartial);
+      if(wait>0){ pendingPartial=setTimeout(renderPartial,wait); return; }
+      ITEMS=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(partial),previous);
+      FEEDS=feeds; drawn=partial.length;
+      render();
+      lastPartial=Date.now();
+    };
     let done=0;
     const settled=await window.FeedseekReaderUtils.allSettledLimited(jobs,FEED_CONCURRENCY,async job=>{
       try{
         const modelUrl=job.local?(await catalogRequest).get(job.feed.xmlUrl):undefined;
-        return await loadFeed(job.feed,controller.signal,modelUrl);
-      }finally{ done++; setProgress(done,feeds.length,version); }
+        const items=await loadFeed(job.feed,controller.signal,modelUrl);
+        partial.push(...items);
+        return items;
+      }finally{
+        // Empty, failed or missing linked feeds must not hold back the rest.
+        if(linked(job)) awaitingLinked=false;
+        renderPartial();
+        done++; setProgress(done,feeds.length,version);
+      }
     });
     const results=new Array(feeds.length);
+    clearTimeout(pendingPartial);
     jobs.forEach((job,i)=>{ results[job.index]=settled[i]; });
     if(version!==runVersion || controller.signal.aborted) return;
 
-    const merged=window.FeedseekReaderUtils.mergeRefreshResults(feeds,results,ITEMS);
+    const merged=window.FeedseekReaderUtils.mergeRefreshResults(feeds,results,previous);
     const nextItems=merged.items, nextFailed=merged.failed;
-    const seen=new Set();
-    const eligible=window.FeedseekReaderCache.omitFutureEntries?.(nextItems) ?? nextItems;
-    const deduped=eligible.filter(i=>{
-      const key=JSON.stringify([i.feedUrl||i.source,i.source,i.id?'id':'url',i.id||i.url]);
-      if(seen.has(key)) return false;
-      seen.add(key); return true;
-    }).sort((a,b)=>b.ts-a.ts);
-    ITEMS=window.FeedseekReaderCache.mergeHistory(feeds,deduped,ITEMS);
+    const anchor=readingAnchor();
+    ITEMS=window.FeedseekReaderCache.mergeHistory(feeds,prepareItems(nextItems),previous);
     visibleCount=PAGE_SIZE;
+    if(anchor){
+      const at=shownItems().findIndex(i=>itemKey(i)===anchor.key);
+      if(at>=visibleCount && at<MAX_ANCHOR_ITEMS) visibleCount=(Math.floor(at/PAGE_SIZE)+1)*PAGE_SIZE;
+    }
+    hydrated=true;
     FAILED=nextFailed;
     SOURCES=[...new Set(ITEMS.map(i=>i.source))].sort();
     LOADED=feeds.length-nextFailed.length;
     FEEDS=feeds;
     if(FILTER && !linkedFeed && !SOURCES.includes(FILTER)) FILTER=null;
     render();
+    restoreAnchor(anchor);
     await window.FeedseekReaderCache.save(ITEMS);
   }catch(e){
     if(version===runVersion && !controller.signal.aborted){
@@ -477,13 +542,17 @@ function renderSources(sources){
   $('#sourceSelection').textContent=FILTER==='All'?'All (source)':FILTER||(linkedFeed?'Requested feed':'All');
   filterSourceChips();
 }
+/** Articles the active link or source filter lets through. */
+function shownItems(){
+  return linkedFeed?ITEMS.filter(i=>canonicalFeed(i.feedUrl)===linkedFeed)
+    :FILTER?ITEMS.filter(i=>i.source===FILTER):ITEMS;
+}
 function render(){
   const sources=SOURCES.length?SOURCES:[...new Set(ITEMS.map(i=>i.source))].sort();
   if(FILTER && !linkedFeed && !sources.includes(FILTER)) FILTER=null;
   renderSources(sources);
 
-  const shown=linkedFeed?ITEMS.filter(i=>canonicalFeed(i.feedUrl)===linkedFeed)
-    :FILTER?ITEMS.filter(i=>i.source===FILTER):ITEMS;
+  const shown=shownItems();
   const page=shown.slice(0,visibleCount);
   const itemCount=page.length<shown.length?`${page.length} of ${shown.length}`:String(shown.length);
   $('#count').textContent=`${itemCount} items · ${LOADED||sources.length} feeds`+(FAILED.length?` · ${FAILED.length} failed`:'');
@@ -495,6 +564,7 @@ function render(){
     const meme=/\/(?:feed_)?memy\.xml(?:$|\?)/.test(item.feedUrl||'');
     link.className='item'+(personal?' item-github-personal':'')+(meme?' item-meme':'');
     link.href=url; link.target='_blank'; link.rel='noopener';
+    link.dataset.key=itemKey(item);
     const text=document.createElement('div'); text.className='itxt';
     const source=document.createElement('div'); source.className='src';
     const fav=makeFav(item.feedIcon,item.feedSite||item.feedUrl); if(fav) source.appendChild(fav);
@@ -685,6 +755,6 @@ $('#save').onclick=()=>{
 // ── init ──────────────────────────
 const startupPromise=(async()=>{
   const items=await window.FeedseekReaderCache.load();
-  if(items.length){ ITEMS=items; render(); }
+  if(items.length){ ITEMS=items; hydrated=true; render(); }
   await run();
 })();

@@ -717,3 +717,158 @@ test("missing linked source does not silently show unrelated articles", async ()
   r.filter("All");
   assert.equal(r.articles().length, 5);
 });
+
+/** Second run() with per-feed gates; the harness has already finished startup. */
+async function coldRun(r, feeds, entries) {
+  const gates = new Map(feeds.map(f => {
+    let open;
+    const wait = new Promise(resolve => { open = resolve; });
+    return [f.xmlUrl, { wait, open }];
+  }));
+  const order = [];
+  vm.runInContext("ITEMS=[]; SOURCES=[]; hydrated=false", r.context);
+  r.context.loadFeed = async feed => {
+    order.push(feed.title);
+    await gates.get(feed.xmlUrl).wait;
+    return entries.get(feed.xmlUrl);
+  };
+  const done = vm.runInContext("run()", r.context);
+  const flush = () => new Promise(resolve => setTimeout(resolve, 5));
+  await flush();
+  return { done, order, release: async i => { gates.get(feeds[i].xmlUrl).open(); await flush(); } };
+}
+
+test("cold start renders the first feed before the last one arrives", async () => {
+  const { feeds, entries } = fixture([2, 3]);
+  const r = await makeReader(feeds, entries);
+  const cold = await coldRun(r, feeds, entries);
+  assert.equal(r.articles().length, 0);
+  await cold.release(0);
+  assert.equal(r.articles().length, 2);
+  await cold.release(1);
+  await cold.done;
+  assert.equal(r.articles().length, 5);
+});
+
+test("partial results never redraw a scrolled list", async () => {
+  const { feeds, entries } = fixture([2, 3]);
+  const r = await makeReader(feeds, entries);
+  const cold = await coldRun(r, feeds, entries);
+  r.context.window.scrollY = 300;
+  await cold.release(0);
+  assert.equal(r.articles().length, 0);
+  r.context.window.scrollY = 0;
+  await cold.release(1);
+  await cold.done;
+  assert.equal(r.articles().length, 5);
+});
+
+test("cached list stays put until the refresh ends", async () => {
+  const { feeds, entries } = fixture([1, 1]);
+  const r = await makeReader(feeds, entries);
+  const cold = await coldRun(r, feeds, entries);
+  vm.runInContext("hydrated=true", r.context);
+  await cold.release(0);
+  assert.equal(r.articles().length, 0);
+  await cold.release(1);
+  await cold.done;
+  assert.equal(r.articles().length, 2);
+});
+
+test("a deep-linked feed loads first", async () => {
+  const feeds = [0, 1, 2].map(i => ({ title: `Source ${i}`, xmlUrl: `https://reader.test/f${i}.xml` }));
+  const entries = new Map(feeds.map((f, i) => [f.xmlUrl, [
+    { id: `e${i}`, source: f.title, feedUrl: f.xmlUrl, title: "t", url: `https://article.test/${i}`, ts: i }]]));
+  const r = await makeReader(feeds, entries, Infinity, null, "#feed=f2.xml");
+  const cold = await coldRun(r, feeds, entries);
+  assert.equal(cold.order[0], "Source 2");
+  await cold.release(2);
+  assert.equal(r.articles().length, 1);
+  for (const i of [0, 1]) await cold.release(i);
+  await cold.done;
+});
+
+test("refresh keeps the reading position when entries share a page URL", async () => {
+  const { feeds, entries } = fixture([8]);
+  for (const item of entries.get(feeds[0].xmlUrl)) item.url = "https://article.test/changelog";
+  const r = await makeReader(feeds, entries);
+  const { window } = r.context;
+  // 100 px rows; three rows are scrolled past.
+  Element.prototype.getBoundingClientRect = function () {
+    const top = r.articles().indexOf(this) * 100 - window.scrollY;
+    return { top, bottom: top + 100 };
+  };
+  try {
+    window.scrollY = 300;
+    window.scrollBy = (_, y) => { window.scrollY += y; };
+    const key = r.articles()[3].dataset.key;
+    const [first] = entries.get(feeds[0].xmlUrl);
+    entries.get(feeds[0].xmlUrl).push({ ...first, id: "new-1", ts: 90 }, { ...first, id: "new-2", ts: 91 });
+    await vm.runInContext("run()", r.context);
+    assert.equal(window.scrollY, 500, "two new rows above the anchor");
+    assert.equal(r.articles()[5].dataset.key, key);
+  } finally {
+    delete Element.prototype.getBoundingClientRect;
+  }
+});
+
+test("an empty deep-linked feed does not hold back the others", async () => {
+  const feeds = [0, 1].map(i => ({ title: `Source ${i}`, xmlUrl: `https://reader.test/f${i}.xml` }));
+  const entries = new Map([[feeds[0].xmlUrl, [
+    { id: "a", source: "Source 0", feedUrl: feeds[0].xmlUrl, title: "t", url: "https://article.test/a", ts: 1 }]],
+  [feeds[1].xmlUrl, []]]);
+  const r = await makeReader(feeds, entries, Infinity, null, "#feed=f1.xml");
+  const cold = await coldRun(r, feeds, entries);
+  await cold.release(1);
+  assert.equal(vm.runInContext("ITEMS.length", r.context), 0);
+  await cold.release(0);
+  assert.equal(vm.runInContext("ITEMS.length", r.context), 1);
+  await cold.done;
+});
+
+test("throttled results are drawn even when the next feed stalls", async () => {
+  const { feeds, entries } = fixture([1, 2, 1]);
+  const r = await makeReader(feeds, entries);
+  const cold = await coldRun(r, feeds, entries);
+  await cold.release(0);
+  await cold.release(1);
+  assert.equal(r.articles().length, 1);
+  for (let i = 0; i < 100 && r.articles().length < 3; i++) await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(r.articles().length, 3);
+  await cold.release(2);
+  await cold.done;
+});
+
+test("the final render gives focus back to the same article", async () => {
+  const { feeds, entries } = fixture([2, 1]);
+  const r = await makeReader(feeds, entries);
+  const cold = await coldRun(r, feeds, entries);
+  await cold.release(0);
+  const before = r.articles()[1];
+  r.context.document.activeElement = { closest: () => before };
+  before.getBoundingClientRect = () => ({ top: 100, bottom: 200 });
+  Element.prototype.getBoundingClientRect = () => ({ top: 100, bottom: 200 });
+  r.context.window.scrollBy = () => {};
+  try {
+    await cold.release(1);
+    await cold.done;
+  } finally {
+    delete Element.prototype.getBoundingClientRect;
+  }
+  const after = r.articles().find(item => item.dataset.key === before.dataset.key);
+  assert.notEqual(after, before);
+  assert.equal(after.focused, true);
+});
+
+test("switching feeds mid-load stops waiting for the original deep link", async () => {
+  const feeds = [0, 1].map(i => ({ title: `Source ${i}`, xmlUrl: `https://reader.test/f${i}.xml` }));
+  const entries = new Map(feeds.map((f, i) => [f.xmlUrl, [
+    { id: `e${i}`, source: f.title, feedUrl: f.xmlUrl, title: "t", url: `https://article.test/${i}`, ts: i }]]));
+  const r = await makeReader(feeds, entries, Infinity, null, "#feed=f1.xml");
+  const cold = await coldRun(r, feeds, entries);
+  vm.runInContext('linkedFeed = canonicalFeed("https://reader.test/f0.xml")', r.context);
+  await cold.release(0);
+  assert.equal(r.articles().length, 1);
+  await cold.release(1);
+  await cold.done;
+});
