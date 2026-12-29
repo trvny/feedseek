@@ -13,7 +13,7 @@ import html
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from functools import partial
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -236,6 +236,11 @@ _DOUBLE_ESCAPE_RE = re.compile(r"&(?:#0?39|quot|amp);")
 _ROOT_TAG_RE = re.compile(r"<(?:rss|feed|rdf:RDF)\b[^>]*>")
 
 
+def _decode_title(title):
+    """Undo double escaping, which some publishers ship ("Mercury&amp;#039;s")."""
+    return _DOUBLE_ESCAPE_RE.sub(lambda match: html.unescape(match.group()), title)
+
+
 def _feed_items(xml):
     """RSS items or Atom entries of a feed document."""
     soup = BeautifulSoup(xml, "xml")
@@ -295,8 +300,7 @@ def scrape_feed(
             )
             title_el = item.find("title")
             title = title_el.get_text(strip=True) if title_el else ""
-            # Some publishers escape titles twice ("Mercury&amp;#039;s").
-            title = sanitize_xml(_DOUBLE_ESCAPE_RE.sub(lambda m: html.unescape(m.group()), title))
+            title = sanitize_xml(_decode_title(title))
             # Some feeds ship an empty <title/> (timeanddate's calendar RSS
             # does). feedgen refuses to write a titleless entry, and falling
             # back to the source label would give every such item the same
@@ -518,7 +522,7 @@ def _relink_moved_entries(feed_name, fresh, cached, moved_sources):
         for entry in entries:
             if entry.get("source") in moved_sources:
                 # First source wins, as in dedupe.
-                groups.setdefault(normalize_title(entry["title"]), {}).setdefault(
+                groups.setdefault(normalize_title(_decode_title(entry["title"])), {}).setdefault(
                     normalize_link(entry["link"]), entry
                 )
         return {title: group for title, group in groups.items() if len(group) == 1}
@@ -530,6 +534,10 @@ def _relink_moved_entries(feed_name, fresh, cached, moved_sources):
         if title not in by_title or link in known:
             continue
         (old,) = by_title[title].values()
+        # Recurring titles ("Pitch Notes") belong to different articles.
+        dates = old.get("date"), entry.get("date")
+        if all(dates) and abs(dates[0] - dates[1]) > timedelta(days=2):
+            continue
         old[ENTRY_ID_FIELD] = entry_id_for(feed_name, old)
         old.update(link=entry["link"], source=entry["source"])
 

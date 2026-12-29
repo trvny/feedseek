@@ -880,8 +880,16 @@ def main(full=False):
         cached = deserialize_entries(cache.get("entries", []), date_field="date")
         cached = _seed_legacy_x_api_cache(cached)
 
-    known_links = {e["link"] for e in cached}
+    # News cached without a readable date sits at a made-up one; look again.
+    undated = {
+        e["link"]: e for e in cached
+        if e.get("source") == "xAI News" and e.get("date") == stable_fallback_date(e["link"])
+    }
+    known_links = {e["link"] for e in cached} - undated.keys()
     new_articles = scrape_all(known_links)
+    for article in new_articles:
+        if article["link"] in undated:
+            undated[article["link"]].update(title=article["title"], date=article["date"])
 
     if not new_articles and not cached:
         logger.warning("No articles collected — skipping write to avoid an empty feed")

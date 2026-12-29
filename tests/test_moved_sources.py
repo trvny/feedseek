@@ -58,6 +58,17 @@ class SharedTests(unittest.TestCase):
         multi_rss._relink_moved_entries("feed", fresh, cached, {"Moved"})
         self.assertEqual(cached[0]["link"], "https://old.example/1")
 
+    def test_moved_source_leaves_recurring_titles_alone(self):
+        def entry(link, day, title="Rider&#039;s Pitch Notes"):
+            return {"title": title, "link": link, "date": datetime(2026, 12, day, tzinfo=UTC),
+                    "source": "Moved"}
+
+        for day, expected in ((1, "https://old.example/1"), (20, "https://new.example/2")):
+            cached = [entry("https://old.example/1", day)]
+            fresh = [entry("https://new.example/2", 21, "Rider's Pitch Notes")]
+            multi_rss._relink_moved_entries("feed", fresh, cached, {"Moved"})
+            self.assertEqual(cached[0]["link"], expected)
+
     def test_only_common_double_escapes_are_decoded_in_titles(self):
         xml = (
             "<rss><channel><item><title>Mercury&amp;#039;s orbit, &amp;notin kept</title>"

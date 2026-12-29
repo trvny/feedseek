@@ -54,6 +54,29 @@ class XAIChangelogTests(unittest.TestCase):
             xai.stable_fallback_date("https://x.ai/news/undated"),
         )
 
+    def test_cached_news_with_made_up_date_is_corrected(self):
+        link = "https://x.ai/news/grok"
+        cached = {"title": "Grok", "link": link, "date": xai.stable_fallback_date(link),
+                  "description": "Grok", "source": "xAI News", "entry_id": "tag:kept"}
+        fresh = {**cached, "title": "Introducing Grok", "date": xai.parse_date("Oct 22, 2026")}
+        del fresh["entry_id"]
+        with (
+            patch.object(xai, "load_cache", return_value={"entries": [cached]}),
+            patch.object(xai, "deserialize_entries", side_effect=lambda rows, **_: [dict(r) for r in rows]),
+            patch.object(xai, "_seed_legacy_x_api_cache", side_effect=lambda rows: rows),
+            patch.object(xai, "scrape_all", return_value=[fresh]) as scrape,
+            patch.object(xai, "enrich_entries"),
+            patch.object(xai, "save_cache") as save,
+            patch.object(xai, "save_atom_feed"),
+        ):
+            self.assertTrue(xai.main())
+        scrape.assert_called_once_with(set())
+        (entry,) = save.call_args.args[1]
+        self.assertEqual(
+            (entry["entry_id"], entry["title"], entry["date"]),
+            ("tag:kept", "Introducing Grok", fresh["date"]),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
