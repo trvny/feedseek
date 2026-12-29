@@ -1,4 +1,4 @@
-"""Feed Catcher storage cannot overwrite the generated public OPML."""
+"""The public OPML is generated into public/ only."""
 
 import sys
 import unittest
@@ -10,11 +10,7 @@ import make_opml  # noqa: E402
 
 
 class OpmlOwnershipTests(unittest.TestCase):
-    def test_feed_catcher_storage_is_separate_from_public_catalog(self):
-        workflow = (ROOT / ".github" / "workflows" / "add-feed.yml").read_text(encoding="utf-8")
-        self.assertIn('Path("site/feed-catcher.opml")', workflow)
-        self.assertIn("git add site/feed-catcher.opml", workflow)
-        self.assertTrue((ROOT / "site" / "feed-catcher.opml").exists())
+    def test_no_checked_in_copy_of_the_public_opml(self):
         self.assertFalse((ROOT / "site" / "subscriptions.opml").exists())
 
     def test_refresh_only_writes_public_opml(self):

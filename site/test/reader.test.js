@@ -23,6 +23,8 @@ class Element {
   replaceChildren(...children) { this.children = []; this.append(...children); }
   setAttribute() {}
   removeAttribute() {}
+  showModal() { this.open = true; }
+  close() { this.open = false; this.onclose?.(); }
   focus() { this.focused = true; }
   closest(selector) { return selector === `.${this.className}` ? this : null; }
 }
@@ -100,6 +102,44 @@ function fixture(counts) {
   });
   return { feeds, entries };
 }
+
+test("#add= fills the form, stores nothing until Add, and turns the proxy on with it", async () => {
+  const { feeds, entries } = fixture([1]);
+  const wanted = "https://other.test/feed.xml";
+  const hash = `#${new URLSearchParams({ add: wanted, title: "Other" })}`;
+  const { nodes, storage, context } = await makeReader(feeds, entries, Infinity, null, hash);
+
+  assert.equal(nodes.get("#settings").open, true);
+  assert.equal(nodes.get("#addUrl").value, wanted);
+  assert.equal(nodes.get("#addTitle").value, "Other");
+  assert.equal(context.location.href, `https://reader.test/reader/${hash}`);
+  assert.equal(storage.has("fs:overlay"), false);
+  assert.equal(JSON.parse(storage.get("fs:cfg")).proxy, undefined);
+
+  entries.set(wanted, []);
+  nodes.get("#addFeed").onclick();
+  assert.equal(context.location.href, "https://reader.test/reader/");
+  assert.deepEqual(JSON.parse(storage.get("fs:overlay")).added, [{ title: "Other", xmlUrl: wanted }]);
+  assert.equal(JSON.parse(storage.get("fs:cfg")).proxy, "https://feeds.bartek.lol/?url=");
+});
+
+test("closing the #add= offer drops the hash and stores nothing", async () => {
+  const { feeds, entries } = fixture([1]);
+  const hash = `#${new URLSearchParams({ add: "https://other.test/feed.xml" })}`;
+  const { nodes, storage, context } = await makeReader(feeds, entries, Infinity, null, hash);
+
+  nodes.get("#settings").close();
+  assert.equal(context.location.href, "https://reader.test/reader/");
+  assert.equal(storage.has("fs:overlay"), false);
+});
+
+test("#add= ignores anything but an absolute http(s) URL", async () => {
+  for (const bad of ["javascript:alert(1)", "feed.xml", "data:text/xml,x"]) {
+    const { feeds, entries } = fixture([1]);
+    const { nodes } = await makeReader(feeds, entries, Infinity, null, `#${new URLSearchParams({ add: bad })}`);
+    assert.notEqual(nodes.get("#settings")?.open, true);
+  }
+});
 
 test("personal GitHub milestone styling survives the public URL alias", async () => {
   for (const stem of ["trvny", "github_personal", "feed_github_personal"]) {

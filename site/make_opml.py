@@ -7,8 +7,7 @@ site publishes — no dead xmlUrls, custom title overrides carried through.
 
 Writes only public/subscriptions.opml. The site builder also uses this
 same build_opml() function, so publication has one source of truth:
-feeds.yaml plus the generated feed XMLs. Feed Catcher's personal collection
-is separate (site/feed-catcher.opml). Run as
+feeds.yaml plus the generated feed XMLs. Run as
 ``uv run --locked site/make_opml.py``.
 """
 from __future__ import annotations
