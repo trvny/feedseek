@@ -58,7 +58,8 @@ class XAIChangelogTests(unittest.TestCase):
         link = "https://x.ai/news/grok"
         cached = {"title": "Grok", "link": link, "date": xai.stable_fallback_date(link),
                   "description": "Grok", "source": "xAI News", "entry_id": "tag:kept"}
-        fresh = {**cached, "title": "Introducing Grok", "date": xai.parse_date("Oct 22, 2026")}
+        fresh = {**cached, "title": "Introducing Grok", "description": "Introducing Grok",
+                 "date": xai.parse_date("Oct 22, 2026")}
         del fresh["entry_id"]
         with (
             patch.object(xai, "load_cache", return_value={"entries": [cached]}),
@@ -73,8 +74,8 @@ class XAIChangelogTests(unittest.TestCase):
         scrape.assert_called_once_with(set())
         (entry,) = save.call_args.args[1]
         self.assertEqual(
-            (entry["entry_id"], entry["title"], entry["date"]),
-            ("tag:kept", "Introducing Grok", fresh["date"]),
+            (entry["entry_id"], entry["title"], entry["description"], entry["date"]),
+            ("tag:kept", "Introducing Grok", "Introducing Grok", fresh["date"]),
         )
 
 

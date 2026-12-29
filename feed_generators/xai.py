@@ -889,7 +889,9 @@ def main(full=False):
     new_articles = scrape_all(known_links)
     for article in new_articles:
         if article["link"] in undated:
-            undated[article["link"]].update(title=article["title"], date=article["date"])
+            undated[article["link"]].update(
+                title=article["title"], date=article["date"], description=article["description"]
+            )
 
     if not new_articles and not cached:
         logger.warning("No articles collected — skipping write to avoid an empty feed")
