@@ -517,9 +517,10 @@ def _relink_moved_entries(feed_name, fresh, cached, moved_sources):
         groups = {}
         for entry in entries:
             if entry.get("source") in moved_sources:
-                groups.setdefault(normalize_title(entry["title"]), {})[
-                    normalize_link(entry["link"])
-                ] = entry
+                # First source wins, as in dedupe.
+                groups.setdefault(normalize_title(entry["title"]), {}).setdefault(
+                    normalize_link(entry["link"]), entry
+                )
         return {title: group for title, group in groups.items() if len(group) == 1}
 
     by_title = unique_titles(cached)

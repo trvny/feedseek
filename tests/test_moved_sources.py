@@ -38,11 +38,16 @@ class SharedTests(unittest.TestCase):
 
         cached = [entry("https://old.example/post"), entry("https://old.example/other", "Other")]
         published = entry_id_for("feed", cached[0])
-        fresh = [entry("https://new.example/post"), entry("https://new.example/other", "Other")]
+        fresh = [
+            entry("https://new.example/post", "Specific"),
+            entry("https://new.example/post", "Moved"),
+            entry("https://new.example/other", "Other"),
+        ]
 
-        multi_rss._relink_moved_entries("feed", fresh, cached, {"Moved"})
+        multi_rss._relink_moved_entries("feed", fresh, cached, {"Moved", "Specific"})
 
         self.assertEqual(cached[0]["link"], "https://new.example/post")
+        self.assertEqual(cached[0]["source"], "Specific")
         self.assertEqual(cached[0][ENTRY_ID_FIELD], published)
         self.assertEqual(entry_id_for("feed", cached[0]), published)
         self.assertEqual(cached[1], entry("https://old.example/other", "Other"))
