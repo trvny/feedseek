@@ -30,7 +30,18 @@
     'index.rdf', 'feed.json', 'feeds/posts/default', '?feed=rss2', 'blog/feed', 'blog/rss.xml',
   ];
 
-  const found = new Map(); // url -> { url, title, format }
+  // Exact types only: "json+oembed", "activity+json" and the like are not feeds.
+  const FEED_TYPES = {
+    'application/rss+xml': 'RSS',
+    'application/atom+xml': 'Atom',
+    'application/rdf+xml': 'RDF',
+    'application/feed+json': 'JSON',
+  };
+  // Also used for manifests and sitemaps, so the URL has to look like a feed.
+  const GENERIC_TYPES = ['application/json', 'application/xml', 'text/xml'];
+
+  const found = new Map(); // url -> { url, title, format, guess }
+  let opened = false;
   let host = null;
   let button = null;
   let panel = null;
@@ -42,41 +53,46 @@
 
   // ---------- detection ----------
 
-  function add(url, title, format) {
+  /** `guess` marks a URL that only looks like a feed; a site search drops it unless it is one. */
+  function add(url, title, format, guess = false) {
     if (!/^https?:\/\//i.test(url || '')) return;
     const old = found.get(url);
     if (old) {
       if (format) old.format = format;
+      if (!guess) old.guess = false;
       return;
     }
-    found.set(url, { url, title: (title || document.title || url).trim().slice(0, 120), format: format || '' });
+    const name = (title || document.title || url).trim().slice(0, 120);
+    found.set(url, { url, title: name, format: format || '', guess });
   }
 
-  /** Format named by a MIME type or, failing that, by the URL. */
-  function guessFormat(type, url) {
-    if (/feed\+json/i.test(type) || /\.json($|\?)/i.test(url)) return 'JSON';
-    if (/atom/i.test(type) || /\.atom($|\?)|atom\.xml/i.test(url)) return 'Atom';
-    if (/rdf/i.test(type) || /\.rdf($|\?)/i.test(url)) return 'RDF';
-    if (/rss/i.test(type) || /\.rss($|\?)|rss/i.test(url)) return 'RSS';
+  function formatFromUrl(url) {
+    if (/\.json($|\?)/i.test(url)) return 'JSON';
+    if (/\.atom($|\?)|atom\.xml/i.test(url)) return 'Atom';
+    if (/\.rdf($|\?)/i.test(url)) return 'RDF';
+    if (/\.rss($|\?)|rss/i.test(url)) return 'RSS';
     return '';
   }
 
-  function fromLinkTags(doc, base) {
+  /** Feed <link> tags of a document as [url, title, format]; honours <base href>. */
+  function declaredFeeds(doc, pageUrl) {
+    let base = pageUrl;
+    try { base = new URL(doc.querySelector('base[href]')?.getAttribute('href') || '', pageUrl).href; } catch { /* keep */ }
+    const out = [];
     doc.querySelectorAll('link[rel~="alternate"][type], link[rel~="feed"]').forEach((link) => {
-      const type = (link.getAttribute('type') || '').toLowerCase();
+      const type = (link.getAttribute('type') || '').split(';')[0].trim().toLowerCase();
       let url;
       try { url = new URL(link.getAttribute('href') || '', base).href; } catch { return; }
-      if (type && !/rss|atom|rdf|feed\+json|json|xml/.test(type)) return;
-      // Plain JSON and XML alternates are mostly manifests and sitemaps.
-      if (/^(application|text)\/(json|xml)$/.test(type) && !/feed|rss|atom/i.test(url)) return;
-      add(url, link.getAttribute('title'), guessFormat(type, url));
+      if (type && !FEED_TYPES[type] && !(GENERIC_TYPES.includes(type) && /feed|rss|atom/i.test(url))) return;
+      out.push([url, link.getAttribute('title'), FEED_TYPES[type] || formatFromUrl(url)]);
     });
+    return out;
   }
 
   function fromAnchors() {
     document.querySelectorAll('a[href]').forEach((a) => {
       if (!/(\/feed\/?$|\/rss\/?$|\.rss$|\.atom$|\.rdf$|(feed|rss|atom|index)\.xml$|feed\.json$)/i.test(a.href)) return;
-      add(a.href, a.textContent, guessFormat('', a.href));
+      add(a.href, a.textContent, formatFromUrl(a.href), true);
     });
   }
 
@@ -118,7 +134,7 @@
   }
 
   function scan() {
-    fromLinkTags(document, location.href);
+    for (const feed of declaredFeeds(document, location.href)) add(...feed);
     fromHostRules();
     fromAnchors();
     render();
@@ -142,12 +158,19 @@
 
   /** What the document really is; '' for anything that is not a feed. */
   function sniff(text) {
-    const head = (text || '').slice(0, 4000).trimStart();
-    if (head.startsWith('{')) return /"version"\s*:\s*"https?:(\\?\/){2}jsonfeed\.org/.test(head) ? 'JSON' : '';
-    const root = head.replace(/<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>/gi, '').trimStart();
-    if (/^<rss[\s>]/i.test(root)) return 'RSS';
-    if (/^<(\w+:)?feed[\s>]/i.test(root)) return 'Atom';
-    if (/^<rdf:RDF[\s>]/i.test(root)) return 'RDF';
+    let rest = (text || '').slice(0, 20000).trimStart();
+    if (rest.startsWith('{')) return /"version"\s*:\s*"https?:(\\?\/){2}jsonfeed\.org/.test(rest) ? 'JSON' : '';
+    // Step over the XML declaration, comments and doctype to reach the root element.
+    for (;;) {
+      const end = rest.startsWith('<?') ? '?>' : rest.startsWith('<!--') ? '-->' : rest.startsWith('<!') ? '>' : '';
+      if (!end) break;
+      const at = rest.indexOf(end);
+      if (at === -1) return '';
+      rest = rest.slice(at + end.length).trimStart();
+    }
+    if (/^<rss[\s>]/i.test(rest)) return 'RSS';
+    if (/^<(\w+:)?feed[\s>]/i.test(rest)) return 'Atom';
+    if (/^<rdf:RDF[\s>]/i.test(rest)) return 'RDF';
     return '';
   }
 
@@ -161,31 +184,40 @@
   async function searchSite() {
     setStatus('searching the site...');
     const home = `${location.origin}/`;
+    // url -> title; homepage links are listed only once they prove to be feeds.
+    const candidates = new Map([...found.values()].map((feed) => [feed.url, feed.title]));
     const homepage = await request(home);
     if (homepage) {
       try {
-        fromLinkTags(new DOMParser().parseFromString(homepage.responseText, 'text/html'), homepage.finalUrl || home);
+        const doc = new DOMParser().parseFromString(homepage.responseText, 'text/html');
+        for (const [url, title] of declaredFeeds(doc, homepage.finalUrl || home)) {
+          if (!candidates.has(url)) candidates.set(url, title || '');
+        }
       } catch { /* Trusted Types pages refuse DOMParser; the probes below still run. */ }
     }
 
     const here = new URL('.', location.href).href;
-    const candidates = new Set([...found.keys()]);
     for (const base of [home, here]) {
-      for (const path of PROBE_PATHS) candidates.add(new URL(path, base).href);
+      for (const path of PROBE_PATHS) {
+        const url = new URL(path, base).href;
+        if (!candidates.has(url)) candidates.set(url, '');
+      }
     }
 
-    const queue = [...candidates];
-    const seenFinal = new Set();
+    const queue = [...candidates.keys()];
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let url = queue.shift(); url; url = queue.shift()) {
         const response = await request(url);
         const format = response ? sniff(response.responseText) : '';
-        if (!format) continue;
-        // /feed and /feed/ usually redirect to one address: list it once.
+        if (!format) {
+          if (found.get(url)?.guess) found.delete(url);
+          continue;
+        }
+        // The reader needs the address after redirects (http -> https, /feed -> /feed/).
         const final = response.finalUrl || url;
-        if (seenFinal.has(final) && !found.has(url)) continue;
-        seenFinal.add(final);
-        add(url, found.get(url)?.title || feedTitle(response.responseText, format), format);
+        const title = candidates.get(url) || feedTitle(response.responseText, format);
+        if (final !== url) found.delete(url);
+        add(final, title, format);
       }
     }));
     setStatus(found.size ? `${found.size} found` : 'nothing found');
@@ -208,7 +240,10 @@
   function action(text, onClick, primary) {
     const node = el('button', primary ? { ...BUTTON, background: '#d6541a', color: '#fff' } : BUTTON, text);
     node.type = 'button';
-    node.addEventListener('click', () => onClick(node));
+    // isTrusted: a page script must not be able to press Copy or Add for the user.
+    node.addEventListener('click', (event) => {
+      if (event.isTrusted) onClick(node);
+    });
     return node;
   }
 
@@ -216,14 +251,14 @@
     if (host) return;
     // A shadow root keeps the page's CSS out.
     host = el('div', { all: 'initial', position: 'fixed', zIndex: '2147483647', right: '12px', bottom: '12px' });
-    const root = host.attachShadow({ mode: 'open' });
+    const root = host.attachShadow({ mode: 'closed' });
     panel = el('div', {
       display: 'none', width: 'min(360px, calc(100vw - 40px))', maxHeight: '60vh', overflow: 'auto',
       marginBottom: '8px', padding: '10px', borderRadius: '10px', background: '#fff', color: '#111',
       boxShadow: '0 4px 18px rgba(0,0,0,.35)', font: '13px system-ui, sans-serif',
     });
     button = action('', () => {
-      panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+      opened = !opened;
       render();
     }, true);
     Object.assign(button.style, { display: 'block', marginLeft: 'auto', borderRadius: '999px', padding: '10px 14px' });
@@ -254,11 +289,17 @@
     return box;
   }
 
+  function unmount() {
+    host?.remove();
+    host = null;
+  }
+
   function render() {
-    if (!found.size && !status && !GM_getValue('always_show', false)) return;
+    if (!found.size && !opened && !GM_getValue('always_show', false)) return unmount();
     mount();
     button.textContent = found.size ? `${found.size} feed${found.size > 1 ? 's' : ''}` : 'feed?';
-    if (panel.style.display === 'none') return;
+    panel.style.display = opened ? 'block' : 'none';
+    if (!opened) return;
     const top = el('div', { display: 'flex', gap: '8px', alignItems: 'center', paddingBottom: '6px' });
     top.append(action('Search this site', searchSite), el('span', { color: '#666' }, status));
     panel.replaceChildren(top, ...[...found.values()].map(row));
@@ -270,8 +311,7 @@
   }
 
   function open() {
-    mount();
-    panel.style.display = 'block';
+    opened = true;
     render();
   }
 
@@ -298,10 +338,8 @@
     last = location.href;
     found.clear();
     status = '';
-    if (host) {
-      host.remove();
-      host = null;
-    }
+    opened = false;
+    unmount();
     scan();
   }, 1500);
 

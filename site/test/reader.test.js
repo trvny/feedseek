@@ -133,6 +133,17 @@ test("closing the #add= offer drops the hash and stores nothing", async () => {
   assert.equal(storage.has("fs:overlay"), false);
 });
 
+test("#add= offer changes no settings on Save and upgrades http", async () => {
+  const { feeds, entries } = fixture([1]);
+  const hash = `#${new URLSearchParams({ add: "http://other.test/feed.xml" })}`;
+  const { nodes, storage } = await makeReader(feeds, entries, Infinity, null, hash);
+
+  assert.equal(nodes.get("#addUrl").value, "https://other.test/feed.xml");
+  nodes.get("#opml").value = "../subscriptions.opml";
+  nodes.get("#save").onclick();
+  assert.equal(JSON.parse(storage.get("fs:cfg")).proxy, "");
+});
+
 test("#add= ignores anything but an absolute http(s) URL", async () => {
   for (const bad of ["javascript:alert(1)", "feed.xml", "data:text/xml,x"]) {
     const { feeds, entries } = fixture([1]);

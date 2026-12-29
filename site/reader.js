@@ -448,6 +448,8 @@ async function run(){
     SOURCES=[...new Set(ITEMS.map(i=>i.source))].sort();
     LOADED=feeds.length-nextFailed.length;
     FEEDS=feeds;
+    // The #add= offer can open Settings before the first load finishes.
+    if($('#settings').open) renderManage();
     if(FILTER && !linkedFeed && !SOURCES.includes(FILTER)) FILTER=null;
     render();
     restoreAnchor(anchor);
@@ -696,15 +698,16 @@ function offerLinkedAdd(){
   const params=linkParams(url.hash);
   const raw=params.get('add');
   if(raw===null) return false;
-  const feed=/^https?:\/\//i.test(raw)?safeHttpUrl(raw):'';
+  // An https page cannot load http feeds, and the proxy refuses them too.
+  const feed=/^https?:\/\//i.test(raw)?safeHttpUrl(raw.replace(/^http:/i,'https:')):'';
   if(!feed){ forgetLinkedAdd(); return true; }
   openSettings();
   $('#addTitle').value=(params.get('title')||'').slice(0,200);
   $('#addUrl').value=feed;
   proxyOffered=!cfg.proxy;
-  if(proxyOffered) $('#proxy').value=DEFAULT_PROXY;
+  // Only suggested in the text: the field stays as it is, so Save changes nothing.
   $('#importStatus').textContent='Check the URL, then press Add.'
-    +(proxyOffered?' Add also turns on the CORS proxy above, which most sites need.':'');
+    +(proxyOffered?` Add also turns on the CORS proxy ${DEFAULT_PROXY}, which most sites need.`:'');
   return true;
 }
 $('#importOpml').onclick=()=>$('#opmlFile').click();
@@ -765,12 +768,13 @@ $('#addFeed').onclick=()=>{
   const u=safeHttpUrl(raw);
   if(!u){ $('#importStatus').textContent='Feed URL must be a valid http(s):// URL.'; return; }
   forgetLinkedAdd();
+  if(FEEDS.some(f=>f.xmlUrl===u)){ $('#addTitle').value=''; $('#addUrl').value=''; return; }
   if(proxyOffered){
     proxyOffered=false;
-    cfg.proxy=window.FeedseekReaderUtils.migrateProxyPrefix($('#proxy').value.trim());
+    cfg.proxy=window.FeedseekReaderUtils.migrateProxyPrefix($('#proxy').value.trim()||DEFAULT_PROXY);
+    $('#proxy').value=cfg.proxy;
     saveCfg();
   }
-  if(FEEDS.some(f=>f.xmlUrl===u)){ $('#addTitle').value=''; $('#addUrl').value=''; return; }
   overlay.removed=overlay.removed.filter(x=>x!==u);
   overlay.added=overlay.added.filter(a=>a.xmlUrl!==u);
   overlay.added.push({title:t||u,xmlUrl:u});
