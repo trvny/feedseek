@@ -1,4 +1,4 @@
-"""FFmpeg feed: official project news and source-code activity."""
+"""FFmpeg feed: official project news."""
 
 import argparse
 import re
@@ -9,9 +9,6 @@ from multi_rss import parse_date, run, scrape_feed
 FEED_NAME = "ffmpeg"
 BLOG_URL = "https://ffmpeg.org/"
 NEWS_URL = "https://ffmpeg.org/main.rss"
-CODE_URL = "https://code.ffmpeg.org/FFmpeg.rss"
-
-SOURCES = [("FFmpeg Code", CODE_URL, 120)]
 
 NEWS_DATE_RE = re.compile(
     r"^([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,\s+(\d{4}),"
@@ -47,14 +44,12 @@ def main(full=False):
     return run(
         feed_name=FEED_NAME,
         title="FFmpeg",
-        subtitle="Official FFmpeg project news and source-code activity.",
+        subtitle="Official FFmpeg project news.",
         blog_url=BLOG_URL,
         author="FFmpeg project",
-        sources=SOURCES,
         extra_scrapers=(scrape_news,),
         cache_transform=repair_news_date,
-        max_entries=200,
-        per_source_cap={"FFmpeg News": 80, "FFmpeg Code": 120, "": 30},
+        max_entries=80,
         full=full,
     )
 
