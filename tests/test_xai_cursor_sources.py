@@ -208,6 +208,7 @@ class CursorSourcesTests(unittest.TestCase):
             "scrape_news", "scrape_console_changelog", "scrape_grok_bot_changelog",
             "scrape_tesla_blog", "scrape_release_notes",
             "scrape_grok_release_notes", "scrape_x_blog", "scrape_x_api_changelog",
+            "scrape_spacexsi_news", "scrape_grok_news", "scrape_grok_product_changelog",
         )
         from contextlib import ExitStack
 

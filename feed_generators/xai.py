@@ -18,6 +18,9 @@ Aggregates xAI's update sources into one **Atom** feed written to
     - Cursor Changelog       https://cursor.com/changelog/rss.xml        (RSS)
     - Cursor Release Notes   https://cursor.com/docs/release-notes/rss.xml (RSS)
     - Cursor Blog            https://cursor.com/blog                     (HTML)
+    - SpaceXSI News          https://spacexsi.com/news                   (HTML)
+    - Grok.com News          https://grok.com/news                       (HTML)
+    - Grok Product Changelog https://grok.com/product/changelog          (HTML)
 
 Source handling:
   * News — server-rendered listing cards: ``<a href="/news/...">`` with an
@@ -87,6 +90,11 @@ X_ENGINEERING_URL = "https://blog.x.com/engineering/en_us"
 CURSOR_CHANGELOG_URL = "https://cursor.com/changelog/rss.xml"
 CURSOR_RELEASE_NOTES_RSS_URL = "https://cursor.com/docs/release-notes/rss.xml"
 CURSOR_BLOG_URL = "https://cursor.com/blog"
+SPACEXSI_NEWS_URL = "https://spacexsi.com/news"
+SPACEXSI_BASE = "https://spacexsi.com"
+GROK_NEWS_URL = "https://grok.com/news"
+GROK_NEWS_BASE = "https://grok.com"
+GROK_PRODUCT_CHANGELOG_URL = "https://grok.com/product/changelog"
 
 DATE_RE = re.compile(
     r"((?:January|February|March|April|May|June|July|August|September|October|November|December"
@@ -681,6 +689,85 @@ def scrape_cursor_blog(known_links):
     return entries
 
 
+# --------------------------------------------------------------------------- #
+# SpaceXSI news, Grok.com news, Grok product changelog (server-rendered cards)
+# --------------------------------------------------------------------------- #
+
+_SPACEXSI_NEWS_PATH = re.compile(r"^/news/[a-z0-9-]+/?$", re.I)
+_GROK_NEWS_PATH = re.compile(r"^/news/[a-z0-9-]+/?$", re.I)
+_GROK_CHANGELOG_PATH = re.compile(r"^/product/[a-z0-9-]+/changelog$", re.I)
+
+
+def _card_date(card):
+    time_el = card.find("time", datetime=True) if hasattr(card, "find") else None
+    if time_el and time_el.get("datetime"):
+        return parse_date(time_el["datetime"].strip()[:10])
+    return None
+
+
+def _scrape_listing_cards(page_url, base, path_re, label, known_links, cap=40,
+                          fragment=False):
+    """Generic server-rendered listing scraper: article anchors + card dates."""
+    html = _get_html(page_url)
+    if html is None:
+        return []
+    soup = BeautifulSoup(html, "html.parser")
+    entries = []
+    seen = set()
+    for a in soup.find_all("a", href=True):
+        href = a["href"]
+        parsed = urlparse(urljoin(base, href))
+        if parsed.netloc not in {urlparse(base).netloc, "www." + urlparse(base).netloc}:
+            continue
+        if not path_re.match(parsed.path):
+            continue
+        link = f"{base}{parsed.path.rstrip('/')}"
+        if fragment and parsed.fragment:
+            link += f"#{parsed.fragment}"
+        if link in seen or link in known_links:
+            continue
+        card = a.find_parent(["article", "li"]) or a.parent
+        heading = a.find(["h1", "h2", "h3"]) or (card.find(["h1", "h2", "h3"]) if card else None)
+        title = re.sub(r"\s+", " ", (heading or a).get_text(" ", strip=True)).strip()
+        title = re.sub(r"^Read post\s*:\s*", "", title, flags=re.I)
+        if not title or len(title) < 4:
+            title = title_from_slug(parsed.path)
+        date_obj = _card_date(card) or stable_fallback_date(link)
+        seen.add(link)
+        entries.append({
+            "title": sanitize_xml(title[:200]),
+            "link": link,
+            "date": date_obj,
+            "description": sanitize_xml(title[:DESC_LIMIT]),
+            "source": label,
+        })
+        logger.info("  [%s] %s", label, title)
+        if len(entries) >= cap:
+            break
+    return entries
+
+
+def scrape_spacexsi_news(known_links):
+    return _scrape_listing_cards(
+        SPACEXSI_NEWS_URL, SPACEXSI_BASE, _SPACEXSI_NEWS_PATH,
+        "SpaceXSI News", known_links,
+    )
+
+
+def scrape_grok_news(known_links):
+    return _scrape_listing_cards(
+        GROK_NEWS_URL, GROK_NEWS_BASE, _GROK_NEWS_PATH,
+        "Grok.com News", known_links,
+    )
+
+
+def scrape_grok_product_changelog(known_links):
+    return _scrape_listing_cards(
+        GROK_PRODUCT_CHANGELOG_URL, GROK_NEWS_BASE, _GROK_CHANGELOG_PATH,
+        "Grok Product Changelog", known_links, cap=60, fragment=True,
+    )
+
+
 def doc_sources():
     """Public Cursor source URLs for the generated Feedseek documentation."""
     return [
@@ -726,6 +813,12 @@ def scrape_all(known_links):
     new_entries += scrape_cursor_changelog(known_links)
     logger.info("Scraping Cursor Blog ...")
     new_entries += scrape_cursor_blog(known_links)
+    logger.info("Scraping SpaceXSI News ...")
+    new_entries += scrape_spacexsi_news(known_links)
+    logger.info("Scraping Grok.com News ...")
+    new_entries += scrape_grok_news(known_links)
+    logger.info("Scraping Grok Product Changelog ...")
+    new_entries += scrape_grok_product_changelog(known_links)
     return new_entries
 
 
