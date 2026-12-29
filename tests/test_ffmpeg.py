@@ -40,11 +40,11 @@ class FFmpegTests(unittest.TestCase):
             entry["date"], datetime(2026, 7, 30, tzinfo=UTC)
         )
 
-    def test_cache_repair_leaves_code_dates_untouched(self):
+    def test_cache_repair_leaves_other_sources_untouched(self):
         date = datetime(2026, 7, 30, tzinfo=UTC)
         entry = {
             "title": "June 24th, 2015, commit title",
-            "source": "FFmpeg Code",
+            "source": "Other",
             "date": date,
         }
 
