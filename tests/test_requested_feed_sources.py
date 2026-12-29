@@ -5,7 +5,6 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
-import _google_ai_studio as google_ai_studio  # noqa: E402
 import anthropic  # noqa: E402
 import aibridge  # noqa: E402
 import claude  # noqa: E402
@@ -371,20 +370,22 @@ class RequestedFeedSourcesTests(unittest.TestCase):
         self.assertNotEqual(entries[0]["link"], entries[1]["link"])
 
     def test_google_includes_antigravity_blog_and_changelog(self):
-        self.assertEqual(google.ANTIGRAVITY_BLOG, "https://antigravity.google/blog")
+        self.assertIn(
+            "https://antigravity.google/blog/rss.xml", {src.url for src in google.SOURCES}
+        )
         self.assertEqual(
             google.ANTIGRAVITY_CHANGELOG,
-            "https://antigravity.google/changelog",
+            "https://antigravity.google/docs/changelog/",
         )
 
     def test_google_parses_antigravity_changelog_release(self):
         html = """
         <article>
-          <a href="/releases?tab=hub&amp;version=2.6.0">2.6.0</a>
-          <time>August 7, 2026</time>
+          <div><h3><a href="/releases?tab=hub&amp;version=2.6.0">v2.6.0</a></h3>
+          <time>August 7, 2026</time></div>
           <h3>Faster long conversations, more reliable hooks and subagents</h3>
           <p>Conversations with long histories now open faster.</p>
-          <h4>Improvements (9)</h4>
+          <h4>Improvements<span>(9)</span></h4>
           <ul><li>Improved the ask questions panel.</li></ul>
         </article>
         """
@@ -401,34 +402,25 @@ class RequestedFeedSourcesTests(unittest.TestCase):
         )
         self.assertEqual(entries[0]["source"], "Antigravity Changelog")
 
-    def test_google_includes_ai_studio_release_notes(self):
+    def test_google_parses_gemini_api_markdown_changelog(self):
+        markdown = (
+            "# Release notes\n\nIntro.\n\n"
+            "## December 22, 2026 {#12-22-2026}\n\n"
+            "*   **Agent templates**: Released [templates](/docs/custom-agents) for `v1beta`.\n\n"
+            "## December 18, 2026 {#12-18-2026}\n\n*   Gemini Helium.\n"
+        )
+        entries = google._parse_geminiapi_changelog(markdown)
         self.assertEqual(
-            google.AI_STUDIO_CHANGELOG_URL,
-            "https://aistudio.google.com/docs/changelog",
+            [(entry["title"], entry["link"]) for entry in entries],
+            [
+                ("Gemini API — 2026-12-22", "https://ai.google.dev/gemini-api/docs/changelog#12-22-2026"),
+                ("Gemini API — 2026-12-18", "https://ai.google.dev/gemini-api/docs/changelog#12-18-2026"),
+            ],
+        )
+        self.assertEqual(
+            entries[0]["description"], "Agent templates: Released templates for v1beta."
         )
 
-    def test_google_parses_ai_studio_release_notes(self):
-        html = """
-        <main>
-          <h2 id="august-20-2026">August 20, 2026</h2>
-          <p>Added a new Build mode workflow.</p>
-          <ul><li>Improved project export reliability.</li></ul>
-          <h2 id="august-12-2026">August 12, 2026</h2>
-          <p>Updated model controls in the Playground.</p>
-        </main>
-        """
-        entries = google_ai_studio._parse_ai_studio_changelog(html)
-        self.assertEqual(len(entries), 2)
-        self.assertEqual(entries[0]["title"], "Google AI Studio — 2026-08-20")
-        self.assertEqual(
-            entries[0]["description"],
-            "Added a new Build mode workflow. Improved project export reliability.",
-        )
-        self.assertEqual(entries[0]["source"], "Google AI Studio")
-        self.assertEqual(
-            entries[0]["link"],
-            "https://aistudio.google.com/docs/changelog#august-20-2026",
-        )
 
 
 if __name__ == "__main__":

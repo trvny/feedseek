@@ -1,11 +1,10 @@
 """Alibaba / Qwen update feed.
 
-Aggregates five official update surfaces into one Feedseek feed:
+Aggregates four official update surfaces into one Feedseek feed:
 
 - Alibaba Cloud Press Releases: https://www.alibabacloud.com/en/press-room/press-release
-- Alibaba Cloud Product Updates: https://www.alibabacloud.com/en/news/product
 - Alibaba Cloud Community Blog: https://www.alibabacloud.com/blog
-- Qwen Research: https://qwen.ai/research
+- Qwen Research: https://qwen.ai/research/rss (native RSS)
 - QwenCloud News: https://www.qwencloud.com/news
 
 The public pages use different layouts and some are client-heavy, so parsing is
@@ -31,6 +30,7 @@ from dateutil import parser as date_parser
 from enrich import enrich_entries
 from entry_identity import entry_id_for
 from feedgen.feed import FeedGenerator
+from multi_rss import scrape_feed
 from utils import (
     add_entry_media,
     allocate_fair_share,
@@ -55,7 +55,6 @@ MAX_ENTRIES = 300
 DESC_LIMIT = 700
 
 PRESS_URL = "https://www.alibabacloud.com/en/press-room/press-release"
-PRODUCT_URL = "https://www.alibabacloud.com/en/news/product"
 BLOG_INDEX_URL = "https://www.alibabacloud.com/blog"
 QWEN_RESEARCH_URL = "https://qwen.ai/research"
 QWENCLOUD_NEWS_URL = "https://www.qwencloud.com/news"
@@ -74,6 +73,7 @@ class Source:
     hosts: tuple[str, ...]
     path_prefixes: tuple[str, ...] = ()
     require_detail_path: bool = False
+    rss: str | None = None
 
 
 SOURCES = (
@@ -83,14 +83,6 @@ SOURCES = (
         PRESS_URL,
         ("www.alibabacloud.com", "alibabacloud.com"),
         ("/en/press-room/",),
-        True,
-    ),
-    Source(
-        "product",
-        "Alibaba Cloud Product Updates",
-        PRODUCT_URL,
-        ("www.alibabacloud.com", "alibabacloud.com"),
-        ("/en/news/product/",),
         True,
     ),
     Source(
@@ -106,8 +98,7 @@ SOURCES = (
         "Qwen Research",
         QWEN_RESEARCH_URL,
         ("qwen.ai", "www.qwen.ai"),
-        ("/research/",),
-        True,
+        rss="https://qwen.ai/research/rss",
     ),
     Source(
         "qwencloud",
@@ -352,6 +343,8 @@ def parse_source(html: str, source: Source) -> list[dict]:
 
 
 def scrape_source(source: Source, known_links: set[str]) -> list[dict]:
+    if source.rss:
+        return scrape_feed(source.label, source.rss, known_links)
     html = _get_html(source.url)
     if html is None:
         return []
@@ -378,7 +371,7 @@ def generate_atom_feed(articles: list[dict], feed_name: str = FEED_NAME):
     fg.id("https://www.alibabacloud.com/")
     fg.title("Alibaba")
     fg.subtitle(
-        "Alibaba Cloud press releases, product updates and blog posts, "
+        "Alibaba Cloud press releases and blog posts, "
         "plus Qwen research and QwenCloud news."
     )
     setup_feed_links(fg, BLOG_URL, feed_name)

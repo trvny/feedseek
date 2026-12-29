@@ -27,7 +27,7 @@ SOURCES = [
     ("The Medium Blog", "https://medium.com/feed/blog", 10),
     ("Medium Engineering", "https://medium.engineering/feed", 10),
     ("Medium Staff", "https://medium.com/feed/@MediumStaff", 10),
-    ("Flutter", "https://medium.com/feed/flutter", 10),  # blog.flutter.dev/feed 404s
+    ("Flutter", "https://flutter.dev/blog/feed.xml", 10),  # left Medium in 2026
     ("Android Developers", "https://medium.com/feed/androiddevelopers", 10),
     ("Google Cloud", "https://medium.com/feed/google-cloud", 10),
     ("Artificial Intelligence in Plain English", "https://ai.plainenglish.io/feed", 10),
@@ -59,7 +59,6 @@ SOURCES = [
     ("The Geopolitics Report", "https://medium.com/feed/the-geopolitics-report", 10),
     ("The Geopolitical Economist", "https://medium.com/feed/the-geopolitical-economist", 10),
     ("Defence Affairs & Analysis", "https://medium.com/feed/@Defenceaffairs", 10),
-    ("Russian Bear", "https://medium.com/feed/@russianbearussr", 10),
     ("Damien Walter", "https://damiengwalter.medium.com/feed", 10),
     ("Women in Technology", "https://medium.com/feed/womenintechnology", 10),
     ("The Code Frontier", "https://medium.com/feed/the-code-frontier", 10),

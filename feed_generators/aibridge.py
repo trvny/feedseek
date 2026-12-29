@@ -1,15 +1,15 @@
 """AI-bridge feed: one combined Atom stream of AI labs and newsletters.
 
-Native RSS sources: Thinking Machines, Ollama, Mistral, Interconnected
+Native RSS sources: Ollama, Mistral, Interconnected
 (Matt Webb), AI Clock (Substack), the Polish AI blogs Bielik, SpeakLeash,
-Promptowy, Maistry and Innowacje.ai, plus Stability AI (news-updates, via the
+Promptowy and Innowacje.ai, plus Stability AI (news-updates, via the
 Squarespace ?format=rss trick — see note below). On top of those it reuses
 the existing scrapers for Perplexity's Framer sites (Blog/Changelog/Research
-+ API docs changelog RSS) and The Batch / DeepLearning.AI (__NEXT_DATA__) —
++ API docs changelog RSS) and The Batch / DeepLearning.AI —
 same parsers, separate cache, so this feed stands alone even though the
 sources overlap with feed_perplexity.xml and feed_thebatch.xml. Groq
 (blog/newsroom/changelog + groq-changelog commits) is folded in the same way
-via groq.scrape_all. MiniMax Research/Blog, MiniMax News and the PLLuM blog are
+via groq.scrape_all. Thinking Machines, MiniMax Research/Blog, MiniMax News and the PLLuM blog are
 scraped from their HTML listings. Goodfire Research is scraped from its public
 research index.
 
@@ -24,6 +24,7 @@ import argparse
 import re
 import sys
 import time
+from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 from groq import scrape_all as scrape_groq
@@ -49,6 +50,7 @@ PER_SOURCE_QUOTA = {
 }
 
 MISTRAL_RELEASE_NOTES_URL = "https://docs.mistral.ai/resources/release-notes"
+THINKING_MACHINES_URL = "https://thinkingmachines.ai/blog/"
 ANSWER_AI_FEED = "https://www.answer.ai/index.xml"
 ANSWER_AI_TOOLCALLING = "https://www.answer.ai/posts/2026-01-20-toolcalling.html"
 ANSWER_AI_TOOLCALLING_DESCRIPTION = (
@@ -57,16 +59,14 @@ ANSWER_AI_TOOLCALLING_DESCRIPTION = (
 )
 
 SOURCES = [
-    ("Thinking Machines", "https://thinkingmachines.ai/blog/index.xml", 40),
     ("Ollama", "https://ollama.com/blog/rss.xml", 40),
     ("Mistral", "https://mistral.ai/rss.xml", 40),
     ("Interconnected", "https://interconnected.org/home/feed", 40),
     ("AI Clock", "https://aiclock.substack.com/feed", 40),
     ("Stability AI", "https://stability.ai/news-updates?format=rss", 30),
-    ("Bielik", "https://bielik.ai/feed/", 40),
+    ("Bielik", "https://www.bielik.ai/rss.xml", 40),
     ("SpeakLeash", "https://speakleash.org/feed/", 40),
     ("Promptowy", "https://promptowy.com/feed/", 40),
-    ("Maistry", "https://maistry.pl/rss/", 40),
     ("Karpathy", "https://karpathy.bearblog.dev/feed/", 40),
     ("Karpathy (blog)", "https://karpathy.github.io/feed.xml", 40),
     ("Transformer", "https://www.transformernews.ai/feed", 40),
@@ -540,12 +540,38 @@ def scrape_pllum_blog(known_links):
     return entries[:40]
 
 
+def scrape_thinking_machines(known_links):
+    """Post list of the Thinking Machines blog, which dropped its RSS feed."""
+    label = "Thinking Machines"
+    html = get_html(THINKING_MACHINES_URL)
+    if html is None:
+        return []
+    entries = []
+    matched = False
+    for anchor in BeautifulSoup(html, "html.parser").select("a[href]"):
+        link = urljoin(THINKING_MACHINES_URL, anchor["href"])
+        heading, stamp = anchor.find("h2"), anchor.find("time", datetime=True)
+        if not link.startswith(THINKING_MACHINES_URL) or heading is None or stamp is None:
+            continue
+        matched = True
+        date = parse_date(stamp["datetime"])
+        title = sanitize_xml(heading.get_text(" ", strip=True))
+        if link in known_links or date is None or not title:
+            continue
+        entries.append(
+            {"title": title, "link": link, "date": date, "description": title, "source": label}
+        )
+    if not matched:
+        logger.warning("  [%s] no posts matched; layout may have changed", label)
+    return entries
+
+
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
         title="AI-bridge",
         subtitle="Combined AI feed: Thinking Machines, Ollama, Mistral (blog + release notes), "
-        "Interconnected, AI Clock, Stability AI, Bielik, SpeakLeash, Promptowy, Maistry, "
+        "Interconnected, AI Clock, Stability AI, Bielik, SpeakLeash, Promptowy, "
         "Karpathy (bearblog + old blog), Transformer, Innowacje.ai, Goodfire Research, MiniMax News/Blog, PLLuM, "
         "Perplexity (blog/changelog/research/API changelog), "
         "The Batch / DeepLearning.AI, and Groq (blog/newsroom/changelog).",
@@ -554,6 +580,7 @@ def main(full=False):
         author="various",
         sources=SOURCES,
         extra_scrapers=[
+            scrape_thinking_machines,
             scrape_mistral_release_notes,
             scrape_answer_ai,
             scrape_minimax_news,
@@ -568,6 +595,7 @@ def main(full=False):
             scrape_widocznosc_news,
         ],
         max_entries=400,
+        moved_sources=("Bielik",),
         # Volume here is wildly uneven: CrewClaw is an SEO archive that landed
         # 108 posts in a single month and had taken 214 of the feed's slots,
         # while Interconnected publishes a handful. Quotas keep the content

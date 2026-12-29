@@ -31,12 +31,11 @@ Sources (each a native feed unless marked scraped, aggregated here into one):
   Cloud products), plus the Workspace developer feeds — Workspace, Workspace Marketplace, Calendar API,
   Workspace Add-ons, Cloud Search, Docs API (docs.cloud.google.com/feeds/*.xml,
   developers.google.com/feeds/*.xml)
-* Google Antigravity          https://antigravity.google/blog  (scraped; no native feed)
-* Antigravity changelog       https://antigravity.google/changelog  (scraped; no native feed)
-* Google AI Studio            https://aistudio.google.com/docs/changelog  (scraped; no native feed)
+* Google Antigravity          https://antigravity.google/blog/rss.xml
+* Antigravity changelog       https://antigravity.google/docs/changelog/  (scraped; no native feed)
 * Gemini CLI                   https://geminicli.com/docs/changelogs/  (scraped; no native feed)
 * Gemini release notes (PL)    https://gemini.google/pl/release-notes/?hl=pl  (scraped; no native feed)
-* Gemini API                   https://ai.google.dev/gemini-api/docs/changelog  (scraped; no native feed)
+* Gemini API / AI Studio       https://aistudio.google.com/docs/changelog.md  (Markdown; no native feed)
 * Cloud SDK release notes      https://docs.cloud.google.com/sdk/docs/release-notes  (scraped; no native feed)
 * Material Design blog         https://m3.material.io/blog  (scraped via sitemap; no native feed)
 
@@ -64,10 +63,8 @@ from datetime import datetime, timedelta, timezone
 
 import feedparser
 import requests
-import yaml
 from bs4 import BeautifulSoup
 from feedgen.feed import FeedGenerator
-from _google_ai_studio import AI_STUDIO_CHANGELOG_URL, collect_ai_studio_changelog
 
 from enrich import enrich_entries
 from utils import (
@@ -98,20 +95,12 @@ FEED_DESC = "Combined feed of Google's official blogs (The Keyword, Developers, 
 FEED_LANG = "en"
 MAX_ENTRIES = 500  # many sources share one rolling archive
 
-# Google Antigravity has no native feed: it's an Angular SPA whose blog index
-# is a hardcoded slug list inside the JS bundle, with one Markdown file per post
-# under /assets/blog-posts/<slug>.md (YAML front-matter + body). We discover the
-# bundle name from the index HTML (it carries a content hash that changes on
-# every deploy), pull the slug list out of it, then fetch each post.
-ANTIGRAVITY_BASE = "https://antigravity.google"
-ANTIGRAVITY_BLOG = f"{ANTIGRAVITY_BASE}/blog"
-ANTIGRAVITY_LABEL = "Antigravity"
-ANTIGRAVITY_EXCERPT = 600  # chars of body kept as the entry summary
-ANTIGRAVITY_CHANGELOG = f"{ANTIGRAVITY_BASE}/changelog"
+ANTIGRAVITY_CHANGELOG = "https://antigravity.google/docs/changelog/"
 ANTIGRAVITY_CHANGELOG_LABEL = "Antigravity Changelog"
 ANTIGRAVITY_CHANGELOG_EXCERPT = 600
+ANTIGRAVITY_CHANGELOG_MAX = 30  # the page lists every release of every product
 _ANTIGRAVITY_VERSION_RE = re.compile(
-    r"^\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$"
+    r"^v?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?$"
 )
 _ANTIGRAVITY_DATE_RE = re.compile(
     r"^(January|February|March|April|May|June|July|August|September|October|November|December) "
@@ -125,16 +114,16 @@ GEMINICLI_LABEL = "Gemini CLI"
 GEMINICLI_EXCERPT = 600
 _GEMINICLI_RE = re.compile(r"v(\d+\.\d+\.\d+)\s*[-\u2013]\s*(\d{4}-\d{2}-\d{2})")
 
-# Gemini API changelog is a Google devsite docs page (no native feed): each
-# release is an <h2 id="MM-DD-YYYY"> whose id carries the date, with the
-# changelog body in the following siblings up to the next <h2>. hl=pl only
-# affects the visible month names; the id stays locale-neutral.
-GEMINIAPI_URL = "https://ai.google.dev/gemini-api/docs/changelog?hl=pl"
+# The Gemini API and AI Studio share one changelog, published as Markdown with
+# "## December 22, 2026 {#12-22-2026}" headings. Entry links keep the
+# ai.google.dev form they were first published under; it redirects here.
+GEMINIAPI_URL = "https://aistudio.google.com/docs/changelog.md"
+GEMINIAPI_LINK = "https://ai.google.dev/gemini-api/docs/changelog"
 GEMINIAPI_LABEL = "Gemini API"
 GEMINIAPI_EXCERPT = 600
 GEMINI_RELEASE_NOTES_URL = "https://gemini.google/pl/release-notes/?hl=pl"
 GEMINI_RELEASE_NOTES_LABEL = "Gemini Release Notes (PL)"
-_GEMINIAPI_ID_RE = re.compile(r"^(\d{2})-(\d{2})-(\d{4})$")
+_GEMINIAPI_HEADING_RE = re.compile(r"^## .*\{#((\d{2})-(\d{2})-(\d{4}))\}\s*$", re.M)
 
 # Cloud SDK release notes are a devsite docs page (no native feed): one <h2>
 # per version, its text carrying the version and date ("596.0.1 (2026-12-17)")
@@ -199,6 +188,7 @@ SOURCES: list[Source] = [
     Source("cloud", "Google Cloud", "https://cloudblog.withgoogle.com/rss/"),
     Source("cloud-press", "Google Cloud Press", "https://www.googlecloudpresscorner.com/press-releases?pagetemplate=rss"),
     Source("apps-updates", "Workspace Updates", "https://feeds.feedburner.com/GoogleAppsUpdates"),
+    Source("antigravity", "Antigravity", "https://antigravity.google/blog/rss.xml"),
     Source("analytics", "Google Analytics", "https://blog.google/products/marketingplatform/analytics/rss/"),
     # Architecture Center has its own native release-notes feed.
     Source(
@@ -272,70 +262,6 @@ def parse_source(src: Source, parsed) -> list[dict]:
     return entries
 
 
-def _antigravity_excerpt(body: str) -> str:
-    """Reduce a Markdown post body to a short plain-text summary."""
-    text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", body)            # drop images
-    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)         # links -> text
-    text = re.sub(r"[#>*`_]", "", text)                          # strip md marks
-    text = re.sub(r"\s+", " ", text).strip()
-    if len(text) > ANTIGRAVITY_EXCERPT:
-        text = text[: ANTIGRAVITY_EXCERPT - 1].rstrip() + "\u2026"
-    return sanitize_xml(text)
-
-
-def collect_antigravity() -> list[dict]:
-    """Scrape the Google Antigravity blog (no native feed) into entry dicts."""
-    entries: list[dict] = []
-    try:
-        index_html = requests.get(ANTIGRAVITY_BLOG, headers=DEFAULT_HEADERS, timeout=30).text
-        bundle = re.search(r"(main-[A-Za-z0-9_]+\.js)", index_html)
-        if not bundle:
-            logger.warning("[antigravity] could not locate JS bundle; skipping source")
-            return []
-        bundle_js = requests.get(f"{ANTIGRAVITY_BASE}/{bundle.group(1)}", headers=DEFAULT_HEADERS, timeout=30).text
-        m = re.search(r"BLOG_POST_SLUGS\s*=\s*\[([^\]]*)\]", bundle_js)
-        slugs = re.findall(r'"([^"]+)"', m.group(1)) if m else []
-        if not slugs:
-            logger.warning("[antigravity] no slugs found in bundle; skipping source")
-            return []
-    except Exception as exc:
-        logger.warning("[antigravity] index/bundle fetch failed (%s); skipping source", exc)
-        return []
-
-    for slug in slugs:
-        try:
-            resp = requests.get(f"{ANTIGRAVITY_BASE}/assets/blog-posts/{slug}.md", headers=DEFAULT_HEADERS, timeout=30)
-            resp.raise_for_status()
-            md = resp.content.decode("utf-8", errors="replace")
-            fm = re.match(r"^\s*---\s*\n(.*?)\n---\s*\n(.*)$", md, re.S)
-            if not fm:
-                continue
-            meta = yaml.safe_load(fm.group(1)) or {}
-            title = sanitize_xml(str(meta.get("title", "")).strip())
-            if not title:
-                continue
-            raw_date = meta.get("date")
-            if isinstance(raw_date, datetime):
-                date = raw_date.replace(tzinfo=timezone.utc) if raw_date.tzinfo is None else raw_date.astimezone(timezone.utc)
-            else:
-                date = stable_fallback_date(slug)
-            link = f"{ANTIGRAVITY_BASE}/blog/{slug}"
-            entries.append(
-                {
-                    "title": title,
-                    "link": link,
-                    "date": date,
-                    "description": _antigravity_excerpt(fm.group(2)),
-                    "content_type": "text",
-                    "source": ANTIGRAVITY_LABEL,
-                }
-            )
-        except Exception as exc:  # one bad post never kills the source
-            logger.warning("[antigravity] skipping %s due to error: %s", slug, exc)
-    logger.info("[antigravity] parsed %d entries", len(entries))
-    return entries
-
-
 def _parse_antigravity_changelog(html: str) -> list[dict]:
     """Parse server-rendered Antigravity changelog release cards."""
     soup = BeautifulSoup(html, "html.parser")
@@ -347,8 +273,8 @@ def _parse_antigravity_changelog(html: str) -> list[dict]:
         if not _ANTIGRAVITY_VERSION_RE.fullmatch(version):
             continue
 
-        container = None
-        for parent in anchor.parents:
+        container = anchor.find_parent("article")
+        for parent in () if container else anchor.parents:
             if getattr(parent, "name", None) in (None, "html", "body"):
                 break
             parts = list(parent.stripped_strings)
@@ -363,8 +289,10 @@ def _parse_antigravity_changelog(html: str) -> list[dict]:
             continue
 
         parts = list(container.stripped_strings)
+        label = version
+        version = version.removeprefix("v")
         try:
-            version_idx = parts.index(version)
+            version_idx = parts.index(label)
             date_idx = next(
                 idx
                 for idx in range(version_idx + 1, len(parts))
@@ -379,14 +307,14 @@ def _parse_antigravity_changelog(html: str) -> list[dict]:
             text = heading.get_text(" ", strip=True)
             if (
                 text
-                and text != version
+                and text != label
                 and not _ANTIGRAVITY_DATE_RE.fullmatch(text)
             ):
                 headline = text
                 break
         if not headline:
             for part in parts[date_idx + 1 :]:
-                if part and not re.fullmatch(r"(Improvements|Fixes|Patches) \(\d+\)", part):
+                if part and not re.fullmatch(r"(Improvements|Fixes|Patches)(?: \(\d+\))?", part):
                     headline = part
                     break
         if not headline:
@@ -399,7 +327,7 @@ def _parse_antigravity_changelog(html: str) -> list[dict]:
                 if part == headline:
                     headline_seen = True
                 continue
-            if re.fullmatch(r"(Improvements|Fixes|Patches) \(\d+\)", part):
+            if re.fullmatch(r"(Improvements|Fixes|Patches)(?: \(\d+\))?", part):
                 break
             if _ANTIGRAVITY_VERSION_RE.fullmatch(part):
                 break
@@ -437,10 +365,15 @@ def collect_antigravity_changelog() -> list[dict]:
     try:
         resp = requests.get(ANTIGRAVITY_CHANGELOG, headers=DEFAULT_HEADERS, timeout=30)
         resp.raise_for_status()
-        entries = _parse_antigravity_changelog(resp.text)
+        # Listed product by product, so sort before cutting.
+        entries = sorted(
+            _parse_antigravity_changelog(resp.text), key=lambda e: e["date"], reverse=True
+        )[:ANTIGRAVITY_CHANGELOG_MAX]
     except Exception as exc:
         logger.warning("[antigravity-changelog] fetch failed (%s); skipping source", exc)
         return []
+    if not entries:
+        logger.warning("[antigravity-changelog] no releases matched; layout may have changed")
     logger.info("[antigravity-changelog] parsed %d entries", len(entries))
     return entries
 
@@ -487,46 +420,44 @@ def collect_geminicli() -> list[dict]:
     return entries
 
 
-def collect_geminiapi() -> list[dict]:
-    """Scrape the Gemini API changelog (devsite docs page, no native feed)."""
+def _parse_geminiapi_changelog(markdown: str) -> list[dict]:
+    """One entry per dated section of the shared Gemini API changelog."""
     entries: list[dict] = []
+    sections = _GEMINIAPI_HEADING_RE.split(markdown)
+    for anchor, mm, dd, yyyy, body in zip(*(sections[i::5] for i in range(1, 6)), strict=True):
+        try:
+            date = datetime(int(yyyy), int(mm), int(dd), tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", body)
+        text = re.sub(r"^\s*[*-]\s+|^#+\s+|[`*]", "", text, flags=re.M)
+        text = re.sub(r"\s+", " ", text).strip()
+        if len(text) > GEMINIAPI_EXCERPT:
+            text = text[: GEMINIAPI_EXCERPT - 1].rstrip() + "\u2026"
+        entries.append(
+            {
+                "title": f"Gemini API — {yyyy}-{mm}-{dd}",
+                "link": f"{GEMINIAPI_LINK}#{anchor}",
+                "date": date,
+                "description": sanitize_xml(text),
+                "content_type": "text",
+                "source": GEMINIAPI_LABEL,
+            }
+        )
+    return entries
+
+
+def collect_geminiapi() -> list[dict]:
+    """Fetch the Gemini API changelog (Markdown, no native feed)."""
     try:
         resp = requests.get(GEMINIAPI_URL, headers=DEFAULT_HEADERS, timeout=30)
         resp.raise_for_status()
-        soup = BeautifulSoup(resp.text, "html.parser")
+        entries = _parse_geminiapi_changelog(resp.content.decode("utf-8", errors="replace"))
     except Exception as exc:
         logger.warning("[geminiapi] fetch failed (%s); skipping source", exc)
         return []
-
-    body = soup.find("div", class_="devsite-article-body") or soup
-    for h2 in body.find_all("h2"):
-        try:
-            hid = (h2.get("id") or "").strip()
-            m = _GEMINIAPI_ID_RE.match(hid)
-            if not m:
-                continue
-            mm, dd, yyyy = m.group(1), m.group(2), m.group(3)
-            date = datetime(int(yyyy), int(mm), int(dd), tzinfo=timezone.utc)
-            body_parts = []
-            for sib in h2.find_next_siblings():
-                if sib.name in ("h2", "h1"):
-                    break
-                body_parts.append(sib.get_text(" ", strip=True))
-            text = re.sub(r"\s+", " ", " ".join(p for p in body_parts if p)).strip()
-            if len(text) > GEMINIAPI_EXCERPT:
-                text = text[: GEMINIAPI_EXCERPT - 1].rstrip() + "\u2026"
-            entries.append(
-                {
-                    "title": f"Gemini API — {yyyy}-{mm}-{dd}",
-                    "link": f"https://ai.google.dev/gemini-api/docs/changelog#{hid}",
-                    "date": date,
-                    "description": sanitize_xml(text),
-                    "content_type": "text",
-                    "source": GEMINIAPI_LABEL,
-                }
-            )
-        except Exception as exc:  # one bad release never kills the source
-            logger.warning("[geminiapi] skipping a release due to error: %s", exc)
+    if not entries:
+        logger.warning("[geminiapi] no dated sections matched; format may have changed")
     logger.info("[geminiapi] parsed %d entries", len(entries))
     return entries
 
@@ -715,16 +646,14 @@ def collect(known_links: frozenset[str] = frozenset()) -> list[dict]:
         if parsed:
             add(parse_source(src, parsed))
     # Non-feed (scraped) sources go through the same dedupe.
-    add(collect_antigravity())
     add(collect_antigravity_changelog())
-    add(collect_ai_studio_changelog(AI_STUDIO_CHANGELOG_URL))
     add(collect_geminicli())
     add(collect_geminiapi())
     add(collect_gemini_release_notes())
     add(collect_sdk_release_notes())
     add(collect_material(known_links))
 
-    logger.info("Collected %d unique entries across %d sources", len(out), len(SOURCES) + 8)
+    logger.info("Collected %d unique entries across %d sources", len(out), len(SOURCES) + 6)
     return out
 
 

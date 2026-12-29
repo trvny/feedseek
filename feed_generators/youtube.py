@@ -11,7 +11,7 @@ sources into one Atom feed, deduplicated by canonical URL / normalized title:
 * "Latest" page ItemList     https://blog.youtube/feed/  (HTML, not a feed —
   its ld+json ItemList catches posts the RSS omits; each new URL is fetched
   once for its BlogPosting metadata, gated by the cache)
-* Culture & Trends Discover  https://www.youtube.com/trends/discover/
+* Culture & Trends reports   https://www.youtube.com/trends/report/
   (scraped cards; the articles are dateless, so they get a stable fallback
   date and never churn)
 
@@ -85,7 +85,7 @@ MAX_ENTRIES = 300
 
 RSS_URL = "https://blog.youtube/rss/"
 LATEST_URL = "https://blog.youtube/feed/"  # HTML "Latest" page, not a feed
-TRENDS_URL = "https://www.youtube.com/trends/discover/"
+TRENDS_URL = "https://www.youtube.com/trends/report/"
 TRENDS_BASE = "https://www.youtube.com"
 
 LATEST_FETCH_BUDGET = 10  # max per-article fetches per run for never-seen URLs
@@ -241,7 +241,7 @@ def collect_latest(known_links: set[str]) -> list[dict]:
 
 
 def collect_trends() -> list[dict]:
-    """Culture & Trends Discover cards (youtube.com/trends — no native feed).
+    """Culture & Trends report cards (youtube.com/trends — no native feed).
 
     The articles carry no publication date anywhere, so each gets a stable
     fallback date keyed on its URL and never reshuffles between runs.
@@ -255,18 +255,17 @@ def collect_trends() -> list[dict]:
         return []
 
     entries: list[dict] = []
-    for card in soup.select("li.ytt-card"):
+    for card in soup.select('a.glue-card[href*="/trends/report/"]'):
         try:
-            a = card.select_one("a.ytt-card__link")
-            h3 = card.select_one("h3")
-            if not a or not a.get("href") or not h3:
-                continue
-            link = canonical_link(urljoin(TRENDS_BASE, a["href"]))
-            title = sanitize_xml(h3.get_text(" ", strip=True))
+            name = card.select_one('[data-cy="card-title"]')
+            link = canonical_link(urljoin(TRENDS_BASE, card["href"]))
+            title = sanitize_xml(name.get_text(" ", strip=True)) if name else ""
             if not title:
                 continue
-            eyebrow = card.select_one(".ytt-card__eyebrow")
-            kind = eyebrow.get_text(strip=True) if eyebrow else ""
+            copy = card.select_one('[data-cy="card-description"]')
+            summary = sanitize_xml(copy.get_text(" ", strip=True)) if copy else ""
+            # Names repeat between years ("YouTube Shopping").
+            title = f"{title}: {summary}" if summary else title
             img_el = card.select_one("img")
             image = None
             if img_el:
@@ -277,7 +276,7 @@ def collect_trends() -> list[dict]:
                     "title": title,
                     "link": link,
                     "date": stable_fallback_date(link),
-                    "description": sanitize_xml(f"Culture & Trends{' — ' + kind if kind else ''}: {title}"),
+                    "description": sanitize_xml(f"Culture & Trends: {title}"),
                     "content_type": "text",
                     "source": "Culture & Trends",
                     "image": image,
@@ -285,6 +284,8 @@ def collect_trends() -> list[dict]:
             )
         except Exception as exc:  # one bad card never kills the source
             logger.warning("[trends] skipping a card due to error: %s", exc)
+    if not entries:
+        logger.warning("[trends] no cards matched; layout may have changed")
     logger.info("[trends] parsed %d entries", len(entries))
     return entries
 

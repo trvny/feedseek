@@ -1,21 +1,12 @@
 """ESA feed: combined Atom from the European Space Agency's native RSS feeds —
-the Newsroom and Corporate News, the per-activity feeds (Space News, Space
-Science, Operations, Observing the Earth, Launchers, Navigation,
-Telecommunications), the Week in Images, the Webb/Hubble imagery feeds, and the
+the latest news, the per-programme feeds, the Webb/Hubble imagery feeds, and the
 still-active blogs.esa.int mission blogs.
 
 Notes on the source set (probed against esa.int):
-  * The www.esa.int portal pages (Newsroom, Science_Exploration, Enabling_Support,
-    …) are JS-rendered Magnolia CMS and expose no dates on article pages, but ESA
-    publishes a matching ``/rssfeed/<Section_path>`` for most of them — those
-    native feeds are used instead of scraping.
-  * ``/rssfeed/Our_Activities`` is identical to ``Our_Activities/Space_News`` and
-    ``/rssfeed/EOB`` is identical to ``Observing_the_Earth``, so only one of each
-    pair is listed (cross-source dedupe would drop the rest anyway).
-  * Science_Exploration / Enabling_Support / Applications have no top-level RSS;
-    their content flows through the per-activity feeds above.
-  * Press Releases (and the /pl language variant) have no RSS feed; the English
-    Newsroom feed covers that ground.
+  * www.esa.int lists its native feeds under ``/rss/<name>.rss``; the older
+    ``/rssfeed/<Section_path>`` URLs are gone, and Corporate News and Week in
+    Images have no successor. The specific feeds come before the overall latest
+    news, so cross-source duplicates keep the more useful label.
   * esahubble.org/images shares no entries with the Webb or Hubble News feeds, so
     it is kept rather than skipped.
   * blogs.esa.int is a WordPress multisite; every sub-blog exposes ``/feed/``.
@@ -36,19 +27,17 @@ from utils import REPO_SLUG
 FEED_NAME = "esa"
 ICON_URL = f"https://raw.githubusercontent.com/{REPO_SLUG}/main/assets/icons/esa.png"
 
-_ACT = "https://www.esa.int/rssfeed/Our_Activities"
+_RSS = "https://www.esa.int/rss"
 _BLOGS = "https://blogs.esa.int"
 SOURCES = [
-    ("Newsroom", "https://www.esa.int/rssfeed/Newsroom", 30),
-    ("Corporate News", "https://www.esa.int/rssfeed/About_Us/Corporate_news", 30),
-    ("Space News", f"{_ACT}/Space_News", 30),
-    ("Space Science", f"{_ACT}/Space_Science", 30),
-    ("Operations", f"{_ACT}/Operations", 30),
-    ("Observing the Earth", f"{_ACT}/Observing_the_Earth", 30),
-    ("Launchers", f"{_ACT}/Launchers", 30),
-    ("Navigation", f"{_ACT}/Navigation", 30),
-    ("Telecommunications", f"{_ACT}/Telecommunications_Integrated_Applications", 30),
-    ("Week in Images", "https://www.esa.int/rssfeed/About_Us/Week_in_images", 10),
+    ("Space Science", f"{_RSS}/science.rss", 30),
+    ("Exploration", f"{_RSS}/human-and-robotic-exploration.rss", 30),
+    ("Operations", f"{_RSS}/operations.rss", 30),
+    ("Observing the Earth", f"{_RSS}/earth-observation-programmes.rss", 30),
+    ("Space Transportation", f"{_RSS}/space-transportation.rss", 30),
+    ("Navigation and Connectivity", f"{_RSS}/resilience-navigation-and-connectivity.rss", 30),
+    ("Technology", f"{_RSS}/technology.rss", 30),
+    ("Latest News", f"{_RSS}/latest-news-homepage.rss", 30),
     ("Webb News", "https://feeds.feedburner.com/esawebb/news/", 20),
     ("Webb Images", "https://feeds.feedburner.com/esawebb/images/", 30),
     ("Hubble News", "https://feeds.feedburner.com/hubble_news/", 20),
@@ -66,20 +55,28 @@ SOURCES = [
     ("Rocket Science", f"{_BLOGS}/rocketscience/feed/", 10),
 ]
 
+# Article URLs moved to /articles/... in late 2026: current portal labels plus
+# the ones cached entries may still carry.
+MOVED_SOURCES = [label for label, url, _ in SOURCES if url.startswith(_RSS)] + [
+    "Newsroom", "Corporate News", "Space News", "Launchers", "Navigation",
+    "Telecommunications", "Week in Images",
+]
+
 
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
         title="ESA",
-        subtitle="Combined European Space Agency feed: Newsroom, Corporate News, "
-                 "the per-activity feeds (Space News, Space Science, Operations, "
-                 "Observing the Earth, Launchers, Navigation, Telecommunications), "
-                 "the Week in Images, the Webb and Hubble imagery feeds, and the "
-                 "active blogs.esa.int mission blogs.",
+        subtitle="Combined European Space Agency feed: latest news, the "
+                 "per-programme feeds (Space Science, Exploration, Operations, "
+                 "Observing the Earth, Space Transportation, Navigation and "
+                 "Connectivity, Technology), the Webb and Hubble imagery feeds, "
+                 "and the active blogs.esa.int mission blogs.",
         blog_url="https://www.esa.int/",
         author="ESA",
         sources=SOURCES,
         max_entries=250,
+        moved_sources=MOVED_SOURCES,
         icon=ICON_URL,
         full=full,
     )

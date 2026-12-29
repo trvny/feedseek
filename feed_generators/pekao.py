@@ -9,7 +9,6 @@ from the specific pages the user wants to track:
   - media.pekao.com.pl/informacje-prasowe  (press releases)
   - media.pekao.com.pl/peoview             (Peoview magazine/newsletter)
   - pekao.com.pl/o-banku/aktualnosci.html  (bank news/updates)
-  - pekao.com.pl/private-banking/          (private banking section)
 
 Each scraper uses curl_cffi Chrome impersonation and degrades gracefully:
 if the page structure changes or the site returns an error, the scraper
@@ -134,7 +133,9 @@ def _scrape_page(url, label, known_links):
     entries = []
 
     # Try explicit article elements first, then common news-card class patterns.
-    items = soup.find_all("article")
+    items = soup.find_all("article") or [
+        li for li in soup.find_all("li") if li.select_one(".header-db") and li.find("h2")
+    ]
     if not items:
         items = soup.find_all(
             attrs={"class": lambda c: c and any(
@@ -238,14 +239,6 @@ def scrape_aktualnosci(known_links):
     )
 
 
-def scrape_private_banking(known_links):
-    return _scrape_page(
-        "https://www.pekao.com.pl/private-banking/",
-        "Pekao Private Banking",
-        known_links,
-    )
-
-
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
@@ -261,7 +254,6 @@ def main(full=False):
             scrape_informacje_prasowe,
             scrape_peoview,
             scrape_aktualnosci,
-            scrape_private_banking,
         ),
         language="pl",
         full=full,

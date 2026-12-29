@@ -18,7 +18,7 @@ _DEVIN_RELEASE_NOTES_MD = DEVIN_RELEASE_NOTES_URL + ".md"
 
 _COGNITION_DATE_RE = re.compile(r"\b(\d{2}\.\d{2}\.\d{2})\b")
 _DEVIN_DATE_HEADING_RE = re.compile(
-    r"^#{1,6}\s+([A-Z][a-z]+ \d{1,2}, 20\d{2})\s*$", re.MULTILINE
+    r"^(?:#{1,6}\s+|\*\*)([A-Z][a-z]+ \d{1,2}, 20\d{2})(?:\*\*)?\s*$", re.MULTILINE
 )
 _DEVIN_UPDATE_RE = re.compile(
     r'<Update\s+label="([A-Z][a-z]+ \d{1,2}, 20\d{2})"[^>]*>(.*?)</Update>',
@@ -58,14 +58,21 @@ def collect_cognition(known_links: set[str]) -> list[dict]:
         source_seen: set[str] = set()
         for anchor in soup.find_all("a", href=True):
             text = " ".join(anchor.stripped_strings)
-            match = _COGNITION_DATE_RE.search(text)
-            if not match:
-                continue
-            date = _cognition_date(match.group(1))
+            stamp, heading = anchor.find("time", datetime=True), anchor.find("h2")
+            if stamp and heading:
+                date = multi_rss.parse_date(stamp["datetime"])
+                summary = anchor.find("p")
+                before = sanitize_xml(heading.get_text(" ", strip=True))
+                after = sanitize_xml(summary.get_text(" ", strip=True)) if summary else ""
+            else:
+                match = _COGNITION_DATE_RE.search(text)
+                if not match:
+                    continue
+                date = _cognition_date(match.group(1))
+                before = sanitize_xml(text[: match.start()].strip(" -|"))
+                after = sanitize_xml(text[match.end() :].strip(" -|"))
             if date is None:
                 continue
-            before = sanitize_xml(text[: match.start()].strip(" -|"))
-            after = sanitize_xml(text[match.end() :].strip(" -|"))
             title = before or after
             if not title:
                 continue

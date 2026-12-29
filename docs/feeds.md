@@ -193,7 +193,7 @@ Per-source `<category>` labels; deduplicated across sources. Not sources, delibe
 
 **One combined feed** from five EA.com pages:
 
-- EA News PL, EA Research & Technology, EA Sports News PL, SEED use dated `<ea-tile>` cards; EA Sports FC News PL covers the franchise.
+- EA News PL, EA Research & Technology, EA Sports News PL use dated news cards; EA Sports FC News PL covers the franchise.
 - Featured article and items from `props.pageProps.initialNewsData`; rendered article links matched by game and slug.
 - Per-source `<category>` labels; URL deduplication.
 
@@ -273,7 +273,7 @@ Pure aggregation of the Spider's Web group's native `feed-gn` RSS feeds into one
 **One combined feed** from Bank Pekao SA's official news and media pages:
 
 - Google News RSS queries scoped to `site:pekao.com.pl` and `site:media.pekao.com.pl` (Polish locale, 14-day window) provide the primary reliable content.
-- Four direct HTML scrapers supplement from the tracked pages: `media.pekao.com.pl/informacje-prasowe` (press releases), `media.pekao.com.pl/peoview` (Peoview magazine), `pekao.com.pl/o-banku/aktualnosci.html` (bank news/updates), `pekao.com.pl/private-banking/` (private banking).
+- Three direct HTML scrapers supplement from the tracked pages: `media.pekao.com.pl/informacje-prasowe` (press releases), `media.pekao.com.pl/peoview` (Peoview magazine), `pekao.com.pl/o-banku/aktualnosci.html` (bank news/updates).
 - Scrapers use curl_cffi Chrome impersonation, trying article elements and common news-card class patterns; if no selector matches the page structure, an empty list is returned without failing the run, so the Google News sources carry the feed.
 - Per-source `<category>` labels; deduplicated across sources.
 

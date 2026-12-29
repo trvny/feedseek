@@ -1,5 +1,5 @@
 """Euronews feed: combined feed from Euronews' native per-section MRSS feeds
-(News, My Europe, No Comment, Culture, Sport, Travel, Next), EN + PL editions.
+(News, Europe, No Comment, Culture, Sport, Travel, Next), EN + PL editions.
 
 Both editions are fetched in MRSS (format=mrss: RSS 2.0 + media: namespace)
 rather than Atom -- same section coverage, but items carry media:content
@@ -20,7 +20,7 @@ _PL_BASE = "https://pl.euronews.com/rss?format=mrss&level={level}&name={name}"
 # (level, name, label suffix) -- same section set on both editions.
 _SECTIONS = [
     ("theme", "news", "News"),
-    ("vertical", "my-europe", "My Europe"),
+    ("theme", "europe", "Europe"),
     ("program", "nocomment", "No Comment"),
     ("vertical", "culture", "Culture"),
     ("theme", "sport", "Sport"),
@@ -34,16 +34,23 @@ SOURCES = (
 )
 
 
+def rename_cached_source(entry):
+    """The site renamed My Europe to Europe."""
+    source = entry.get("source") or ""
+    return {**entry, "source": source.replace("My Europe", "Europe", 1)}
+
+
 def main(full=False):
     return run(
         feed_name=FEED_NAME,
         title="Euronews",
-        subtitle="Combined Euronews feed (MRSS): News, My Europe, No Comment, "
+        subtitle="Combined Euronews feed (MRSS): News, Europe, No Comment, "
                  "Culture, Sport, Travel, and Next -- English and Polish editions.",
         blog_url="https://www.euronews.com/",
         author="Euronews",
         sources=SOURCES,
         max_entries=400,  # 14 sources now (EN + PL editions); default 200 was starving whole sections
+        cache_transform=rename_cached_source,
         full=full,
     )
 

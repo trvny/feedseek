@@ -1,10 +1,16 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "feed_generators"))
 
 import alibaba
+
+BY_KEY = {source.key: source for source in alibaba.SOURCES}
+CARDS = alibaba.Source(
+    "cards", "Cards", "https://example.com/news", ("example.com",), ("/news/",), True
+)
 
 
 class AlibabaTests(unittest.TestCase):
@@ -13,7 +19,6 @@ class AlibabaTests(unittest.TestCase):
             [source.url for source in alibaba.SOURCES],
             [
                 "https://www.alibabacloud.com/en/press-room/press-release",
-                "https://www.alibabacloud.com/en/news/product",
                 "https://www.alibabacloud.com/blog",
                 "https://qwen.ai/research",
                 "https://www.qwencloud.com/news",
@@ -31,7 +36,7 @@ class AlibabaTests(unittest.TestCase):
           </article>
         </main>
         """
-        entries = alibaba.parse_source(html, alibaba.SOURCES[0])
+        entries = alibaba.parse_source(html, BY_KEY["press"])
         self.assertEqual(len(entries), 1)
         self.assertEqual(
             entries[0]["link"],
@@ -40,7 +45,7 @@ class AlibabaTests(unittest.TestCase):
         self.assertEqual(entries[0]["date"].isoformat(), "2026-09-23T00:00:00+00:00")
         self.assertEqual(entries[0]["source"], "Alibaba Cloud Press")
 
-    def test_product_update_gets_stable_synthetic_link(self):
+    def test_undated_link_card_gets_stable_synthetic_link(self):
         html = """
         <main>
           <div class="update-card">
@@ -50,31 +55,26 @@ class AlibabaTests(unittest.TestCase):
           </div>
         </main>
         """
-        entries = alibaba.parse_source(html, alibaba.SOURCES[1])
+        entries = alibaba.parse_source(html, CARDS)
         self.assertEqual(len(entries), 1)
         self.assertTrue(entries[0]["link"].startswith(
-            "https://www.alibabacloud.com/en/news/product#product-2026-06-09-"
+            "https://example.com/news#cards-2026-06-09-"
         ))
 
-    def test_qwen_research_accepts_research_detail_links(self):
-        html = """
-        <main>
-          <article>
-            <h2>Qwen3.8-LiveTranslate: Names the speaker. Carries the meaning.</h2>
-            <span>2026/09/18</span>
-            <p>Simultaneous interpretation with lower lag.</p>
-            <a href="/research/qwen3.8-livetranslate">Learn more</a>
-          </article>
-        </main>
-        """
-        entries = alibaba.parse_source(html, alibaba.SOURCES[3])
-        self.assertEqual(len(entries), 1)
+    def test_qwen_research_reads_native_rss(self):
+        rss = """<rss><channel><item><title>Qwen4-Max</title>
+        <link>https://qwen.ai/blog?id=qwen4-max</link>
+        <pubDate>Wed, 09 Dec 2026 16:00:00 GMT</pubDate></item></channel></rss>"""
+        with patch("multi_rss.get_html", return_value=rss) as fetch:
+            entries = alibaba.scrape_source(BY_KEY["qwen-research"], set())
+
+        fetch.assert_called_once_with("https://qwen.ai/research/rss")
         self.assertEqual(
-            entries[0]["link"],
-            "https://qwen.ai/research/qwen3.8-livetranslate",
+            [(entry["link"], entry["source"]) for entry in entries],
+            [("https://qwen.ai/blog?id=qwen4-max", "Qwen Research")],
         )
 
-    def test_product_rejects_unrelated_same_host_links(self):
+    def test_cards_reject_unrelated_same_host_links(self):
         html = """
         <main>
           <article>
@@ -84,11 +84,11 @@ class AlibabaTests(unittest.TestCase):
           </article>
         </main>
         """
-        entries = alibaba.parse_source(html, alibaba.SOURCES[1])
+        entries = alibaba.parse_source(html, CARDS)
 
         self.assertEqual(len(entries), 1)
         self.assertTrue(entries[0]["link"].startswith(
-            "https://www.alibabacloud.com/en/news/product#product-2026-06-09-"
+            "https://example.com/news#cards-2026-06-09-"
         ))
         self.assertNotIn("/en/help", entries[0]["link"])
 
@@ -102,7 +102,7 @@ class AlibabaTests(unittest.TestCase):
           </article>
         </main>
         """
-        entries = alibaba.parse_source(html, alibaba.SOURCES[4])
+        entries = alibaba.parse_source(html, BY_KEY["qwencloud"])
 
         self.assertEqual(len(entries), 1)
         self.assertTrue(entries[0]["link"].startswith(
@@ -120,7 +120,7 @@ class AlibabaTests(unittest.TestCase):
           </article>
         </main>
         """
-        entries = alibaba.parse_source(html, alibaba.SOURCES[4])
+        entries = alibaba.parse_source(html, BY_KEY["qwencloud"])
 
         self.assertEqual(len(entries), 1)
         self.assertEqual(
@@ -163,7 +163,7 @@ class AlibabaTests(unittest.TestCase):
           </article>
         </main>
         """
-        entries = alibaba.parse_source(html, alibaba.SOURCES[4])
+        entries = alibaba.parse_source(html, BY_KEY["qwencloud"])
         self.assertEqual(len(entries), 1)
         self.assertIn("#qwencloud-2026-09-20-", entries[0]["link"])
 
