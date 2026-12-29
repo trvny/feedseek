@@ -86,7 +86,9 @@
       let url;
       try { url = new URL(link.getAttribute('href') || '', base).href; } catch { return; }
       if (type && !FEED_TYPES[type] && !(GENERIC_TYPES.includes(type) && /feed|rss|atom/i.test(url))) return;
-      out.push([url, link.getAttribute('title'), FEED_TYPES[type] || formatFromUrl(url)]);
+      // A plain-JSON alternate is a JSON Feed even without ".json" in its URL.
+      const format = FEED_TYPES[type] || (type === 'application/json' ? 'JSON' : formatFromUrl(url));
+      out.push([url, link.getAttribute('title'), format]);
     });
     return out;
   }
