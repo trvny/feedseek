@@ -658,7 +658,7 @@ document.addEventListener('click',e=>{
   }
 });
 window.addEventListener?.('hashchange',()=>{
-  if(offerLinkedAdd()) return;
+  offerLinkedAdd();
   const next=readLinkedFeed();
   if(next===linkedFeed) return;
   linkedFeed=next; FILTER=null; visibleCount=PAGE_SIZE; render();
@@ -688,11 +688,15 @@ const DEFAULT_PROXY='https://feeds.bartek.lol/?url=';
 let proxyOffered=false;
 function forgetLinkedAdd(){
   const url=new URL(location.href||document.baseURI);
-  if(!linkParams(url.hash).has('add')) return;
-  url.hash='';
+  const params=linkParams(url.hash);
+  if(!params.has('add')) return;
+  params.delete('add');
+  params.delete('title');
+  url.hash=params.toString();
   history.replaceState(history.state,'',url.href);
 }
-$('#settings').onclose=forgetLinkedAdd;
+// close fires late: a newer offer may have reopened the dialog by then.
+$('#settings').onclose=()=>{ if(!$('#settings').open) forgetLinkedAdd(); };
 function offerLinkedAdd(){
   const url=new URL(location.href||document.baseURI);
   const params=linkParams(url.hash);
@@ -768,7 +772,11 @@ $('#addFeed').onclick=()=>{
   const u=safeHttpUrl(raw);
   if(!u){ $('#importStatus').textContent='Feed URL must be a valid http(s):// URL.'; return; }
   forgetLinkedAdd();
-  if(FEEDS.some(f=>f.xmlUrl===u)){ $('#addTitle').value=''; $('#addUrl').value=''; return; }
+  if(FEEDS.some(f=>f.xmlUrl===u)){
+    proxyOffered=false;
+    $('#addTitle').value=''; $('#addUrl').value=''; $('#importStatus').textContent='Already subscribed.';
+    return;
+  }
   if(proxyOffered){
     proxyOffered=false;
     cfg.proxy=window.FeedseekReaderUtils.migrateProxyPrefix($('#proxy').value.trim()||DEFAULT_PROXY);

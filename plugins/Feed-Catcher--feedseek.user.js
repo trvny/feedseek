@@ -41,6 +41,8 @@
   const GENERIC_TYPES = ['application/json', 'application/xml', 'text/xml'];
 
   const found = new Map(); // url -> { url, title, format, guess }
+  const rejected = new Set(); // guesses a search proved wrong; a rescan must not bring them back
+  let visit = 0; // bumped on SPA navigation, so an older search cannot write into the new page
   let opened = false;
   let host = null;
   let button = null;
@@ -55,7 +57,7 @@
 
   /** `guess` marks a URL that only looks like a feed; a site search drops it unless it is one. */
   function add(url, title, format, guess = false) {
-    if (!/^https?:\/\//i.test(url || '')) return;
+    if (!/^https?:\/\//i.test(url || '') || (guess && rejected.has(url))) return;
     const old = found.get(url);
     if (old) {
       if (format) old.format = format;
@@ -175,13 +177,16 @@
   }
 
   function feedTitle(text, format) {
-    const m = format === 'JSON'
-      ? /"title"\s*:\s*"([^"\\]{1,200})"/.exec(text)
-      : /<title[^>]*>\s*(?:<!\[CDATA\[)?([^<\]]{1,200})/i.exec(text);
+    if (format === 'JSON') {
+      // The root title, not the first "title" in the file (that can be an item's).
+      try { return String(JSON.parse(text).title || '').trim(); } catch { return ''; }
+    }
+    const m = /<title[^>]*>\s*(?:<!\[CDATA\[)?([^<\]]{1,200})/i.exec(text);
     return m ? m[1].trim() : '';
   }
 
   async function searchSite() {
+    const started = visit;
     setStatus('searching the site...');
     const home = `${location.origin}/`;
     // url -> title; homepage links are listed only once they prove to be feeds.
@@ -208,9 +213,13 @@
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let url = queue.shift(); url; url = queue.shift()) {
         const response = await request(url);
+        if (started !== visit) return;
         const format = response ? sniff(response.responseText) : '';
         if (!format) {
-          if (found.get(url)?.guess) found.delete(url);
+          if (found.get(url)?.guess) {
+            found.delete(url);
+            rejected.add(url);
+          }
           continue;
         }
         // The reader needs the address after redirects (http -> https, /feed -> /feed/).
@@ -220,6 +229,7 @@
         add(final, title, format);
       }
     }));
+    if (started !== visit) return;
     setStatus(found.size ? `${found.size} found` : 'nothing found');
   }
 
@@ -336,7 +346,9 @@
   setInterval(() => {
     if (location.href === last) return;
     last = location.href;
+    visit += 1;
     found.clear();
+    rejected.clear();
     status = '';
     opened = false;
     unmount();
