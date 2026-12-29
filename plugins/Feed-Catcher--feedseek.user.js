@@ -1,16 +1,20 @@
 // ==UserScript==
 // @name         Feed-Catcher->feedseek
 // @namespace    trvny
-// @version      0.2.1
-// @description  Detect RSS/Atom/JSON feeds on any page, one-tap add to trvny/feedseek
+// @version      1.0.0
+// @description  Find RSS, Atom, RDF and JSON feeds of a page or site; open, copy or add them to the Feedseek Reader
 // @match        *://*/*
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_setClipboard
 // @grant        GM_registerMenuCommand
 // @grant        GM_xmlhttpRequest
 // @connect      *
 // @run-at       document-idle
-// @homepageURL  https://trvny.github.io/feedseek/reader
+// @homepageURL  https://rss.bartek.lol/reader/
+// @downloadURL  https://raw.githubusercontent.com/trvny/feedseek/main/plugins/Feed-Catcher--feedseek.user.js
+// @updateURL    https://raw.githubusercontent.com/trvny/feedseek/main/plugins/Feed-Catcher--feedseek.user.js
 // @icon         https://www.mozilla.org/media/img/trademarks/feed-icon-28x28.e077f1f611f0.png
 // @noframes
 // ==/UserScript==
@@ -18,253 +22,348 @@
 (function () {
   'use strict';
 
-  const REPO = () => GM_getValue('repo', 'trvny/feedseek');
-  const TOKEN = () => GM_getValue('gh_token', '');
+  const READER = 'https://rss.bartek.lol/reader/';
 
-  const FEED_TYPES = [
-    'application/rss+xml',
-    'application/atom+xml',
-    'application/feed+json',
-    'application/json',
-    'text/xml',
-    'application/xml',
-  ];
-
+  // Relative on purpose: each is tried at the site root and next to the current page.
   const PROBE_PATHS = [
-    '/feed', '/feed/', '/rss', '/rss.xml', '/feed.xml', '/atom.xml',
-    '/index.xml', '/feeds/posts/default', '/blog/feed', '/?feed=rss2',
+    'feed', 'feed/', 'rss', 'rss/', 'atom', 'rss.xml', 'feed.xml', 'atom.xml', 'index.xml',
+    'index.rdf', 'feed.json', 'feeds/posts/default', '?feed=rss2', 'blog/feed', 'blog/rss.xml',
   ];
 
-  let feeds = [];
-  let btn = null;
+  // Exact types only: "json+oembed", "activity+json" and the like are not feeds.
+  const FEED_TYPES = {
+    'application/rss+xml': 'RSS',
+    'application/atom+xml': 'Atom',
+    'application/rdf+xml': 'RDF',
+    'application/feed+json': 'JSON',
+  };
+  // Also used for manifests and sitemaps, so the URL has to look like a feed.
+  const GENERIC_TYPES = ['application/json', 'application/xml', 'text/xml'];
+
+  const found = new Map(); // url -> { url, title, format, guess }
+  const rejected = new Set(); // guesses a search proved wrong; a rescan must not bring them back
+  let visit = 0; // bumped on SPA navigation, so an older search cannot write into the new page
+  let opened = false;
+  let host = null;
+  let button = null;
+  let panel = null;
+  let status = '';
+
+  // Versions before 1.0 could keep a GitHub token here.
+  GM_deleteValue('gh_token');
+  GM_deleteValue('repo');
 
   // ---------- detection ----------
 
-  function fromLinkTags() {
+  /** `guess` marks a URL that only looks like a feed; a site search drops it unless it is one. */
+  function add(url, title, format, guess = false) {
+    if (!/^https?:\/\//i.test(url || '') || (guess && rejected.has(url))) return;
+    const old = found.get(url);
+    if (old) {
+      if (format) old.format = format;
+      if (!guess) old.guess = false;
+      return;
+    }
+    const name = (title || document.title || url).trim().slice(0, 120);
+    found.set(url, { url, title: name, format: format || '', guess });
+  }
+
+  function formatFromUrl(url) {
+    if (/\.json($|\?)/i.test(url)) return 'JSON';
+    if (/\.atom($|\?)|atom\.xml/i.test(url)) return 'Atom';
+    if (/\.rdf($|\?)/i.test(url)) return 'RDF';
+    if (/\.rss($|\?)|rss/i.test(url)) return 'RSS';
+    return '';
+  }
+
+  /** Feed <link> tags of a document as [url, title, format]; honours <base href>. */
+  function declaredFeeds(doc, pageUrl) {
+    let base = pageUrl;
+    try { base = new URL(doc.querySelector('base[href]')?.getAttribute('href') || '', pageUrl).href; } catch { /* keep */ }
     const out = [];
-    document.querySelectorAll('link[rel~="alternate"][type], link[rel~="feed"]').forEach((l) => {
-      const type = (l.getAttribute('type') || '').toLowerCase();
-      const href = l.href;
-      if (!href) return;
-      if (type && !FEED_TYPES.includes(type)) return;
-      // generic json/xml types are noisy (manifests, sitemaps) -- require feed-ish URL
-      if (/json|text\/xml|application\/xml/.test(type) && !/feed|rss|atom/i.test(href)) return;
-      out.push({ url: href, title: l.getAttribute('title') || document.title || href });
+    doc.querySelectorAll('link[rel~="alternate"][type], link[rel~="feed"]').forEach((link) => {
+      const type = (link.getAttribute('type') || '').split(';')[0].trim().toLowerCase();
+      let url;
+      try { url = new URL(link.getAttribute('href') || '', base).href; } catch { return; }
+      if (type && !FEED_TYPES[type] && !(GENERIC_TYPES.includes(type) && /feed|rss|atom/i.test(url))) return;
+      // A plain-JSON alternate is a JSON Feed even without ".json" in its URL.
+      const format = FEED_TYPES[type] || (type === 'application/json' ? 'JSON' : formatFromUrl(url));
+      out.push([url, link.getAttribute('title'), format]);
     });
     return out;
   }
 
   function fromAnchors() {
-    const out = [];
     document.querySelectorAll('a[href]').forEach((a) => {
-      const h = a.href;
-      if (!/(\/feed\/?$|\/rss\/?$|\.rss$|\.atom$|feed\.xml$|rss\.xml$|atom\.xml$|index\.xml$)/i.test(h)) return;
-      out.push({ url: h, title: (a.textContent || '').trim().slice(0, 80) || document.title });
+      if (!/(\/feed\/?$|\/rss\/?$|\.rss$|\.atom$|\.rdf$|(feed|rss|atom|index)\.xml$|feed\.json$)/i.test(a.href)) return;
+      add(a.href, a.textContent, formatFromUrl(a.href), true);
     });
-    return out;
   }
 
-  // Sites that hide their feed but definitely have one.
+  // Sites that hide a feed they are known to have.
   function fromHostRules() {
-    const { hostname, pathname, href } = location;
-    const out = [];
-    const push = (url, title) => out.push({ url, title: title || document.title || url });
+    const { hostname, pathname, href, origin } = location;
 
     if (/(^|\.)youtube\.com$/.test(hostname)) {
       const m = document.documentElement.innerHTML.match(/"(?:channelId|externalId)":"(UC[\w-]{20,})"/);
-      const ch = m ? m[1] : (pathname.match(/\/channel\/(UC[\w-]{20,})/) || [])[1];
-      if (ch) push(`https://www.youtube.com/feeds/videos.xml?channel_id=${ch}`, `YouTube: ${document.title}`);
-      const pl = (href.match(/[?&]list=([\w-]+)/) || [])[1];
-      if (pl) push(`https://www.youtube.com/feeds/videos.xml?playlist_id=${pl}`, `YouTube playlist ${pl}`);
+      const channel = m ? m[1] : (pathname.match(/\/channel\/(UC[\w-]{20,})/) || [])[1];
+      if (channel) add(`https://www.youtube.com/feeds/videos.xml?channel_id=${channel}`, `YouTube: ${document.title}`, 'Atom');
+      const list = (href.match(/[?&]list=([\w-]+)/) || [])[1];
+      if (list) add(`https://www.youtube.com/feeds/videos.xml?playlist_id=${list}`, `YouTube playlist ${list}`, 'Atom');
     }
 
     if (/(^|\.)reddit\.com$/.test(hostname)) {
-      const sub = (pathname.match(/^\/r\/([\w]+)/) || [])[1];
-      if (sub) push(`https://www.reddit.com/r/${sub}/.rss`, `r/${sub}`);
-      const usr = (pathname.match(/^\/(?:user|u)\/([\w-]+)/) || [])[1];
-      if (usr) push(`https://www.reddit.com/user/${usr}/.rss`, `u/${usr}`);
+      const sub = (pathname.match(/^\/r\/(\w+)/) || [])[1];
+      if (sub) add(`https://www.reddit.com/r/${sub}/.rss`, `r/${sub}`, 'Atom');
+      const user = (pathname.match(/^\/(?:user|u)\/([\w-]+)/) || [])[1];
+      if (user) add(`https://www.reddit.com/user/${user}/.rss`, `u/${user}`, 'Atom');
     }
 
     if (hostname === 'github.com') {
-      const p = pathname.split('/').filter(Boolean);
-      if (p.length >= 2) {
-        push(`https://github.com/${p[0]}/${p[1]}/releases.atom`, `${p[0]}/${p[1]} releases`);
-        push(`https://github.com/${p[0]}/${p[1]}/commits.atom`, `${p[0]}/${p[1]} commits`);
-      } else if (p.length === 1) {
-        push(`https://github.com/${p[0]}.atom`, `${p[0]} activity`);
+      const [owner, repo] = pathname.split('/').filter(Boolean);
+      if (repo) {
+        add(`https://github.com/${owner}/${repo}/releases.atom`, `${owner}/${repo} releases`, 'Atom');
+        add(`https://github.com/${owner}/${repo}/commits.atom`, `${owner}/${repo} commits`, 'Atom');
+      } else if (owner) {
+        add(`https://github.com/${owner}.atom`, `${owner} activity`, 'Atom');
       }
     }
 
-    if (/(^|\.)substack\.com$/.test(hostname)) push(`${location.origin}/feed`, document.title);
+    if (/(^|\.)substack\.com$/.test(hostname)) add(`${origin}/feed`, document.title, 'RSS');
     if (/(^|\.)medium\.com$/.test(hostname)) {
-      const u = (pathname.match(/^\/(@[\w.-]+)/) || [])[1];
-      push(u ? `https://medium.com/feed/${u}` : `${location.origin}/feed`, document.title);
+      const user = (pathname.match(/^\/(@[\w.-]+)/) || [])[1];
+      add(user ? `https://medium.com/feed/${user}` : `${origin}/feed`, document.title, 'RSS');
     }
-    if (/(^|\.)tumblr\.com$/.test(hostname)) push(`${location.origin}/rss`, document.title);
-
-    return out;
-  }
-
-  function dedupe(list) {
-    const m = new Map();
-    for (const f of list) if (f.url && !m.has(f.url)) m.set(f.url, f);
-    return [...m.values()];
+    if (/(^|\.)tumblr\.com$/.test(hostname)) add(`${origin}/rss`, document.title, 'RSS');
   }
 
   function scan() {
-    feeds = dedupe([...fromLinkTags(), ...fromHostRules(), ...fromAnchors()]);
+    for (const feed of declaredFeeds(document, location.href)) add(...feed);
+    fromHostRules();
+    fromAnchors();
     render();
-    return feeds;
   }
 
-  // ---------- deep scan (probes well-known paths) ----------
+  // ---------- site search: fetch and look inside ----------
 
-  function looksLikeFeed(text, ctype) {
-    if (/rss|atom|feed\+json/i.test(ctype || '')) return true;
-    const head = (text || '').slice(0, 400);
-    return /<rss[\s>]|<feed[\s>]|<rdf:RDF|jsonfeed\.org/i.test(head);
-  }
-
-  function probe(url) {
-    return new Promise((res) => {
+  function request(url) {
+    return new Promise((resolve) => {
       GM_xmlhttpRequest({
         method: 'GET',
         url,
-        headers: { Accept: 'application/rss+xml, application/atom+xml, application/json;q=0.9, */*;q=0.5' },
         timeout: 8000,
-        onload: (r) => {
-          const ok = r.status >= 200 && r.status < 300 &&
-            looksLikeFeed(r.responseText, r.responseHeaders && /content-type:\s*([^\r\n]+)/i.exec(r.responseHeaders)?.[1]);
-          res(ok ? url : null);
-        },
-        onerror: () => res(null),
-        ontimeout: () => res(null),
+        headers: { Accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, */*;q=0.5' },
+        onload: (r) => resolve(r.status >= 200 && r.status < 300 ? r : null),
+        onerror: () => resolve(null),
+        ontimeout: () => resolve(null),
       });
     });
   }
 
-  async function deepScan() {
-    flash('scanning...');
-    const bases = [location.origin, location.origin + location.pathname.replace(/\/[^/]*$/, '')];
-    const cands = dedupe(
-      bases.flatMap((b) => PROBE_PATHS.map((p) => ({ url: new URL(p, b + '/').href, title: document.title })))
-    );
-    const hits = (await Promise.all(cands.map((c) => probe(c.url)))).filter(Boolean);
-    feeds = dedupe([...feeds, ...hits.map((u) => ({ url: u, title: document.title || u }))]);
-    render();
-    flash(feeds.length ? `found ${feeds.length}` : 'nothing found');
+  /** What the document really is; '' for anything that is not a feed. */
+  function sniff(text) {
+    let rest = (text || '').slice(0, 20000).trimStart();
+    if (rest.startsWith('{')) return /"version"\s*:\s*"https?:(\\?\/){2}jsonfeed\.org/.test(rest) ? 'JSON' : '';
+    // Step over the XML declaration, comments and doctype to reach the root element.
+    for (;;) {
+      const end = rest.startsWith('<?') ? '?>' : rest.startsWith('<!--') ? '-->' : rest.startsWith('<!') ? '>' : '';
+      if (!end) break;
+      const at = rest.indexOf(end);
+      if (at === -1) return '';
+      rest = rest.slice(at + end.length).trimStart();
+    }
+    if (/^<rss[\s>]/i.test(rest)) return 'RSS';
+    if (/^<(\w+:)?feed[\s>]/i.test(rest)) return 'Atom';
+    if (/^<rdf:RDF[\s>]/i.test(rest)) return 'RDF';
+    return '';
+  }
+
+  function feedTitle(text, format) {
+    if (format === 'JSON') {
+      // The root title, not the first "title" in the file (that can be an item's).
+      try { return String(JSON.parse(text).title || '').trim(); } catch { return ''; }
+    }
+    const m = /<title[^>]*>\s*(?:<!\[CDATA\[)?([^<\]]{1,200})/i.exec(text);
+    return m ? m[1].trim() : '';
+  }
+
+  async function searchSite() {
+    const started = visit;
+    setStatus('searching the site...');
+    const home = `${location.origin}/`;
+    // url -> title; homepage links are listed only once they prove to be feeds.
+    const candidates = new Map([...found.values()].map((feed) => [feed.url, feed.title]));
+    const homepage = await request(home);
+    if (homepage) {
+      try {
+        const doc = new DOMParser().parseFromString(homepage.responseText, 'text/html');
+        for (const [url, title] of declaredFeeds(doc, homepage.finalUrl || home)) {
+          if (!candidates.has(url)) candidates.set(url, title || '');
+        }
+      } catch { /* Trusted Types pages refuse DOMParser; the probes below still run. */ }
+    }
+
+    const here = new URL('.', location.href).href;
+    for (const base of [home, here]) {
+      for (const path of PROBE_PATHS) {
+        const url = new URL(path, base).href;
+        if (!candidates.has(url)) candidates.set(url, '');
+      }
+    }
+
+    const queue = [...candidates.keys()];
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let url = queue.shift(); url; url = queue.shift()) {
+        const response = await request(url);
+        if (started !== visit) return;
+        const format = response ? sniff(response.responseText) : '';
+        if (!format) {
+          if (found.get(url)?.guess) {
+            found.delete(url);
+            rejected.add(url);
+          }
+          continue;
+        }
+        // The reader needs the address after redirects (http -> https, /feed -> /feed/).
+        const final = response.finalUrl || url;
+        const title = candidates.get(url) || feedTitle(response.responseText, format);
+        if (final !== url) found.delete(url);
+        add(final, title, format);
+      }
+    }));
+    if (started !== visit) return;
+    setStatus(found.size ? `${found.size} found` : 'nothing found');
   }
 
   // ---------- UI ----------
 
-  function label() {
-    return feeds.length ? `+ ${feeds.length} feed${feeds.length > 1 ? 's' : ''}` : '+ feed?';
+  function el(tag, style, text) {
+    const node = document.createElement(tag);
+    Object.assign(node.style, style);
+    if (text !== undefined) node.textContent = text;
+    return node;
   }
 
-  function flash(txt) {
-    if (!btn) return;
-    btn.textContent = txt;
-    clearTimeout(btn._t);
-    btn._t = setTimeout(() => (btn.textContent = label()), 2500);
+  const BUTTON = {
+    font: '600 13px system-ui, sans-serif', border: '0', borderRadius: '6px', padding: '6px 10px',
+    cursor: 'pointer', background: '#e8e8e8', color: '#111',
+  };
+
+  function action(text, onClick, primary) {
+    const node = el('button', primary ? { ...BUTTON, background: '#d6541a', color: '#fff' } : BUTTON, text);
+    node.type = 'button';
+    // isTrusted: a page script must not be able to press Copy or Add for the user.
+    node.addEventListener('click', (event) => {
+      if (event.isTrusted) onClick(node);
+    });
+    return node;
+  }
+
+  function mount() {
+    if (host) return;
+    // A shadow root keeps the page's CSS out.
+    host = el('div', { all: 'initial', position: 'fixed', zIndex: '2147483647', right: '12px', bottom: '12px' });
+    const root = host.attachShadow({ mode: 'closed' });
+    panel = el('div', {
+      display: 'none', width: 'min(360px, calc(100vw - 40px))', maxHeight: '60vh', overflow: 'auto',
+      marginBottom: '8px', padding: '10px', borderRadius: '10px', background: '#fff', color: '#111',
+      boxShadow: '0 4px 18px rgba(0,0,0,.35)', font: '13px system-ui, sans-serif',
+    });
+    button = action('', () => {
+      opened = !opened;
+      render();
+    }, true);
+    Object.assign(button.style, { display: 'block', marginLeft: 'auto', borderRadius: '999px', padding: '10px 14px' });
+    root.append(panel, button);
+    (document.body || document.documentElement).appendChild(host);
+  }
+
+  function row(feed) {
+    const box = el('div', { padding: '8px 0', borderTop: '1px solid #ddd' });
+    box.append(el('div', { fontWeight: '600' }, `${feed.format ? `[${feed.format}] ` : ''}${feed.title}`));
+    const link = el('a', { display: 'block', color: '#06c', wordBreak: 'break-all', margin: '2px 0 6px' }, feed.url);
+    link.href = feed.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const actions = el('div', { display: 'flex', gap: '6px' });
+    actions.append(action('Copy', (node) => {
+      GM_setClipboard(feed.url);
+      node.textContent = 'Copied';
+    }));
+    // The reader parses XML feeds only.
+    if (feed.format !== 'JSON') {
+      actions.append(action('Add to reader', () => {
+        const params = new URLSearchParams({ add: feed.url, title: feed.title });
+        window.open(`${READER}#${params}`, '_blank', 'noopener');
+      }, true));
+    }
+    box.append(link, actions);
+    return box;
+  }
+
+  function unmount() {
+    host?.remove();
+    host = null;
   }
 
   function render() {
-    const show = feeds.length > 0 || GM_getValue('always_show', false);
-    if (!show) { if (btn) btn.style.display = 'none'; return; }
-    if (!btn) {
-      btn = document.createElement('button');
-      Object.assign(btn.style, {
-        position: 'fixed', zIndex: 2147483647, right: '12px', bottom: '12px',
-        padding: '10px 14px', borderRadius: '999px', border: 'none',
-        font: '600 14px system-ui, sans-serif', color: '#fff', background: '#d6541a',
-        boxShadow: '0 2px 8px rgba(0,0,0,.35)', cursor: 'pointer', opacity: '.92',
-      });
-      btn.title = 'click = add, long press / right click = deep scan';
-      btn.addEventListener('click', onClick);
-      btn.addEventListener('contextmenu', (e) => { e.preventDefault(); deepScan(); });
-      let hold;
-      btn.addEventListener('touchstart', () => { hold = setTimeout(deepScan, 600); }, { passive: true });
-      btn.addEventListener('touchend', () => clearTimeout(hold));
-      (document.body || document.documentElement).appendChild(btn);
-    }
-    btn.style.display = '';
-    btn.textContent = label();
+    if (!found.size && !opened && !GM_getValue('always_show', false)) return unmount();
+    mount();
+    button.textContent = found.size ? `${found.size} feed${found.size > 1 ? 's' : ''}` : 'feed?';
+    panel.style.display = opened ? 'block' : 'none';
+    if (!opened) return;
+    const top = el('div', { display: 'flex', gap: '8px', alignItems: 'center', paddingBottom: '6px' });
+    top.append(action('Search this site', searchSite), el('span', { color: '#666' }, status));
+    panel.replaceChildren(top, ...[...found.values()].map(row));
   }
 
-  function onClick() {
-    if (!feeds.length) return deepScan();
-    if (feeds.length === 1) return addFeed(feeds[0]);
-    const i = prompt('Add which feed?\n' + feeds.map((f, n) => `${n + 1}. ${f.title}\n   ${f.url}`).join('\n'), '1');
-    const idx = parseInt(i, 10) - 1;
-    if (feeds[idx]) addFeed(feeds[idx]);
+  function setStatus(text) {
+    status = text;
+    render();
   }
 
-  // ---------- submit ----------
-
-  function addFeed(feed) {
-    const token = TOKEN();
-    return token ? dispatch(feed, token) : openIssue(feed);
+  function open() {
+    opened = true;
+    render();
   }
 
-  function openIssue(feed) {
-    const title = encodeURIComponent(`Add feed: ${feed.title}`);
-    const body = encodeURIComponent(`Feed: ${feed.url}\nSource: ${location.href}`);
-    window.open(`https://github.com/${REPO()}/issues/new?title=${title}&body=${body}`, '_blank');
-  }
+  // ---------- menu, boot, SPA navigation ----------
 
-  function dispatch(feed, token) {
-    flash('sending...');
-    GM_xmlhttpRequest({
-      method: 'POST',
-      url: `https://api.github.com/repos/${REPO()}/dispatches`,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-        'Content-Type': 'application/json',
-      },
-      data: JSON.stringify({
-        event_type: 'add-feed',
-        client_payload: { feed_url: feed.url, title: feed.title, source: location.href },
-      }),
-      onload: (r) => flash(r.status === 204 ? 'sent ok' : `err ${r.status}`),
-      onerror: () => flash('net err'),
-    });
-  }
-
-  // ---------- menu ----------
-
-  GM_registerMenuCommand('Scan this page for feeds', () => {
+  GM_registerMenuCommand('Search this site for feeds', () => {
+    open();
+    searchSite();
+  });
+  GM_registerMenuCommand('Show feeds of this page', () => {
     scan();
-    flash(feeds.length ? `found ${feeds.length}` : 'nothing in HTML');
-    if (!feeds.length) deepScan();
-  });
-  GM_registerMenuCommand('Add current URL as feed', () => addFeed({ url: location.href, title: document.title }));
-  GM_registerMenuCommand('Set GitHub token (optional)', () => {
-    const t = prompt('GitHub PAT (contents+actions scope). Blank = prefilled-issue mode:', TOKEN());
-    if (t !== null) GM_setValue('gh_token', t.trim());
-  });
-  GM_registerMenuCommand('Set target repo', () => {
-    const r = prompt('owner/repo:', REPO());
-    if (r) GM_setValue('repo', r.trim());
+    open();
   });
   GM_registerMenuCommand(`Always show button: ${GM_getValue('always_show', false) ? 'ON' : 'OFF'}`, () => {
     GM_setValue('always_show', !GM_getValue('always_show', false));
     render();
   });
 
-  // ---------- boot + SPA re-scan ----------
-
   scan();
 
   let last = location.href;
   setInterval(() => {
-    if (location.href !== last) { last = location.href; scan(); }
+    if (location.href === last) return;
+    last = location.href;
+    visit += 1;
+    found.clear();
+    rejected.clear();
+    status = '';
+    opened = false;
+    unmount();
+    scan();
   }, 1500);
 
-  const mo = new MutationObserver(() => {
-    if (mo._q) return;
-    mo._q = true;
-    setTimeout(() => { mo._q = false; if (!feeds.length) scan(); }, 1200);
-  });
-  mo.observe(document.documentElement, { childList: true, subtree: true });
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued || found.size) return;
+    queued = true;
+    setTimeout(() => {
+      queued = false;
+      scan();
+    }, 1200);
+  }).observe(document.documentElement, { childList: true, subtree: true });
 })();

@@ -46,7 +46,6 @@ class CheckoutScopeTests(unittest.TestCase):
         self.assertIn("git cat-file -e", scope)
         self.assertIn(".github/workflows/update-feeds.yml", scope)
         self.assertIn(".github/workflows/mega-linter.yml", scope)
-        self.assertIn(".github/workflows/add-feed.yml", scope)
         self.assertIn(".gitignore", scope)
         self.assertIn("README_zh.md", scope)
         self.assertNotIn('[ "$EVENT_NAME" = "push" ]', scope)

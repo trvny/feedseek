@@ -448,6 +448,8 @@ async function run(){
     SOURCES=[...new Set(ITEMS.map(i=>i.source))].sort();
     LOADED=feeds.length-nextFailed.length;
     FEEDS=feeds;
+    // The #add= offer can open Settings before the first load finishes.
+    if($('#settings').open) renderManage();
     if(FILTER && !linkedFeed && !SOURCES.includes(FILTER)) FILTER=null;
     render();
     restoreAnchor(anchor);
@@ -656,13 +658,15 @@ document.addEventListener('click',e=>{
   }
 });
 window.addEventListener?.('hashchange',()=>{
+  offerLinkedAdd();
   const next=readLinkedFeed();
   if(next===linkedFeed) return;
   linkedFeed=next; FILTER=null; visibleCount=PAGE_SIZE; render();
 });
 $('#refresh').onclick=()=>void run();
 $('#sourceSearch').oninput=filterSourceChips;
-$('#gear').onclick=()=>{
+function openSettings(){
+  proxyOffered=false;
   $('#proxy').value=cfg.proxy;
   $('#opml').value=cfg.opml;
   $('#showfavs').checked=cfg.favs;
@@ -673,8 +677,43 @@ $('#gear').onclick=()=>{
     : '';
   $('#clearImport').style.display=custom?'':'none';
   renderManage();
-  $('#settings').showModal();
-};
+  if(!$('#settings').open) $('#settings').showModal();
+}
+$('#gear').onclick=openSettings;
+
+// Feed Catcher hand-off: #add=<url>&title=<title> only fills the form. Any site
+// can link here, so nothing is stored until the user presses Add. The hash stays
+// until the offer is used or dismissed, so a reload shows it again.
+const DEFAULT_PROXY='https://feeds.bartek.lol/?url=';
+let proxyOffered=false;
+function forgetLinkedAdd(){
+  const url=new URL(location.href||document.baseURI);
+  const params=linkParams(url.hash);
+  if(!params.has('add')) return;
+  params.delete('add');
+  params.delete('title');
+  url.hash=params.toString();
+  history.replaceState(history.state,'',url.href);
+}
+// close fires late: a newer offer may have reopened the dialog by then.
+$('#settings').onclose=()=>{ if(!$('#settings').open) forgetLinkedAdd(); };
+function offerLinkedAdd(){
+  const url=new URL(location.href||document.baseURI);
+  const params=linkParams(url.hash);
+  const raw=params.get('add');
+  if(raw===null) return false;
+  // An https page cannot load http feeds, and the proxy refuses them too.
+  const feed=/^https?:\/\//i.test(raw)?safeHttpUrl(raw.replace(/^http:/i,'https:')):'';
+  if(!feed){ forgetLinkedAdd(); return true; }
+  openSettings();
+  $('#addTitle').value=(params.get('title')||'').slice(0,200);
+  $('#addUrl').value=feed;
+  proxyOffered=!cfg.proxy;
+  // Only suggested in the text: the field stays as it is, so Save changes nothing.
+  $('#importStatus').textContent='Check the URL, then press Add.'
+    +(proxyOffered?` Add also turns on the CORS proxy ${DEFAULT_PROXY}, which most sites need.`:'');
+  return true;
+}
 $('#importOpml').onclick=()=>$('#opmlFile').click();
 $('#opmlFile').onchange=async e=>{
   const file=e.target.files[0]; e.target.value='';
@@ -732,7 +771,18 @@ $('#addFeed').onclick=()=>{
   if(!raw) return;
   const u=safeHttpUrl(raw);
   if(!u){ $('#importStatus').textContent='Feed URL must be a valid http(s):// URL.'; return; }
-  if(FEEDS.some(f=>f.xmlUrl===u)){ $('#addTitle').value=''; $('#addUrl').value=''; return; }
+  forgetLinkedAdd();
+  if(FEEDS.some(f=>f.xmlUrl===u)){
+    proxyOffered=false;
+    $('#addTitle').value=''; $('#addUrl').value=''; $('#importStatus').textContent='Already subscribed.';
+    return;
+  }
+  if(proxyOffered){
+    proxyOffered=false;
+    cfg.proxy=window.FeedseekReaderUtils.migrateProxyPrefix($('#proxy').value.trim()||DEFAULT_PROXY);
+    $('#proxy').value=cfg.proxy;
+    saveCfg();
+  }
   overlay.removed=overlay.removed.filter(x=>x!==u);
   overlay.added=overlay.added.filter(a=>a.xmlUrl!==u);
   overlay.added.push({title:t||u,xmlUrl:u});
@@ -753,6 +803,7 @@ $('#save').onclick=()=>{
 };
 
 // ── init ──────────────────────────
+offerLinkedAdd();
 const startupPromise=(async()=>{
   const items=await window.FeedseekReaderCache.load();
   if(items.length){ ITEMS=items; hydrated=true; render(); }
