@@ -59,6 +59,14 @@ class OpenAIRequestedSourcesTests(unittest.TestCase):
                 "Plugins changelog", openai.PLUGINS_CHANGELOG_URL, {old}
             ), [])
 
+    def test_combined_chatgpt_codex_rss_is_included_once(self):
+        url = "https://learn.chatgpt.com/docs/changelog/rss.xml"
+        self.assertEqual(sum(feed_url == url for _, feed_url, _ in openai.RSS_SOURCES), 1)
+        self.assertNotIn(
+            "https://developers.openai.com/codex/changelog/rss.xml",
+            {feed_url for _, feed_url, _ in openai.RSS_SOURCES},
+        )
+
     def test_api_bots_native_rss_is_included_once(self):
         """Keep exactly one native API Bots source."""
         url = "https://developers.openai.com/api/docs/bots/rss.xml"
