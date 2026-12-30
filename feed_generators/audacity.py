@@ -6,6 +6,7 @@ Products page, so those two sources are scraped with small card parsers.
 """
 
 import argparse
+import re
 import sys
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urljoin
@@ -16,9 +17,18 @@ from utils import sanitize_xml
 
 FEED_NAME = "audacity"
 AUDACITY_BLOG_URL = "https://www.audacityteam.org/blog/"
+AUDACITY_CHANGELOG_URL = "https://www.audacityteam.org/changelog/"
 AUDACITY_FORUM_URL = "https://forum.audacityteam.org/latest.rss"
 MUSEHUB_BLOG_URL = "https://blog.musehub.com/feed/"
 MUSEHUB_PRODUCTS_URL = "https://www.musehub.com/pl-pl/new-products"
+
+_CHANGELOG_PATH = re.compile(r"^/changelog/\d+\.\d+\.\d+/?$")
+# Release cards render as "4.0.2 Current 2 Nov 2026" — version plus date.
+_CHANGELOG_DATE_RE = re.compile(
+    r"(\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
+    r"Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})",
+    re.IGNORECASE,
+)
 
 SOURCES = [
     ("Audacity Forum", AUDACITY_FORUM_URL, 60),
@@ -74,6 +84,41 @@ def scrape_audacity_blog(known_links: set[str]) -> list[dict]:
     return entries
 
 
+def scrape_audacity_changelog(known_links: set[str]) -> list[dict]:
+    """Release list from the changelog index: /changelog/<version>/ cards with
+    the release date in the card text."""
+    html = get_html(AUDACITY_CHANGELOG_URL)
+    if not html:
+        return []
+    soup = BeautifulSoup(html, "html.parser")
+    entries = []
+    seen = set()
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"].split("?", 1)[0].split("#", 1)[0]
+        if not _CHANGELOG_PATH.match(href):
+            continue
+        link = urljoin(AUDACITY_CHANGELOG_URL, href)
+        if link in known_links or link in seen:
+            continue
+        text = re.sub(r"\s+", " ", anchor.get_text(" ", strip=True))
+        version = href.strip("/").split("/")[-1]
+        m = _CHANGELOG_DATE_RE.search(text)
+        date = parse_date(m.group(1)) if m else None
+        if date is None:
+            continue
+        seen.add(link)
+        entries.append(
+            {
+                "title": sanitize_xml(f"Audacity {version}"),
+                "link": link,
+                "date": date,
+                "description": sanitize_xml(f"Audacity {version} release"),
+                "source": "Audacity Changelog",
+            }
+        )
+    return entries
+
+
 def scrape_musehub_products(known_links: set[str]) -> list[dict]:
     """Turn MuseHub's ordered New Products cards into first-seen entries."""
     html = get_html(MUSEHUB_PRODUCTS_URL)
@@ -121,7 +166,11 @@ def main(full=False):
         blog_url=AUDACITY_BLOG_URL,
         author="Audacity / MuseHub",
         sources=SOURCES,
-        extra_scrapers=[scrape_audacity_blog, scrape_musehub_products],
+        extra_scrapers=[
+            scrape_audacity_blog,
+            scrape_audacity_changelog,
+            scrape_musehub_products,
+        ],
         max_entries=240,
         per_source_cap=60,
         full=full,
