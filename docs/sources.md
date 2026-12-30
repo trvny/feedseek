@@ -179,12 +179,12 @@ Upstream source links for each generated feed. Source lists come from the genera
 - ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) OpenAI Developers — <https://developers.openai.com/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) OpenAI API Bots — <https://developers.openai.com/api/docs/bots/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=alignment.openai.com&sz=16) OpenAI Alignment — <https://alignment.openai.com/rss.xml>
-- ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) OpenAI Codex — <https://developers.openai.com/codex/changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) API changelog — <https://developers.openai.com/api/docs/changelog>
 - ![](https://www.google.com/s2/favicons?domain=help.openai.com&sz=16) Chatgpt help — <https://help.openai.com/en/articles/6825453-chatgpt-release-notes>
 - ![](https://www.google.com/s2/favicons?domain=deploymentsafety.openai.com&sz=16) Deployment safety — <https://deploymentsafety.openai.com/>
 - ![](https://www.google.com/s2/favicons?domain=developers.openai.com&sz=16) Developer blog — <https://developers.openai.com/blog>
 - ![](https://www.google.com/s2/favicons?domain=learn.chatgpt.com&sz=16) ChatGPT changelog — <https://learn.chatgpt.com/docs/changelog>
+- ![](https://www.google.com/s2/favicons?domain=learn.chatgpt.com&sz=16) OpenAI Codex — <https://learn.chatgpt.com/docs/changelog/rss.xml>
 - ![](https://www.google.com/s2/favicons?domain=learn.chatgpt.com&sz=16) Chatgpt whats new — <https://learn.chatgpt.com/docs/whats-new>
 
 ### ![](https://www.google.com/s2/favicons?domain=www.anthropic.com&sz=16) Anthropic
