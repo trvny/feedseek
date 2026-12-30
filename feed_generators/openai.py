@@ -17,6 +17,7 @@ Aggregates OpenAI's product/update sources into one **Atom** feed written to
     - Misalignment reports   https://alignment.openai.com/misalignment-reports/  (HTML)
     - Deployment Safety      https://deploymentsafety.openai.com/                (HTML)
     - OpenAI Status          https://status.openai.com/feed.atom                 (native Atom)
+    - ChatGPT & Codex RSS    https://learn.chatgpt.com/docs/changelog/rss.xml     (native RSS)
     - Codex changelog        https://developers.openai.com/codex/changelog      (HTML)
     - Plugins changelog      https://developers.openai.com/plugins/changelog (HTML)
     - ChatGPT changelog      https://learn.chatgpt.com/docs/changelog           (HTML)
@@ -103,7 +104,8 @@ RSS_SOURCES = [
     ("OpenAI Developers", "https://developers.openai.com/rss.xml", None),
     ("OpenAI API Bots", "https://developers.openai.com/api/docs/bots/rss.xml", None),
     ("OpenAI Alignment", urljoin(ALIGNMENT_URL, "rss.xml"), 80),
-    ("OpenAI Codex", "https://developers.openai.com/codex/changelog/rss.xml", None),
+    # Old Codex RSS redirects here; fetch the combined ChatGPT & Codex feed once.
+    ("OpenAI Codex", "https://learn.chatgpt.com/docs/changelog/rss.xml", None),
 ]
 
 # (label, atom_url, per-run intake cap or None)
