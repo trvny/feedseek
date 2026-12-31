@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-126 Model Feeds.
+127 Model Feeds.
 
 ## Access
 
@@ -25,6 +25,7 @@
 | `aibridge` | AI-bridge | [JSON](https://rss.bartek.lol/aibridge.json) |
 | `alibaba` | Alibaba | [JSON](https://rss.bartek.lol/alibaba.json) |
 | `anthropic` | Anthropic | [JSON](https://rss.bartek.lol/anthropic.json) |
+| `apa` | APA — American Psychological Association | [JSON](https://rss.bartek.lol/apa.json) |
 | `apis` | APIs | [JSON](https://rss.bartek.lol/apis.json) |
 | `apple` | Apple | [JSON](https://rss.bartek.lol/apple.json) |
 | `arxiv` | arXiv | [JSON](https://rss.bartek.lol/arxiv.json) |
