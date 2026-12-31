@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-127 Model Feeds.
+128 Model Feeds.
 
 ## Access
 
@@ -42,6 +42,7 @@
 | `claude` | Claude | [JSON](https://rss.bartek.lol/claude.json) |
 | `cloud` | Cloud | [JSON](https://rss.bartek.lol/cloud.json) |
 | `cloudflare` | Cloudflare | [JSON](https://rss.bartek.lol/cloudflare.json) |
+| `critic` | Critic — reviews & entertainment news | [JSON](https://rss.bartek.lol/critic.json) |
 | `czworka` | PR4 Czwórka | [JSON](https://rss.bartek.lol/czworka.json) |
 | `daily_digest` | Daily Digest | [JSON](https://rss.bartek.lol/daily_digest.json) |
 | `daily_quote` | Daily Quote | [JSON](https://rss.bartek.lol/daily_quote.json) |
