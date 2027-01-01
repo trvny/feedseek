@@ -1,0 +1,41 @@
+:root {
+  /* The Reader's own colours, so the two views look like one. */
+  color-scheme: dark;
+  --bg: #0f0e0d;
+  --card: #1a1817;
+  --line: #2a2725;
+  --fg: #ece8e3;
+  --accent: #d6541a;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--fg); }
+
+nav { display: flex; border-bottom: 1px solid var(--line); }
+nav button {
+  flex: 1; padding: 9px; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+nav button[aria-selected="true"] { border-bottom-color: var(--accent); }
+
+section { flex: 1; min-height: 0; overflow: auto; }
+section[hidden] { display: none; }
+#reader { display: flex; overflow: hidden; }
+#reader[hidden] { display: none; }
+#reader iframe { flex: 1; border: 0; }
+
+.toolbar { display: flex; gap: 8px; align-items: center; padding: 10px; }
+#status { opacity: .7; }
+ul { list-style: none; margin: 0; padding: 0 10px 10px; }
+li { padding: 10px 0; border-top: 1px solid var(--line); }
+li strong { display: block; }
+li a { display: block; margin: 2px 0 7px; word-break: break-all; color: var(--accent); }
+.actions { display: flex; gap: 6px; }
+
+button {
+  padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--card); color: var(--fg); font: inherit; cursor: pointer;
+}
+button:disabled { cursor: default; opacity: .5; }
+button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }

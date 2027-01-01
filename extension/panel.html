@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feeds and Reader</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <nav role="tablist" aria-label="Views">
+    <button type="button" role="tab" id="tab-page" aria-controls="page" aria-selected="true">This page</button>
+    <button type="button" role="tab" id="tab-reader" aria-controls="reader" aria-selected="false">Reader</button>
+  </nav>
+  <section id="page" role="tabpanel" aria-labelledby="tab-page">
+    <div class="toolbar">
+      <button type="button" id="search" disabled>Search this site</button>
+      <span id="status" role="status"></span>
+    </div>
+    <ul id="feeds"></ul>
+  </section>
+  <section id="reader" role="tabpanel" aria-labelledby="tab-reader" hidden></section>
+  <script src="detect.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>
