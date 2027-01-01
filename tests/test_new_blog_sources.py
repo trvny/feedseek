@@ -25,7 +25,7 @@ class NewSourcesTests(unittest.TestCase):
         self.assertTrue(callable(src["category"]))
         self.assertEqual(src["category"]("https://webmcp.com/blog/x"), "webmcp")
 
-    def test_google_has_new_chrome_webmcp_and_webdev_sources(self):
+    def test_google_has_new_chrome_and_webmcp_sources(self):
         by_key = {s.key: s for s in google.SOURCES}
         self.assertEqual(
             by_key["chrome-blog"].url, "https://developer.chrome.com/blog/feed.xml"
@@ -37,7 +37,8 @@ class NewSourcesTests(unittest.TestCase):
         self.assertEqual(
             by_key["chromium-google"].url, "https://blog.google/chromium/rss/"
         )
-        self.assertEqual(by_key["webdev"].url, "https://web.dev/blog/feed.xml")
+        # web.dev is owned by development.py; one registered owner per source URL.
+        self.assertNotIn("webdev", by_key)
 
 
 if __name__ == "__main__":
