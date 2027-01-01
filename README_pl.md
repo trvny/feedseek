@@ -64,19 +64,19 @@ Androidowy czytnik/player tych feedów to osobny projekt: **[travnie/kanarek](ht
 ## 📰 Mininewsy
 
 <!--README_FEED:START-->
-- [Eli Manning and Frank Gore miss out on final list for Pro Football Hall of Fame Class of 2027](https://sports.yahoo.com/nfl/article/eli-manning-and-frank-gore-miss-out-on-final-list-for-pro-football-hall-of-fame-class-of-2027-234310416.html)
-- [Kentucky Wildcats receive tough blow in Kenny Minchey’s transfer portal decision](https://sports.yahoo.com/college-football/articles/kentucky-wildcats-receive-tough-blow-234204942.html)
-- [🚨 Deal agreed: Edwin Cardona set to leave Atlético Nacional](https://sports.yahoo.com/soccer/articles/deal-agreed-edwin-cardona-set-234100854.html)
-- [George Gervin's ‘Iceman' trademark battle with Chicago Bears QB Caleb Williams takes another twist](https://sports.yahoo.com/sports-business/articles/george-gervins-iceman-trademark-battle-234057592.html)
-- [How Anthony Davis trade puts one more obstacle on Spurs' redemption tour](https://sports.yahoo.com/nba/articles/anthony-davis-trade-puts-one-233955867.html)
-- [Notre Dame vs Iowa Cotton Bowl Prediction: College Football Playoff](https://sports.yahoo.com/college-football/articles/notre-dame-vs-iowa-cotton-233951011.html)
+- [EPA chief Lee Zeldin named acting U.S. ambassador to U.N.](https://www.cbsnews.com/news/lee-zeldin-acting-us-ambassador-un-replacing-mike-waltz/)
+- [Trump raises U.S. tariffs on Canadian cars and auto parts to 35%](https://www.cbsnews.com/news/trump-canada-auto-steel-tariffs-jan-1/)
+- [This week on "Sunday Morning" \(Jan. 3\)](https://www.cbsnews.com/news/this-week-on-sunday-morning-jan-3-2027/)
+- [New Year's celebrations ring in 2027 around the world. See the photos.](https://www.cbsnews.com/news/new-years-eve-2027-world-celebrations-photos/)
+- [Where to watch Rose Parade 2027: Start time, TV channel, live stream, performers and more for New Year's Day event](https://www.sportingnews.com/us/tsn/news/rose-parade-2027-start-time-channel-live-stream-watch-new-years/73f8227d537fd0e0d5b772f1)
+- [World Juniors schedule 2027: Full dates, times, scores, TV channel, live streams to watch every IIHF hockey game](https://www.sportingnews.com/us/nhl/news/world-juniors-schedule-2027-dates-times-scores-channel-streams-watch/78a28a2922c99be6dfd7ed40)
 <!--README_FEED:END-->
 
 ## 💬 Cytat z szuflady
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝“Software is like entropy: It is difficult to grasp, weighs nothing, and obeys the Second Law of Thermodynamics; i.e., it always increases.”— Norman Augustine❞</i>
+<i>❝What good can come from meeting death with tears? If a man Is sorry for himself, he doubles death. — Euripides❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
