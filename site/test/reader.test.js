@@ -123,6 +123,28 @@ test("#add= fills the form, stores nothing until Add, and turns the proxy on wit
   assert.equal(JSON.parse(storage.get("fs:cfg")).proxy, "https://feeds.bartek.lol/?url=");
 });
 
+test("adding a feed keeps what another open Reader saved meanwhile", async () => {
+  const { feeds, entries } = fixture([1]);
+  const { nodes, storage, context } = await makeReader(feeds, entries);
+  const other = { title: "Elsewhere", xmlUrl: "https://elsewhere.test/feed.xml" };
+  storage.set("fs:overlay", JSON.stringify({ removed: [], added: [other] }));
+  const mine = "https://mine.test/feed.xml";
+  entries.set(mine, []);
+  context.document.querySelector("#addUrl").value = mine;
+  nodes.get("#addFeed").onclick();
+  assert.deepEqual(JSON.parse(storage.get("fs:overlay")).added.map((feed) => feed.xmlUrl), [other.xmlUrl, mine]);
+});
+
+test("a feed added under its old address can be removed again at once", async () => {
+  const { feeds, entries } = fixture([1]);
+  const { nodes, storage, context } = await makeReader(feeds, entries);
+  entries.set("https://reader.test/example.xml", []);
+  context.document.querySelector("#addUrl").value = "https://reader.test/feed_example.xml";
+  nodes.get("#addFeed").onclick();
+  nodes.get("#manageList").onclick({ target: { closest: () => ({ dataset: { index: "1" } }) } });
+  assert.deepEqual(JSON.parse(storage.get("fs:overlay")).added, []);
+});
+
 test("closing the #add= offer drops the hash and stores nothing", async () => {
   const { feeds, entries } = fixture([1]);
   const hash = `#${new URLSearchParams({ add: "https://other.test/feed.xml" })}`;

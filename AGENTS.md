@@ -4,6 +4,7 @@
 - `feeds.yaml`: source registry.
 - `feeds/`: generated output, untracked; published on Pages only, restored from there before generation (`tools/restore_published_feeds.py`). `cache/`: local generated state restored from R2, untracked.
 - `site/`: static site and reader.
+- `extension/`: Edge/Chrome sidebar extension (feed detection, framed Reader); no build step.
 - `feeds-proxy/`: supporting Cloudflare Worker; stays in this repo.
 - `plugins/feedseek/`: installable plugin and canonical discovery skill. Edit `plugin.json`/`mcp.json` only; host adapters from `tools/sync_feedseek_plugin.py --write`.
 
