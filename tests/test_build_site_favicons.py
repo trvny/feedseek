@@ -31,6 +31,12 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertIn("Add to favorites on Google", rendered)
         self.assertNotIn("news.google.com/swg/", rendered)
 
+    def test_agent_script_is_on_the_directory_page_only(self):
+        rendered = build_site.build_index([], "https://trvny.github.io/feedseek/")
+        self.assertEqual(rendered.count("cdn.nekuda.ai/v1/nekuda/snippet.js"), 1)
+        reader = (MODULE_PATH.parent / "reader.html").read_text(encoding="utf-8")
+        self.assertNotIn("nekuda", reader)
+
     def test_atom_icon_and_logo_are_read(self):
         feed = self._parse(
             """<?xml version="1.0"?>
