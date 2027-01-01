@@ -89,6 +89,18 @@ test("a linked feed file is found whatever its query says", () => {
   assert.deepEqual(plain(feeds.map((feed) => feed.url)), ["https://example.com/static/feed.xml?hl=pl"]);
 });
 
+test("an address guess does not override the declared format", () => {
+  const doc = page({
+    links: [{ type: "application/feed+json", href: "https://example.com/rss" }],
+    anchors: [
+      { href: "https://example.com/rss", textContent: "RSS" },
+      { href: "https://example.com/feed.json#latest", textContent: "JSON" },
+    ],
+  });
+  const feeds = catcher.pageFeeds(doc, new URL("https://example.com/"));
+  assert.deepEqual(plain(feeds.map((feed) => feed.format)), ["JSON", "JSON"]);
+});
+
 test("sniff reads past prologues and rejects look-alikes", () => {
   assert.equal(catcher.sniff('<?xml version="1.0"?><!-- x --><rss version="2.0">'), "RSS");
   assert.equal(catcher.sniff('<feed xmlns="http://www.w3.org/2005/Atom">'), "Atom");

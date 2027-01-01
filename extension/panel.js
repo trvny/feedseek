@@ -124,6 +124,7 @@
     fromPage = [];
     searched = new Map();
     rejected.clear();
+    moved.clear();
     const [active] = await chrome.tabs.query({ active: true, windowId });
     if (started !== visit) return;
     tab = active || null;

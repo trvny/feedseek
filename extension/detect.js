@@ -121,7 +121,8 @@
     if (!isWeb(url)) return;
     const old = found.get(url);
     if (old) {
-      if (format) old.format = format;
+      // A guess from the address never overrides a format the page or a search stated.
+      if (format && (!guess || !old.format)) old.format = format;
       if (!guess) old.guess = false;
       return;
     }
@@ -139,7 +140,7 @@
       // The query is not part of the file name: feed.xml?hl=pl is still feed.xml.
       const path = href.split(/[?#]/)[0];
       if (!/(\/feed\/?$|\/rss\/?$|\.rss$|\.atom$|\.rdf$|(feed|rss|atom|index)\.xml$|feed\.json$)/i.test(path)) continue;
-      addFeed(found, [href, a.textContent, formatFromUrl(href)], doc.title, true);
+      addFeed(found, [href, a.textContent, formatFromUrl(path)], doc.title, true);
     }
     return [...found.values()];
   }
