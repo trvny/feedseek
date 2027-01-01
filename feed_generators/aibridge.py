@@ -577,8 +577,9 @@ def scrape_deepseek_news(known_links):
         card_text = re.sub(r"\s+", " ", card.get_text(" ", strip=True))
         dm = _DEEPSEEK_NEWS_CARD_DATE.search(card_text)
         title = card_text
-        if dm and dm.start() > 4:
-            title = card_text[: dm.start()]
+        if dm:
+            # Card layout: "News <Month D, YYYY> <title>"
+            title = card_text[dm.end():]
         title = re.sub(r"^News\s+", "", title).strip(" :")
         if len(title) < 6:
             title = href.rstrip("/").split("/")[-1].replace("-", " ").strip().title()
