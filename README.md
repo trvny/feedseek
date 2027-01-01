@@ -137,7 +137,7 @@ Inspired by [Olshansk/rss-feeds](https://github.com/Olshansk/rss-feeds) & [rss-b
 | <img src="https://www.google.com/s2/favicons?domain=oracle.com&sz=32" width="16" height="16" align="absmiddle" alt=""> [Oracle](https://blogs.oracle.com/) | [oracle.xml](https://trvny.github.io/feedseek/oracle.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=mozilla.org&sz=32" width="16" height="16" align="absmiddle" alt=""> [Mozilla](https://blog.mozilla.org/) | [mozilla.xml](https://trvny.github.io/feedseek/mozilla.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=aws.amazon.com&sz=32" width="16" height="16" align="absmiddle" alt=""> [AWS](https://aws.amazon.com/blogs/) | [aws.xml](https://trvny.github.io/feedseek/aws.xml) |
-| <img src="https://icons.duckduckgo.com/ip3/aws.amazon.com.ico&sz=32"> [Cloud](https://european.cloud/) | [cloud.xml](https://trvny.github.io/feedseek/cloud.xml) |
+| <img src="https://www.google.com/s2/favicons?domain=european.cloud&sz=32" width="16" height="16" align="absmiddle" alt=""> [Cloud](https://european.cloud/) | [cloud.xml](https://trvny.github.io/feedseek/cloud.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=cloudflare.com&sz=32" width="16" height="16" align="absmiddle" alt=""> [Cloudflare (log/community/research)](https://blog.cloudflare.com/) | [cloudflare.xml](https://trvny.github.io/feedseek/cloudflare.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=docker.com&sz=32" width="16" height="16" align="absmiddle" alt=""> [Docker](https://www.docker.com/blog/) | [docker.xml](https://trvny.github.io/feedseek/docker.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=gitlab.com&sz=32" width="16" height="16" align="absmiddle" alt=""> [GitLab](https://about.gitlab.com/) | [gitlab.xml](https://trvny.github.io/feedseek/gitlab.xml) |
@@ -171,7 +171,7 @@ Inspired by [Olshansk/rss-feeds](https://github.com/Olshansk/rss-feeds) & [rss-b
 | <img src="https://www.google.com/s2/favicons?domain=esa.int&sz=32" width="16" height="16" align="absmiddle" alt=""> [ESA](https://www.esa.int/) | [esa.xml](https://trvny.github.io/feedseek/esa.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=news.mit.edu&sz=32" width="16" height="16" align="absmiddle" alt=""> [MIT News](https://news.mit.edu/) | [mit.xml](https://trvny.github.io/feedseek/mit.xml) |
 | <img src="https://www.google.com/s2/favicons?domain=1337x.to&sz=32" width="16" height="16" align="absmiddle" alt=""> [1337x Trending[OFF]](https://1337x.to/trending) | `1337x.xml` — disabled, not published |
-| [TorrentClaw](https://torrentclaw.com/) | [torrentclaw.xml](https://trvny.github.io/feedseek/torrentclaw.xml) |
+| <img src="https://www.google.com/s2/favicons?domain=torrentclaw.com&sz=32" width="16" height="16" align="absmiddle" alt=""> [TorrentClaw](https://torrentclaw.com/) | [torrentclaw.xml](https://trvny.github.io/feedseek/torrentclaw.xml) |
 | <img src="https://icons.duckduckgo.com/ip3/rutracker.org.ico" width="16" height="16" align="absmiddle" alt=""> [RuTracker](https://rutracker.org/) | [rutracker.xml](https://trvny.github.io/feedseek/rutracker.xml) |
 
 ## Documentation
