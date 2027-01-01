@@ -22,6 +22,18 @@ class SteamFeedTests(unittest.TestCase):
             "https://steamcommunity.com/games/SteamWorkshop/rss",
         )
 
+    def test_steam_news_app_and_groups_present(self):
+        urls = [url for _, url, _ in steam.SOURCES]
+        self.assertIn(
+            "https://store.steampowered.com/feeds/news/app/593110/?cc=PL&l=polish",
+            urls,
+        )
+        for gid in ("45479024", "39049601", "4145017"):
+            self.assertIn(
+                f"https://store.steampowered.com/feeds/news/group/{gid}/?cc=PL&l=polish",
+                urls,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

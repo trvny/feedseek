@@ -56,6 +56,7 @@ SOURCES = [
     # Groups
     ("Steam Promotions", _group("39049601"), 20),
     ("PC Gamer", _group("1850"), 20),
+    ("Steam Deck", _group("45479024"), 20),
     ("Steam Workshop", "https://steamcommunity.com/games/SteamWorkshop/rss", 20),
     ("Steamworks Development", _group("4145017"), 20),
     ("GRYOnline.pl", _group("6911258"), 20),
