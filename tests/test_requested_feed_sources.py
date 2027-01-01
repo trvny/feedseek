@@ -421,6 +421,16 @@ class RequestedFeedSourcesTests(unittest.TestCase):
             entries[0]["description"], "Agent templates: Released templates for v1beta."
         )
 
+    def test_development_includes_webassembly_feed(self):
+        urls = {source[1] for source in development.SOURCES}
+        self.assertIn("https://webassembly.org/feed.xml", urls)
+
+    def test_microsoft_includes_devblogs_bing_and_api_changelog(self):
+        urls = {source[1] for source in microsoft.SOURCES}
+        self.assertIn("https://devblogs.microsoft.com/feed", urls)
+        self.assertIn("https://blogs.bing.com/feed/", urls)
+        self.assertIn("https://developer.microsoft.com/api/changelog/rss", urls)
+
 
 
 if __name__ == "__main__":
