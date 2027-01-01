@@ -770,8 +770,9 @@ $('#manageList').onclick=e=>{
 $('#addFeed').onclick=()=>{
   const t=$('#addTitle').value.trim(), raw=$('#addUrl').value.trim();
   if(!raw) return;
-  const u=safeHttpUrl(raw);
-  if(!u){ $('#importStatus').textContent='Feed URL must be a valid http(s):// URL.'; return; }
+  const safe=safeHttpUrl(raw);
+  if(!safe){ $('#importStatus').textContent='Feed URL must be a valid http(s):// URL.'; return; }
+  const u=canonicalFeed(safe); // as loadOverlay() will store it
   forgetLinkedAdd();
   if(FEEDS.some(f=>f.xmlUrl===u)){
     proxyOffered=false;

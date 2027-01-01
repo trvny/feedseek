@@ -2,11 +2,18 @@
 /* global chrome */
 (() => {
   'use strict';
+  // The panel can inject this file before the manifest does, and an update leaves a cut-off copy
+  // behind: only the newest one keeps running.
+  try {
+    globalThis.feedCatcherStop?.();
+  } catch {
+    // A cut-off copy cannot reach the extension API any more; its page listeners are gone already.
+  }
   const scan = () => globalThis.FeedCatcher.pageFeeds(document, new URL(location.href));
   let last = '';
   let address = location.href;
   let tries = 0;
-  let queued = false;
+  let timer = 0;
 
   /** Tells the worker and an open panel when the set of feeds changed. */
   function report(force = false) {
@@ -19,31 +26,44 @@
     chrome.runtime.sendMessage({ type: 'count', count: feeds.length }).catch(() => undefined);
   }
 
-  chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+  /** Answers the panel and the worker. */
+  function onMessage(message, _sender, reply) {
     if (message?.type === 'list') reply({ feeds: scan() });
     else if (message?.type === 'rescan') report(true);
-  });
+  }
 
-  // A page restored from the back/forward cache lost its badge but not this script.
-  addEventListener('pageshow', (event) => {
+  /** A page restored from the back/forward cache lost its badge but not this script. */
+  function onPageShow(event) {
     if (event.persisted) report(true);
-  });
-
-  report(true);
+  }
 
   // Late <link> tags and single-page navigations. Each scan of one address waits twice as long
   // as the one before, up to 30 s, so a busy page costs little.
-  new MutationObserver(() => {
+  const observer = new MutationObserver(() => {
     if (location.href !== address) {
       address = location.href;
       tries = 0;
     }
-    if (queued) return;
-    queued = true;
-    setTimeout(() => {
-      queued = false;
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = 0;
       report();
     }, Math.min(1200 * 2 ** tries, 30000));
     tries += 1;
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  });
+
+  globalThis.feedCatcherStop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    removeEventListener('pageshow', onPageShow);
+    chrome.runtime.onMessage.removeListener(onMessage);
+  };
+
+  chrome.runtime.onMessage.addListener(onMessage);
+  addEventListener('pageshow', onPageShow);
+  report(true);
+  // A feed <link> can also be filled in or swapped in place.
+  observer.observe(document.documentElement, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'rel', 'type'],
+  });
 })();

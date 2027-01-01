@@ -23,8 +23,9 @@
 
   const isWeb = (url) => /^https?:\/\//i.test(url || '');
 
-  const GITHUB_SECTIONS = ('about apps codespaces collections discussions explore features issues login '
-    + 'marketplace new notifications orgs pricing pulls search settings sponsors topics trending users').split(' ');
+  const GITHUB_SECTIONS = ('about advisories apps codespaces collections dashboard discussions explore features '
+    + 'issues login marketplace new notifications organizations orgs pricing pulls search settings sponsors topics '
+    + 'trending users watching').split(' ');
 
   const PRIVATE_HOST = new RegExp([
     '^localhost$', '\\.(localhost|local|internal|lan|home\\.arpa)$',
@@ -135,7 +136,9 @@
     for (const feed of hostFeeds(doc, page)) addFeed(found, feed, doc.title);
     for (const a of doc.querySelectorAll('a[href]')) {
       const href = String(a.href);
-      if (!/(\/feed\/?$|\/rss\/?$|\.rss$|\.atom$|\.rdf$|(feed|rss|atom|index)\.xml$|feed\.json$)/i.test(href)) continue;
+      // The query is not part of the file name: feed.xml?hl=pl is still feed.xml.
+      const path = href.split(/[?#]/)[0];
+      if (!/(\/feed\/?$|\/rss\/?$|\.rss$|\.atom$|\.rdf$|(feed|rss|atom|index)\.xml$|feed\.json$)/i.test(path)) continue;
       addFeed(found, [href, a.textContent, formatFromUrl(href)], doc.title, true);
     }
     return [...found.values()];

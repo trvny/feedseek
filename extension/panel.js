@@ -80,10 +80,16 @@
 
   /** The page's feeds and the search's, without proven misses and with redirects resolved. */
   function listed() {
+    const known = new Map();
+    for (const feed of fromPage) {
+      if (!rejected.has(feed.url)) known.set(feed.url, feed);
+    }
+    // What a search has read beats what the page only hints at.
+    for (const feed of searched.values()) known.set(feed.url, feed);
     const feeds = new Map();
-    for (const feed of [...fromPage, ...searched.values()]) {
-      const shown = moved.get(feed.url) || (rejected.has(feed.url) ? null : feed);
-      if (shown && isWeb(shown.url) && !feeds.has(shown.url)) feeds.set(shown.url, shown);
+    for (const feed of known.values()) {
+      const shown = moved.get(feed.url) || feed;
+      if (isWeb(shown.url) && !feeds.has(shown.url)) feeds.set(shown.url, shown);
     }
     return [...feeds.values()];
   }
@@ -117,6 +123,7 @@
     tab = null;
     fromPage = [];
     searched = new Map();
+    rejected.clear();
     const [active] = await chrome.tabs.query({ active: true, windowId });
     if (started !== visit) return;
     tab = active || null;

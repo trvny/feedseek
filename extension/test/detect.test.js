@@ -80,6 +80,15 @@ test("GitHub sections are not mistaken for repositories", () => {
   assert.equal(feeds("/owner/repo"), 2);
 });
 
+test("a linked feed file is found whatever its query says", () => {
+  const anchors = [
+    { href: "https://example.com/static/feed.xml?hl=pl", textContent: "RSS" },
+    { href: "https://example.com/search?q=/feed", textContent: "no" },
+  ];
+  const feeds = catcher.pageFeeds(page({ anchors }), new URL("https://example.com/"));
+  assert.deepEqual(plain(feeds.map((feed) => feed.url)), ["https://example.com/static/feed.xml?hl=pl"]);
+});
+
 test("sniff reads past prologues and rejects look-alikes", () => {
   assert.equal(catcher.sniff('<?xml version="1.0"?><!-- x --><rss version="2.0">'), "RSS");
   assert.equal(catcher.sniff('<feed xmlns="http://www.w3.org/2005/Atom">'), "Atom");
