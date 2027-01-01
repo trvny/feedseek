@@ -38,7 +38,7 @@ class NewSourcesTests(unittest.TestCase):
             by_key["chromium-google"].url, "https://blog.google/chromium/rss/"
         )
         # web.dev is owned by development.py; one registered owner per source URL.
-        self.assertNotIn("webdev", by_key)
+        self.assertNotIn("https://web.dev/blog/feed.xml", [s.url for s in google.SOURCES])
 
 
 if __name__ == "__main__":
