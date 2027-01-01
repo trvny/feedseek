@@ -181,7 +181,6 @@ SOURCES: list[Source] = [
     Source("chrome-webmcp", "Chrome WebMCP Updates", "https://developer.chrome.com/docs/ai/webmcp/updates/feed.xml"),
     Source("chromium", "Chromium Blog", "https://blog.chromium.org/atom.xml"),
     Source("chromium-google", "Chromium Blog (blog.google)", "https://blog.google/chromium/rss/"),
-    Source("webdev", "web.dev Blog", "https://web.dev/blog/feed.xml"),
     Source("firebase", "Firebase", "https://firebase.blog/rss.xml"),
     Source("search-central", "Search Central", "https://feeds.feedburner.com/blogspot/amDG"),
     Source("search-docs", "Search Central Docs", "https://developers.google.com/search/updates/search_docs_updates.rss"),
