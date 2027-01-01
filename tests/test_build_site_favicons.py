@@ -32,14 +32,14 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertNotIn("news.google.com/swg/", rendered)
 
     def test_agent_script_is_on_the_directory_page_only(self):
-        """One live script element in the head, loaded async."""
+        """One live script element in the head, deferred so local tools register first."""
         rendered = build_site.build_index([], "https://trvny.github.io/feedseek/")
         head = re.sub(r"<!--.*?-->", "", rendered.split("</head>")[0], flags=re.S)
         tags = re.findall(r"<script\b[^>]*cdn\.nekuda\.ai[^>]*>", head)
         self.assertEqual(len(tags), 1)
-        for part in ('data-domain="dom-8g5340bqbsha"', 'data-api="https://api.nekuda.ai"', " async"):
+        for part in ('data-domain="dom-8g5340bqbsha"', 'data-api="https://api.nekuda.ai"', " defer"):
             self.assertIn(part, tags[0])
-        reader = (MODULE_PATH.parent / "reader.html").read_text(encoding="utf-8")
+        reader = build_site.build_reader_html("https://trvny.github.io/feedseek/")
         self.assertNotIn("nekuda", reader)
 
     def test_atom_icon_and_logo_are_read(self):
