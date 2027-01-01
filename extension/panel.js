@@ -12,8 +12,10 @@
 
   let windowId = null;
   let tab = null;
-  let found = new Map(); // url -> { url, title, format, guess }
+  let fromPage = []; // what the content script reports now: { url, title, format, guess }
+  let searched = new Map(); // url -> feed the site search proved, for this page
   const rejected = new Set(); // guesses a search proved wrong; a rescan must not bring them back
+  const moved = new Map(); // address -> the feed it redirects to
   let visit = 0; // bumped on every refresh, so an older answer cannot overwrite a newer one
   let search = null; // AbortController of the running site search
 
@@ -76,13 +78,23 @@
     return item;
   }
 
-  /** Redraws the list under a status line. */
-  function render(status) {
-    $('status').textContent = status;
-    $('feeds').replaceChildren(...[...found.values()].filter((feed) => isWeb(feed.url)).map(row));
+  /** The page's feeds and the search's, without proven misses and with redirects resolved. */
+  function listed() {
+    const feeds = new Map();
+    for (const feed of [...fromPage, ...searched.values()]) {
+      const shown = moved.get(feed.url) || (rejected.has(feed.url) ? null : feed);
+      if (shown && isWeb(shown.url) && !feeds.has(shown.url)) feeds.set(shown.url, shown);
+    }
+    return [...feeds.values()];
   }
 
-  const summary = () => (found.size ? `${found.size} found` : 'Nothing declared here. Try the site search.');
+  /** Redraws the list; without a status of its own the line counts the feeds. */
+  function render(status = '') {
+    const feeds = listed();
+    const summary = feeds.length ? `${feeds.length} found` : 'Nothing declared here. Try the site search.';
+    $('status').textContent = status || summary;
+    $('feeds').replaceChildren(...feeds.map(row));
+  }
 
   /** The page's own feeds, injecting the content script where it is missing. */
   async function askPage(id) {
@@ -94,25 +106,20 @@
     }
   }
 
-  /** Adds what the page reports to the list, keeping what a search already found. */
-  function take(feeds) {
-    for (const feed of feeds || []) {
-      if (!rejected.has(feed.url) && !found.has(feed.url)) found.set(feed.url, feed);
-    }
-  }
-
   /** Starts over for the active tab. */
   async function refresh() {
     visit += 1;
     const started = visit;
     search?.abort();
     search = null;
-    // Before the first await: a search must not start against the previous tab.
+    // Before the first await: neither a search nor a late report may act on the previous tab.
     $('search').disabled = true;
+    tab = null;
+    fromPage = [];
+    searched = new Map();
     const [active] = await chrome.tabs.query({ active: true, windowId });
     if (started !== visit) return;
     tab = active || null;
-    found = new Map();
     if (!isWeb(tab?.url)) {
       render('This page cannot be read.');
       return;
@@ -127,9 +134,9 @@
       return;
     }
     if (started !== visit) return;
-    take(answer?.feeds);
+    fromPage = answer?.feeds || [];
     $('search').disabled = false;
-    render(summary());
+    render();
   }
 
   /** The page's feeds changed while it was open. */
@@ -137,8 +144,8 @@
     const started = visit;
     const answer = await chrome.tabs.sendMessage(tab.id, { type: 'list' }).catch(() => null);
     if (!answer || started !== visit) return;
-    take(answer.feeds);
-    render(search ? 'Searching the site...' : summary());
+    fromPage = answer.feeds || [];
+    render(search ? 'Searching the site...' : '');
   }
 
   /** At most MAX_BODY of a response: a feed's root and title are at the top. */
@@ -183,15 +190,16 @@
     search = controller;
     const { signal } = controller;
     const page = new URL(tab.url);
-    const feeds = found;
+    const results = searched;
+    const guesses = new Set(fromPage.filter((feed) => feed.guess).map((feed) => feed.url));
     const home = `${page.origin}/`;
     render('Searching the site...');
 
     // url -> title; homepage links are listed only once they prove to be feeds.
-    const candidates = new Map([...feeds.values()].map((feed) => [feed.url, feed.title]));
+    const candidates = new Map(listed().map((feed) => [feed.url, feed.title]));
     const homepage = await request(home, signal);
     let reached = Boolean(homepage);
-    if (homepage?.text) {
+    if (homepage?.text && mayProbe(homepage.url, page.hostname)) {
       const doc = new DOMParser().parseFromString(homepage.text, 'text/html');
       for (const [url, title] of declaredFeeds(doc, homepage.url || home)) {
         if (!candidates.has(url)) candidates.set(url, title || '');
@@ -213,29 +221,25 @@
         if (signal.aborted) return;
         if (!response) continue;
         reached = true;
-        const format = sniff(response.text);
-        if (!format) {
-          if (feeds.get(url)?.guess) {
-            feeds.delete(url);
-            rejected.add(url);
-          }
-          continue;
-        }
         // The Reader needs the address after redirects (http -> https, /feed -> /feed/).
         const final = response.url || url;
-        const title = candidates.get(url) || feedTitle(response.text, format);
-        if (final !== url) {
-          feeds.delete(url);
-          rejected.add(url);
+        // fetch follows redirects unseen, so what one brought from the local network is dropped.
+        const format = mayProbe(final, page.hostname) ? sniff(response.text) : '';
+        if (!format) {
+          if (guesses.has(url)) rejected.add(url);
+          continue;
         }
-        addFeed(feeds, [final, title, format], page.hostname);
+        const title = candidates.get(url) || feedTitle(response.text, format);
+        addFeed(results, [final, title, format], page.hostname);
+        if (final !== url && results.has(final)) moved.set(url, results.get(final));
         render('Searching the site...');
       }
     }));
     if (signal.aborted) return;
     search = null;
-    if (feeds.size) render(`${feeds.size} found`);
-    else render(reached ? 'Nothing found.' : 'Could not reach the site.');
+    let status = '';
+    if (!listed().length) status = reached ? 'Nothing found.' : 'Could not reach the site.';
+    render(status);
   }
 
   $('tab-page').addEventListener('click', () => show('page'));

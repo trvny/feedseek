@@ -73,6 +73,13 @@ test("known hosts get the feeds they do not declare", () => {
   ]);
 });
 
+test("GitHub sections are not mistaken for repositories", () => {
+  const feeds = (path) => catcher.pageFeeds(page(), new URL(`https://github.com${path}`)).length;
+  assert.equal(feeds("/settings/profile"), 0);
+  assert.equal(feeds("/notifications"), 0);
+  assert.equal(feeds("/owner/repo"), 2);
+});
+
 test("sniff reads past prologues and rejects look-alikes", () => {
   assert.equal(catcher.sniff('<?xml version="1.0"?><!-- x --><rss version="2.0">'), "RSS");
   assert.equal(catcher.sniff('<feed xmlns="http://www.w3.org/2005/Atom">'), "Atom");
@@ -85,7 +92,7 @@ test("a public page cannot send the search into the local network", () => {
   const may = (url) => catcher.mayProbe(url, "example.com");
   assert.equal(may("https://feeds.feedburner.com/x"), true);
   for (const host of ["localhost", "127.0.0.1", "0x7f.1", "192.168.0.1", "10.1.2.3", "172.20.0.1", "169.254.1.1",
-    "[::1]", "[::ffff:127.0.0.1]", "[fd00::1]", "router", "nas.local"]) {
+    "[::1]", "[::ffff:127.0.0.1]", "[fd00::1]", "router", "nas.local", "localhost.", "nas.local."]) {
     assert.equal(may(`http://${host}/feed`), false, host);
   }
   assert.equal(catcher.mayProbe("http://127.0.0.1:8000/feed", "127.0.0.1"), true);

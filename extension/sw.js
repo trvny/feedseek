@@ -18,7 +18,9 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
 });
 
 // Tabs that were open before installation get their badge too.
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  // After a browser update the tabs already have the manifest's content script.
+  if (reason !== 'install' && reason !== 'update') return;
   for (const tab of await chrome.tabs.query({ url: '*://*/*' })) {
     chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['detect.js', 'content.js'] })
       .catch(() => undefined);

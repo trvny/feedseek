@@ -10,6 +10,8 @@
 
   /** Tells the worker and an open panel when the set of feeds changed. */
   function report(force = false) {
+    // A reloaded extension leaves this copy behind, cut off.
+    if (!chrome.runtime?.id) return;
     const feeds = scan();
     const key = feeds.map((feed) => feed.url).join('\n');
     if (!force && key === last) return;

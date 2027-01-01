@@ -23,6 +23,9 @@
 
   const isWeb = (url) => /^https?:\/\//i.test(url || '');
 
+  const GITHUB_SECTIONS = ('about apps codespaces collections discussions explore features issues login '
+    + 'marketplace new notifications orgs pricing pulls search settings sponsors topics trending users').split(' ');
+
   const PRIVATE_HOST = new RegExp([
     '^localhost$', '\\.(localhost|local|internal|lan|home\\.arpa)$',
     '^(0|10|127)\\.', '^192\\.168\\.', '^172\\.(1[6-9]|2\\d|3[01])\\.', '^169\\.254\\.',
@@ -35,7 +38,7 @@
     if (!isWeb(url)) return false;
     let host;
     try { host = new URL(url).hostname; } catch { return false; }
-    return host === pageHost || !PRIVATE_HOST.test(host);
+    return host === pageHost || !PRIVATE_HOST.test(host.replace(/\.$/, ''));
   }
 
   /** Guess from the address alone. */
@@ -90,10 +93,12 @@
 
     if (hostname === 'github.com') {
       const [owner, repo] = pathname.split('/').filter(Boolean);
-      if (repo) {
+      // GitHub's own sections look like an owner but have no feeds.
+      const section = GITHUB_SECTIONS.includes(owner);
+      if (repo && !section) {
         add(`https://github.com/${owner}/${repo}/releases.atom`, `${owner}/${repo} releases`, 'Atom');
         add(`https://github.com/${owner}/${repo}/commits.atom`, `${owner}/${repo} commits`, 'Atom');
-      } else if (owner) {
+      } else if (owner && !section) {
         add(`https://github.com/${owner}.atom`, `${owner} activity`, 'Atom');
       }
     }
