@@ -761,6 +761,7 @@ function renderManage(){
 $('#manageList').onclick=e=>{
   const b=e.target.closest('.mx'); if(!b) return;
   const index=Number(b.dataset.index), f=FEEDS[index]; if(!f) return;
+  overlay=loadOverlay(); // another open Reader may have saved since this one started
   if(overlay.added.some(a=>a.xmlUrl===f.xmlUrl)) overlay.added=overlay.added.filter(a=>a.xmlUrl!==f.xmlUrl);
   else if(!overlay.removed.includes(f.xmlUrl)) overlay.removed.push(f.xmlUrl);
   FEEDS.splice(index,1);
@@ -783,6 +784,7 @@ $('#addFeed').onclick=()=>{
     $('#proxy').value=cfg.proxy;
     saveCfg();
   }
+  overlay=loadOverlay(); // another open Reader may have saved since this one started
   overlay.removed=overlay.removed.filter(x=>x!==u);
   overlay.added=overlay.added.filter(a=>a.xmlUrl!==u);
   overlay.added.push({title:t||u,xmlUrl:u});

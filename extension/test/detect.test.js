@@ -17,8 +17,11 @@ function page({ links = [], anchors = [], base = null, title = "Site", html = ""
   return {
     title,
     documentElement: { innerHTML: html },
-    querySelector: () => (base ? node({ href: base }) : null),
-    querySelectorAll: (selector) => (selector.startsWith("link") ? links.map(node) : anchors),
+    querySelector: (selector) => (selector === "base[href]" && base ? node({ href: base }) : null),
+    querySelectorAll: (selector) => {
+      if (selector === 'link[rel~="alternate"][type], link[rel~="feed"]') return links.map(node);
+      return selector === "a[href]" ? anchors : [];
+    },
   };
 }
 
@@ -30,6 +33,8 @@ test("declared feeds resolve against <base> and skip non-feed types", () => {
       { type: "application/json", href: "/api/feed" },
       { type: "application/activity+json", href: "/actor" },
       { type: "application/xml", href: "/sitemap.xml" },
+      { type: "application/rss+xml" },
+      { type: "application/rss+xml", href: "" },
     ],
   });
   assert.deepEqual(plain(catcher.declaredFeeds(doc, "https://example.com/x")), [
@@ -74,6 +79,17 @@ test("sniff reads past prologues and rejects look-alikes", () => {
   assert.equal(catcher.sniff('{"version":"https:\\/\\/jsonfeed.org\\/version\\/1.1"}'), "JSON");
   assert.equal(catcher.sniff('<!doctype html><html><title>rss</title>'), "");
   assert.equal(catcher.feedTitle("<rss><channel><title><![CDATA[ Hi ]]></title>", "RSS"), "Hi");
+});
+
+test("a public page cannot send the search into the local network", () => {
+  const may = (url) => catcher.mayProbe(url, "example.com");
+  assert.equal(may("https://feeds.feedburner.com/x"), true);
+  for (const host of ["localhost", "127.0.0.1", "0x7f.1", "192.168.0.1", "10.1.2.3", "172.20.0.1", "169.254.1.1",
+    "[::1]", "[::ffff:127.0.0.1]", "[fd00::1]", "router", "nas.local"]) {
+    assert.equal(may(`http://${host}/feed`), false, host);
+  }
+  assert.equal(catcher.mayProbe("http://127.0.0.1:8000/feed", "127.0.0.1"), true);
+  assert.equal(may("file:///etc/passwd"), false);
 });
 
 test("the Reader hand-off carries address and title in the hash", () => {

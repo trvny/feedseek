@@ -23,6 +23,22 @@
 
   const isWeb = (url) => /^https?:\/\//i.test(url || '');
 
+  const PRIVATE_HOST = new RegExp([
+    '^localhost$', '\\.(localhost|local|internal|lan|home\\.arpa)$',
+    '^(0|10|127)\\.', '^192\\.168\\.', '^172\\.(1[6-9]|2\\d|3[01])\\.', '^169\\.254\\.',
+    '^\\[(::1?\\]|::ffff:|f[cd]|fe80:)',
+    '^[^.\\[]+$', // single-label intranet names
+  ].join('|'), 'i');
+
+  /** Web addresses only; a local one just while the user is on that same host. */
+  function mayProbe(url, pageHost) {
+    if (!isWeb(url)) return false;
+    let host;
+    try { host = new URL(url).hostname; } catch { return false; }
+    return host === pageHost || !PRIVATE_HOST.test(host);
+  }
+
+  /** Guess from the address alone. */
   function formatFromUrl(url) {
     if (/\.json($|\?)/i.test(url)) return 'JSON';
     if (/\.atom($|\?)|atom\.xml/i.test(url)) return 'Atom';
@@ -38,8 +54,11 @@
     const out = [];
     for (const link of doc.querySelectorAll('link[rel~="alternate"][type], link[rel~="feed"]')) {
       const type = (link.getAttribute('type') || '').split(';')[0].trim().toLowerCase();
+      const target = link.getAttribute('href');
+      // An empty href would resolve to the page itself.
+      if (!target) continue;
       let url;
-      try { url = new URL(link.getAttribute('href') || '', base).href; } catch { continue; }
+      try { url = new URL(target, base).href; } catch { continue; }
       if (type && !FEED_TYPES[type] && !(GENERIC_TYPES.includes(type) && /feed|rss|atom/i.test(url))) continue;
       // A plain-JSON alternate is a JSON Feed even without ".json" in its URL.
       const format = FEED_TYPES[type] || (type === 'application/json' ? 'JSON' : formatFromUrl(url));
@@ -148,6 +167,6 @@
   const readerLink = (feed) => `${READER}#${new URLSearchParams({ add: feed.url, title: feed.title })}`;
 
   globalThis.FeedCatcher = {
-    READER, PROBE_PATHS, isWeb, declaredFeeds, addFeed, pageFeeds, sniff, feedTitle, readerLink,
+    READER, PROBE_PATHS, isWeb, mayProbe, declaredFeeds, addFeed, pageFeeds, sniff, feedTitle, readerLink,
   };
 })();

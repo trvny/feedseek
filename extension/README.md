@@ -3,8 +3,9 @@
 Browser extension (Edge and Chrome, Manifest V3) that replaces the floating button of the
 [Feed Catcher userscript](../plugins/Feed-Catcher--feedseek.user.js) with a sidebar.
 
-- Toolbar badge: number of feeds the page declares or links to.
-- **This page**: copy a feed, add it to the Reader, or search the whole site for feeds.
+- Toolbar badge: number of feeds detected on the page (declared, linked, or known for that site).
+- **This page**: copy a feed, add an XML feed to the Reader (it does not read JSON Feed), or probe the site's
+  homepage and usual feed addresses.
 - **Reader**: the [Feedseek Reader](https://rss.bartek.lol/reader/) in a frame, with the same subscriptions as its
   own tab. Nothing is bundled, so it updates with the site and needs the network.
 
@@ -24,7 +25,8 @@ Disable the userscript to avoid two interfaces.
 | `scripting` | Reads feeds of tabs that were already open at install. |
 | Access to all sites | Finds feed links on pages, probes a site for feeds, and shares the Reader's storage with the frame. |
 
-Nothing is sent anywhere by the extension. A site search requests the site's usual feed addresses without cookies.
+No telemetry. A site search requests the homepage and feed candidates without cookies, and skips local network
+addresses unless you are on that host. The framed Reader is a web page and loads as one.
 Feeds added to the Reader are fetched as the Reader fetches them, through its configured proxy.
 
 ## Test

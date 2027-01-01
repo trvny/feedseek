@@ -1,21 +1,27 @@
 // Side panel: feeds of the active tab, a site search, and the web Reader in a frame.
 // With host access to rss.bartek.lol the framed Reader sees the same storage as its own tab.
+/* global chrome */
 (() => {
   'use strict';
-  const { READER, PROBE_PATHS, isWeb, declaredFeeds, addFeed, sniff, feedTitle, readerLink } = globalThis.FeedCatcher;
+  const {
+    READER, PROBE_PATHS, isWeb, mayProbe, declaredFeeds, addFeed, sniff, feedTitle, readerLink,
+  } = globalThis.FeedCatcher;
   const $ = (id) => document.getElementById(id);
   const views = { page: $('page'), reader: $('reader') };
+  const MAX_BODY = 2 * 1024 * 1024;
 
-  let windowId;
+  let windowId = null;
   let tab = null;
   let found = new Map(); // url -> { url, title, format, guess }
+  const rejected = new Set(); // guesses a search proved wrong; a rescan must not bring them back
   let visit = 0; // bumped on every refresh, so an older answer cannot overwrite a newer one
   let search = null; // AbortController of the running site search
 
+  /** Switches between the two views. */
   function show(name) {
     for (const [key, section] of Object.entries(views)) {
       section.hidden = key !== name;
-      $(`tab-${key}`).setAttribute('aria-selected', String(key === name));
+      $(`tab-${key}`).setAttribute('aria-pressed', String(key === name));
     }
     if (name === 'reader') frame();
   }
@@ -33,6 +39,7 @@
     }
   }
 
+  /** A button; `primary` paints it in the accent colour. */
   function button(text, onClick, primary) {
     const node = document.createElement('button');
     node.type = 'button';
@@ -42,12 +49,14 @@
     return node;
   }
 
+  /** One feed in the list. Titles and addresses come from pages: text only. */
   function row(feed) {
     const item = document.createElement('li');
     const title = document.createElement('strong');
     title.textContent = `${feed.format ? `[${feed.format}] ` : ''}${feed.title}`;
     const link = document.createElement('a');
-    link.href = link.textContent = feed.url;
+    link.href = feed.url;
+    link.textContent = feed.url;
     link.target = '_blank';
     link.rel = 'noopener';
     const actions = document.createElement('div');
@@ -67,31 +76,47 @@
     return item;
   }
 
+  /** Redraws the list under a status line. */
   function render(status) {
     $('status').textContent = status;
     $('feeds').replaceChildren(...[...found.values()].filter((feed) => isWeb(feed.url)).map(row));
   }
 
+  const summary = () => (found.size ? `${found.size} found` : 'Nothing declared here. Try the site search.');
+
+  /** The page's own feeds, injecting the content script where it is missing. */
   async function askPage(id) {
     try {
       return await chrome.tabs.sendMessage(id, { type: 'list' });
     } catch {
-      // A tab opened before installation has no content script yet.
       await chrome.scripting.executeScript({ target: { tabId: id }, files: ['detect.js', 'content.js'] });
       return chrome.tabs.sendMessage(id, { type: 'list' });
     }
   }
 
+  /** Adds what the page reports to the list, keeping what a search already found. */
+  function take(feeds) {
+    for (const feed of feeds || []) {
+      if (!rejected.has(feed.url) && !found.has(feed.url)) found.set(feed.url, feed);
+    }
+  }
+
+  /** Starts over for the active tab. */
   async function refresh() {
-    const started = ++visit;
+    visit += 1;
+    const started = visit;
     search?.abort();
     search = null;
+    // Before the first await: a search must not start against the previous tab.
+    $('search').disabled = true;
     const [active] = await chrome.tabs.query({ active: true, windowId });
     if (started !== visit) return;
     tab = active || null;
     found = new Map();
-    $('search').disabled = true;
-    if (!isWeb(tab?.url)) return render('This page cannot be read.');
+    if (!isWeb(tab?.url)) {
+      render('This page cannot be read.');
+      return;
+    }
     render('Looking...');
     let answer;
     try {
@@ -102,11 +127,41 @@
       return;
     }
     if (started !== visit) return;
-    found = new Map((answer?.feeds || []).map((feed) => [feed.url, feed]));
+    take(answer?.feeds);
     $('search').disabled = false;
-    render(found.size ? `${found.size} found` : 'Nothing declared here. Try the site search.');
+    render(summary());
   }
 
+  /** The page's feeds changed while it was open. */
+  async function merge() {
+    const started = visit;
+    const answer = await chrome.tabs.sendMessage(tab.id, { type: 'list' }).catch(() => null);
+    if (!answer || started !== visit) return;
+    take(answer.feeds);
+    render(search ? 'Searching the site...' : summary());
+  }
+
+  /** At most MAX_BODY of a response: a feed's root and title are at the top. */
+  async function readCapped(response) {
+    const reader = response.body?.getReader();
+    if (!reader) return '';
+    const decoder = new TextDecoder();
+    let text = '';
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      text += decoder.decode(value, { stream: true });
+      if (size >= MAX_BODY) {
+        await reader.cancel();
+        break;
+      }
+    }
+    return text;
+  }
+
+  /** null when nothing answered; `text` is empty for an error status. */
   async function request(url, signal) {
     try {
       const response = await fetch(url, {
@@ -114,12 +169,13 @@
         signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
         headers: { Accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/xml;q=0.9, */*;q=0.5' },
       });
-      return response.ok ? { text: await response.text(), url: response.url } : null;
+      return { text: response.ok ? await readCapped(response) : '', url: response.url };
     } catch {
       return null;
     }
   }
 
+  /** Fetches the site's homepage and the usual feed addresses and lists what really is a feed. */
   async function searchSite() {
     if (!isWeb(tab?.url)) return;
     search?.abort();
@@ -134,7 +190,8 @@
     // url -> title; homepage links are listed only once they prove to be feeds.
     const candidates = new Map([...feeds.values()].map((feed) => [feed.url, feed.title]));
     const homepage = await request(home, signal);
-    if (homepage) {
+    let reached = Boolean(homepage);
+    if (homepage?.text) {
       const doc = new DOMParser().parseFromString(homepage.text, 'text/html');
       for (const [url, title] of declaredFeeds(doc, homepage.url || home)) {
         if (!candidates.has(url)) candidates.set(url, title || '');
@@ -148,32 +205,46 @@
       }
     }
 
-    const queue = [...candidates.keys()].filter(isWeb);
+    // A public page must not make the extension call addresses on the local network.
+    const queue = [...candidates.keys()].filter((url) => mayProbe(url, page.hostname));
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let url = queue.shift(); url && !signal.aborted; url = queue.shift()) {
         const response = await request(url, signal);
         if (signal.aborted) return;
-        const format = response ? sniff(response.text) : '';
+        if (!response) continue;
+        reached = true;
+        const format = sniff(response.text);
         if (!format) {
-          if (feeds.get(url)?.guess) feeds.delete(url);
+          if (feeds.get(url)?.guess) {
+            feeds.delete(url);
+            rejected.add(url);
+          }
           continue;
         }
         // The Reader needs the address after redirects (http -> https, /feed -> /feed/).
         const final = response.url || url;
         const title = candidates.get(url) || feedTitle(response.text, format);
-        if (final !== url) feeds.delete(url);
+        if (final !== url) {
+          feeds.delete(url);
+          rejected.add(url);
+        }
         addFeed(feeds, [final, title, format], page.hostname);
         render('Searching the site...');
       }
     }));
     if (signal.aborted) return;
-    render(feeds.size ? `${feeds.size} found` : 'Nothing found.');
+    search = null;
+    if (feeds.size) render(`${feeds.size} found`);
+    else render(reached ? 'Nothing found.' : 'Could not reach the site.');
   }
 
   $('tab-page').addEventListener('click', () => show('page'));
   $('tab-reader').addEventListener('click', () => show('reader'));
   $('search').addEventListener('click', searchSite);
 
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message?.type === 'count' && sender.tab && sender.tab.id === tab?.id) merge();
+  });
   chrome.tabs.onActivated.addListener((info) => {
     if (info.windowId === windowId) refresh();
   });

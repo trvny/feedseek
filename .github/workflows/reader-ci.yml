@@ -10,7 +10,6 @@ on:
       - "site/reader.html"
       - "site/webmcp.js"
       - "site/test/**"
-      - "extension/**"
       - ".github/workflows/reader-ci.yml"
   pull_request:
     branches: [main]
@@ -21,7 +20,6 @@ on:
       - "site/reader.html"
       - "site/webmcp.js"
       - "site/test/**"
-      - "extension/**"
       - ".github/workflows/reader-ci.yml"
   workflow_dispatch:
 
@@ -42,7 +40,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             site
-            extension
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -54,5 +51,4 @@ jobs:
           node --check site/reader-fetch.js
           node --check site/reader-cache.js
           node --check site/webmcp.js
-          for f in extension/*.js; do node --check "$f"; done
-          node --test site/test/*.test.js extension/test/*.test.js
+          node --test site/test/*.test.js
