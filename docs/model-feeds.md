@@ -2,7 +2,7 @@
 
 > Generated from every published `feeds/feed_*.json` file (restored from Pages in CI). Refresh: `uv run --locked feed_generators/docs_model_feeds.py`.
 
-128 Model Feeds.
+129 Model Feeds.
 
 ## Access
 
@@ -22,6 +22,7 @@
 | `4chan` | 4chan | [JSON](https://rss.bartek.lol/4chan.json) |
 | `9gag` | 9GAG | [JSON](https://rss.bartek.lol/9gag.json) |
 | `accuweather` | AccuWeather News | [JSON](https://rss.bartek.lol/accuweather.json) |
+| `adobe` | Adobe | [JSON](https://rss.bartek.lol/adobe.json) |
 | `aibridge` | AI-bridge | [JSON](https://rss.bartek.lol/aibridge.json) |
 | `alibaba` | Alibaba | [JSON](https://rss.bartek.lol/alibaba.json) |
 | `anthropic` | Anthropic | [JSON](https://rss.bartek.lol/anthropic.json) |
