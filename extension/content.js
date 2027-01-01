@@ -20,7 +20,8 @@
     // A reloaded extension leaves this copy behind, cut off.
     if (!chrome.runtime?.id) return;
     const feeds = scan();
-    const key = feeds.map((feed) => feed.url).join('\n');
+    // The whole entry: a changed type or title matters to the panel as much as a changed address.
+    const key = JSON.stringify(feeds);
     if (!force && key === last) return;
     last = key;
     chrome.runtime.sendMessage({ type: 'count', count: feeds.length }).catch(() => undefined);
