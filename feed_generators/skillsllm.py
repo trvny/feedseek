@@ -291,6 +291,7 @@ NATIVE_FEEDS = [
     ("Upstash Blog", "https://upstash.com/blog/feed.xml", "upstash", 30),
     ("x-cmd Blog", "https://www.x-cmd.com/feed.xml", "x-cmd", 40),
     ("Graphify Blog", "https://graphify.com/feed.xml", "graphify-blog", 40),
+    ("Ralph Loop Blog", "https://ralphloop.sh/blog/rss.xml", "ralph-loop", 30),
     ("LiteLLM Blog", "https://docs.litellm.ai/blog/rss.xml", "litellm", 20),
     # Glama sources (moved here from the aibridge feed, where they flooded
     # the AI-labs stream). MCP Servers is a high-churn directory feed: capped
