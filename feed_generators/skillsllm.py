@@ -169,6 +169,17 @@ _DC_SKIP_RE = re.compile(r"/blog/(about|contact|author|category|tag|page)(/|$)|/
 # page titles; ``category`` maps a link to its feed category.
 SOURCES = [
     {
+        "label": "WebMCP Blog",
+        "sitemap": "https://webmcp.com/sitemap.xml",
+        "include": lambda loc: "/blog/" in loc
+        and not loc.rstrip("/").endswith("/blog"),
+        "slug_date_re": None,
+        "use_lastmod": True,
+        "title_suffixes": (" | webmcp.com",),
+        "category": lambda loc: "webmcp",
+        "max_candidates": 20,
+    },
+    {
         "label": "SkillsLLM",
         "sitemap": "https://skillsllm.com/sitemap.xml",
         "include": lambda loc: "/news/" in loc or "/blog/" in loc,

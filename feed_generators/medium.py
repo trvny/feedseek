@@ -25,6 +25,7 @@ FEED_NAME = "medium"
 # Medium caps every RSS endpoint at 10 items, so the fetch cap is just 10.
 SOURCES = [
     ("The Medium Blog", "https://medium.com/feed/blog", 10),
+    ("Angular Blog", "https://blog.angular.dev/feed", 10),
     ("Medium Engineering", "https://medium.engineering/feed", 10),
     ("Medium Staff", "https://medium.com/feed/@MediumStaff", 10),
     ("Flutter", "https://flutter.dev/blog/feed.xml", 10),  # left Medium in 2026
