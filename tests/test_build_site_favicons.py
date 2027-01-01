@@ -32,8 +32,13 @@ class SiteFaviconTests(unittest.TestCase):
         self.assertNotIn("news.google.com/swg/", rendered)
 
     def test_agent_script_is_on_the_directory_page_only(self):
+        """One live script element in the head, loaded async."""
         rendered = build_site.build_index([], "https://trvny.github.io/feedseek/")
-        self.assertEqual(rendered.count("cdn.nekuda.ai/v1/nekuda/snippet.js"), 1)
+        head = re.sub(r"<!--.*?-->", "", rendered.split("</head>")[0], flags=re.S)
+        tags = re.findall(r"<script\b[^>]*cdn\.nekuda\.ai[^>]*>", head)
+        self.assertEqual(len(tags), 1)
+        for part in ('data-domain="dom-8g5340bqbsha"', 'data-api="https://api.nekuda.ai"', " async"):
+            self.assertIn(part, tags[0])
         reader = (MODULE_PATH.parent / "reader.html").read_text(encoding="utf-8")
         self.assertNotIn("nekuda", reader)
 

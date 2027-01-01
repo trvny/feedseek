@@ -1023,10 +1023,10 @@ def build_index(feeds: list[dict], base: str) -> str:
       .card__actions {{ margin-left: 0; }}
     }}
   </style>
-  <!-- Third-party WebMCP layer, updated remotely by its vendor. Directory page only: not the Reader,
-       which holds the visitor's subscriptions. -->
+  <!-- Third-party WebMCP layer, updated remotely by its vendor. It shares this origin with the Reader,
+       so it can read the visitor's stored subscriptions. -->
   <script src="https://cdn.nekuda.ai/v1/nekuda/snippet.js" data-domain="dom-8g5340bqbsha"
-          data-api="https://api.nekuda.ai" defer></script>
+          data-api="https://api.nekuda.ai" async></script>
 </head>
 <body>
   <main class="wrap">
