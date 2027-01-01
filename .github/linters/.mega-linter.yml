@@ -2,7 +2,8 @@
 # Per-linter rules live alongside this file; this file only wires MegaLinter.
 FLAVOR_SUGGESTIONS: false
 APPLY_FIXES: all
-GITHUB_COMMENT_REPORTER: true
+# No PR comment, on purpose: the table is noise. Results stay in the check log and artifacts.
+GITHUB_COMMENT_REPORTER: false
 GITHUB_STATUS_REPORTER: false
 LINTER_RULES_PATH: ".github/linters"
 LLM_ADVISOR_ENABLED: true
