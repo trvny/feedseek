@@ -318,6 +318,41 @@ class AiBridgeTests(unittest.TestCase):
         )
         self.assertIn("Activation monitors", entries[0]["description"])
 
+    def test_deepseek_news_scraper(self):
+        html = """
+        <div><a href="/en/news/deepseek-v4-1-flash/">News September 10, 2026 Introducing DeepSeek-V4.1-Flash</a></div>
+        """
+        with patch.object(aibridge, "get_html", return_value=html):
+            entries = aibridge.scrape_deepseek_news(set())
+        self.assertEqual(len(entries), 1)
+        e = entries[0]
+        self.assertEqual(e["source"], "DeepSeek News")
+        self.assertEqual(e["link"], "https://www.deepseek.com/en/news/deepseek-v4-1-flash/")
+        self.assertEqual(e["date"], datetime(2026, 9, 10, tzinfo=timezone.utc))
+        self.assertIn("V4.1-Flash", e["title"])
+
+    def test_deepseek_api_updates_scraper(self):
+        html = """
+        <main>
+          <h2>Date: 2026-12-14 ​</h2>
+          <h3>DeepSeek-V4.1-Flash-1214 Update ​</h3>
+          <h2>Date: 2026-12-25</h2>
+          <h3>Search API now supports image search</h3>
+        </main>
+        """
+        with patch.object(aibridge, "get_html", return_value=html):
+            entries = aibridge.scrape_deepseek_api_updates(set())
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0]["date"], datetime(2026, 12, 14, tzinfo=timezone.utc))
+        self.assertEqual(entries[0]["source"], "DeepSeek API Updates")
+        self.assertIn("V4.1-Flash-1214", entries[0]["title"])
+        self.assertIn("2026-12-14", entries[0]["link"])
+
+    def test_deepseek_scrapers_fail_closed(self):
+        with patch.object(aibridge, "get_html", return_value=None):
+            self.assertEqual(aibridge.scrape_deepseek_news(set()), [])
+            self.assertEqual(aibridge.scrape_deepseek_api_updates(set()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

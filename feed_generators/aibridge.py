@@ -490,6 +490,10 @@ def scrape_goodfire_research(known_links):
 
 
 PLLUM_BLOG_URL = "https://pllum.org.pl/blog"
+DEEPSEEK_NEWS_URL = "https://www.deepseek.com/en/news/"
+DEEPSEEK_BASE = "https://www.deepseek.com"
+DEEPSEEK_API_UPDATES_URL = "https://api-docs.deepseek.com/updates/"
+DEEPSEEK_API_BASE = "https://api-docs.deepseek.com"
 
 
 def scrape_pllum_blog(known_links):
@@ -537,6 +541,103 @@ def scrape_pllum_blog(known_links):
         )
 
     entries.sort(key=lambda entry: entry["date"], reverse=True)
+    return entries[:40]
+
+
+# --------------------------------------------------------------------------- #
+# DeepSeek: news listing + API docs change log
+# --------------------------------------------------------------------------- #
+
+_DEEPSEEK_NEWS_PATH = re.compile(r"^/en/news/[a-z0-9-]+/?$", re.I)
+_DEEPSEEK_NEWS_CARD_DATE = re.compile(
+    r"\b(\d{1,2}\s+(?:January|February|March|April|May|June|July|August|"
+    r"September|October|November|December)\s+\d{4}|"
+    r"(?:January|February|March|April|May|June|July|August|September|October|"
+    r"November|December)\s+\d{1,2},\s+\d{4})\b"
+)
+_DS_UPDATE_DATE_H2 = re.compile(r"^Date:\s*(\d{4}-\d{2}-\d{2})\s*$", re.I)
+_DS_NEWS_LINK = re.compile(r"/news/news(\d{6})/?")
+
+
+def scrape_deepseek_news(known_links):
+    """deepseek.com/en/news cards: 'News <Month D, YYYY> <title>'."""
+    html = get_html(DEEPSEEK_NEWS_URL)
+    if not html:
+        return []
+    soup = BeautifulSoup(html, "html.parser")
+    entries, seen = [], set()
+    for a in soup.find_all("a", href=True):
+        href = a["href"].split("#", 1)[0].split("?", 1)[0]
+        if not _DEEPSEEK_NEWS_PATH.match(href) or href.rstrip("/") == "/en/news":
+            continue
+        link = urljoin(DEEPSEEK_BASE, href)
+        if link in known_links or link in seen:
+            continue
+        card = a.find_parent(["article", "li", "div"]) or a
+        card_text = re.sub(r"\s+", " ", card.get_text(" ", strip=True))
+        dm = _DEEPSEEK_NEWS_CARD_DATE.search(card_text)
+        title = card_text
+        if dm and dm.start() > 4:
+            title = card_text[: dm.start()]
+        title = re.sub(r"^News\s+", "", title).strip(" :")
+        if len(title) < 6:
+            title = href.rstrip("/").split("/")[-1].replace("-", " ").strip().title()
+        seen.add(link)
+        entries.append({
+            "title": sanitize_xml(title[:200]),
+            "link": link,
+            "date": parse_date(dm.group(1)) if dm else stable_fallback_date(link),
+            "description": sanitize_xml(title[:500]),
+            "source": "DeepSeek News",
+        })
+    return entries[:30]
+
+
+def scrape_deepseek_api_updates(known_links):
+    """api-docs.deepseek.com/updates: h2 'Date: YYYY-MM-DD' sections with h3
+    items; a section links its /news/news<YYMMDD>/ article when present."""
+    html = get_html(DEEPSEEK_API_UPDATES_URL)
+    if not html:
+        return []
+    soup = BeautifulSoup(html, "html.parser")
+    main = soup.find("main") or soup
+    # Map YYMMDD -> /news/news<YYMMDD>/ article links found anywhere on the page.
+    news_link_by_date = {}
+    for a in main.find_all("a", href=True):
+        m = _DS_NEWS_LINK.search(a.get("href", ""))
+        if m:
+            ymd = m.group(1)
+            key = f"20{ymd[:2]}-{ymd[2:4]}-{ymd[4:6]}"
+            news_link_by_date.setdefault(
+                key, f"{DEEPSEEK_API_BASE}/news/news{ymd}/"
+            )
+    entries, seen = [], set()
+    current_date = None
+    for el in main.find_all(["h2", "h3"]):
+        if el.name == "h2":
+            h2_text = el.get_text(" ", strip=True).replace("​", "").strip()
+            m = _DS_UPDATE_DATE_H2.match(h2_text)
+            current_date = parse_date(m.group(1)) if m else None
+            continue
+        if current_date is None:
+            continue
+        title = re.sub(r"\s+", " ", el.get_text(" ", strip=True)).replace("​", "").strip()
+        if len(title) < 4:
+            continue
+        link = news_link_by_date.get(
+            current_date.date().isoformat(),
+            f"{DEEPSEEK_API_UPDATES_URL}#{current_date.date().isoformat()}",
+        )
+        if link in known_links or link in seen:
+            continue
+        seen.add(link)
+        entries.append({
+            "title": sanitize_xml(f"DeepSeek API: {title}"[:200]),
+            "link": link,
+            "date": current_date,
+            "description": sanitize_xml(title[:500]),
+            "source": "DeepSeek API Updates",
+        })
     return entries[:40]
 
 
@@ -593,6 +694,8 @@ def main(full=False):
             scrape_goodfire_research,
             scrape_pllum_blog,
             scrape_widocznosc_news,
+            scrape_deepseek_news,
+            scrape_deepseek_api_updates,
         ],
         max_entries=400,
         moved_sources=("Bielik",),
