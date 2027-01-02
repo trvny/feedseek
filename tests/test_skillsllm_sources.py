@@ -522,6 +522,10 @@ class SkillsLlmExtraSourcesTests(unittest.TestCase):
         urls = {source[1] for source in skillsllm.NATIVE_FEEDS}
         self.assertIn("https://ralphloop.sh/blog/rss.xml", urls)
 
+    def test_ai_hero_native_feed_registered(self):
+        urls = {source[1] for source in skillsllm.NATIVE_FEEDS}
+        self.assertIn("https://www.aihero.dev/rss.xml", urls)
+
     def test_aihubmix_listing_discovers_only_polish_article_links(self):
         """Main-blog discovery should ignore tags, other hosts, and duplicates."""
         html = """
