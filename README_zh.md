@@ -63,19 +63,19 @@ Feed 列表会持续变化，因此中文 README 不复制整张动态表。完�
 ## 📰 小新闻
 
 <!--README_FEED:START-->
-- [EPA chief Lee Zeldin named acting U.S. ambassador to U.N.](https://www.cbsnews.com/news/lee-zeldin-acting-us-ambassador-un-replacing-mike-waltz/)
-- [Trump raises U.S. tariffs on Canadian cars and auto parts to 35%](https://www.cbsnews.com/news/trump-canada-auto-steel-tariffs-jan-1/)
-- [This week on "Sunday Morning" \(Jan. 3\)](https://www.cbsnews.com/news/this-week-on-sunday-morning-jan-3-2027/)
-- [New Year's celebrations ring in 2027 around the world. See the photos.](https://www.cbsnews.com/news/new-years-eve-2027-world-celebrations-photos/)
-- [Where to watch Rose Parade 2027: Start time, TV channel, live stream, performers and more for New Year's Day event](https://www.sportingnews.com/us/tsn/news/rose-parade-2027-start-time-channel-live-stream-watch-new-years/73f8227d537fd0e0d5b772f1)
-- [World Juniors schedule 2027: Full dates, times, scores, TV channel, live streams to watch every IIHF hockey game](https://www.sportingnews.com/us/nhl/news/world-juniors-schedule-2027-dates-times-scores-channel-streams-watch/78a28a2922c99be6dfd7ed40)
+- [Died on This Day — January 2](https://en.wikipedia.org/wiki/951)
+- [Born on This Day — January 2](https://en.wikipedia.org/wiki/869)
+- [On This Day — January 2](https://en.wikipedia.org/wiki/AD_69)
+- [Product of the Day — Burnt Ice Cream](https://anycrap.shop/product/burnt-ice-cream)
+- [Dog Fact of the Day](https://dogapi.dog/)
+- [Joke of the Day](https://djtech.net/humor/things_to_think_about.htm)
 <!--README_FEED:END-->
 
 ## 💬 抽屉里的引语
 
 <!-- markdownlint-disable MD033 -->
 <!--STARTS_HERE_QUOTE_README-->
-<i>❝What good can come from meeting death with tears? If a man Is sorry for himself, he doubles death. — Euripides❞</i>
+<i>❝“Computer viruses are an urban legend.”— Peter Norton, 1988❞</i>
 <!--ENDS_HERE_QUOTE_README-->
 <!-- markdownlint-enable MD033 -->
 
