@@ -71,6 +71,7 @@ SOURCES = [
     ("Karpathy (blog)", "https://karpathy.github.io/feed.xml", 40),
     ("Transformer", "https://www.transformernews.ai/feed", 40),
     ("Innowacje.ai", "https://innowacje.ai/blog/feed.xml", 40),
+    ("AI Darwin Awards", "https://aidarwinawards.org/rss.xml", 30),
 ] + list(PERPLEXITY_RSS)
 
 
